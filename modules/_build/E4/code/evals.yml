@@ -1,0 +1,20 @@
+# Copy it to .github/workflows/evals.yml in the repository of the project.
+# A red job blocks nobody by itself. Make "evals" a required status check in the rules of the main branch.
+name: evals
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python prompts.py check   # exit code 1 if somebody has edited a released version
+      # The mock proves only that the program works. For real scores, set RUN_LIVE=1 and a key from the secrets,
+      # in a workflow that strangers cannot start.
+      - run: python evals.py golden.jsonl --version v2   # exit code 1: too many wrong answers. 2: no result

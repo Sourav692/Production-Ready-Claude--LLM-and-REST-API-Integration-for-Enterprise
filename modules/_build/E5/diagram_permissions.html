@@ -1,0 +1,19 @@
+<style>
+#permissions-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#permissions-lab .rows { max-height: none; }
+#permissions-lab .rows li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#permissions-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#permissions-lab li.head { color: var(--color-muted); }
+#permissions-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="permissions-lab">
+  <div class="controls">
+    <label>Built-in tools <select data-k="tools"><option value="all">not set: files, shell and more</option><option value="none">tools=[]</option></select></label>
+    <label>allowed_tools <select data-k="allowed"><option value="get">["mcp__orders__get_order"]</option><option value="nothing">[]</option></select></label>
+    <label>disallowed_tools <select data-k="denied"><option value="nothing">[]</option><option value="refund">["mcp__orders__refund_order"]</option></select></label>
+    <label>permission_mode <select data-k="mode"><option value="default">"default"</option><option value="dontAsk">"dontAsk"</option><option value="acceptEdits">"acceptEdits"</option><option value="bypassPermissions">"bypassPermissions"</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>The MCP server of this example offers <code>get_order</code> and <code>refund_order</code>. Nobody sits in front of the program to answer a question. All 32 combinations were measured with <code>claude-agent-sdk</code> 0.2.205 on macOS and a scripted model.</p>
+</div>

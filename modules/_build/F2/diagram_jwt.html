@@ -1,0 +1,8 @@
+<div class="lab" id="jwt-lab">
+  <div class="controls">
+    <label>Token <select data-k="token"><option value="good">Good token</option><option value="edited">Someone edited the scope</option><option value="none">Header says alg: none</option><option value="expired">Expired an hour ago</option><option value="iss">From the staging login</option><option value="aud">Issued for the billing API</option></select></label>
+  </div>
+  <div class="buttons" role="group" aria-label="Checks the API makes"><button type="button" class="btn" data-check="sig" aria-pressed="true">Signature</button><button type="button" class="btn" data-check="alg" aria-pressed="true">Fixed algorithm</button><button type="button" class="btn" data-check="exp" aria-pressed="true">exp</button><button type="button" class="btn" data-check="iss" aria-pressed="true">iss</button><button type="button" class="btn" data-check="aud" aria-pressed="true">aud</button><button type="button" class="btn" data-do="reset">All checks on</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Token</h4><ul class="rows" data-v="token"></ul></div><div><h4>Checks</h4><ul class="rows" data-v="checks"></ul></div></div>
+</div>

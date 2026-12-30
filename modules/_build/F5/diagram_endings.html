@@ -1,0 +1,9 @@
+<div class="lab" id="end-lab">
+  <div class="controls">
+    <label>The stream <select data-k="end"><option value="done">ends normally</option><option value="limit">reaches max_tokens</option><option value="refusal">is refused in the middle</option><option value="error">gets an error event</option><option value="drop">loses the connection</option><option value="silent" selected>closes politely, too early</option></select></label>
+    <label>Server and client <select data-k="who"><option value="naive">trust the end of the loop</option><option value="careful">wait for a checked done</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next event</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>What arrives</h4><ul class="rows" data-v="events"></ul></div><div><h4>The help desk shows</h4><ul class="rows" data-v="screen"></ul></div></div>
+</div>

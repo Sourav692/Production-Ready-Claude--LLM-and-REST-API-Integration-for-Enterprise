@@ -1,0 +1,15 @@
+<style>
+#crash-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+#crash-lab .readers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#crash-lab .rows li { gap: var(--space-sm); padding-block: var(--space-2xs); }
+#crash-lab .rows span { min-width: 0; overflow-wrap: anywhere; } #crash-lab .rows span + span { text-align: right; flex: none; }
+#crash-lab .rows { max-height: none; }
+</style>
+<div class="lab" id="crash-lab">
+  <div class="controls">
+    <label>Where does a program die? <select data-k="crash"><option value="none">Nowhere</option><option value="stored">App: job stored, 202 not sent yet</option><option value="confirmed">App: right after the 202</option><option value="paid" selected>Worker: refund paid, result not saved</option><option value="sent">Worker: callback sent, not noted</option></select></label>
+    <label>What is missing? <select data-k="miss"><option value="none">Nothing</option><option value="order">The job is stored after the 202</option><option value="dedup">No unique event ID</option><option value="lease">No lease</option><option value="key">No idempotency key</option><option value="receiver">The shop does not check webhook-id</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>What happens</h4><ul class="rows" data-v="story"></ul></div><div><h4>At the end</h4><ul class="rows" data-v="end"></ul></div></div>
+</div>

@@ -1,0 +1,15 @@
+<style>
+#loop-lab .readers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#loop-lab .rows li { gap: var(--space-sm); padding-block: var(--space-2xs); }
+#loop-lab .rows span { min-width: 0; overflow-wrap: anywhere; } #loop-lab .rows span + span { text-align: right; }
+</style>
+<div class="lab" id="loop-lab">
+  <div class="controls">
+    <label>The customer asks <select data-k="ask"><option value="two">Which was more expensive, ord_0001 or ord_0021?</option><option value="missing">Where is ord_9999?</option><option value="last" selected>Where is my last order?</option><option value="wander">Claude never stops looking</option></select></label>
+    <label>Several lookups <select data-k="many"><option value="all">in one turn</option><option value="one">one per turn</option></select></label>
+    <label>A failed tool says <select data-k="error"><option value="bare">"Tool failed: ToolError"</option><option value="good">what is wrong and what to try</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next step</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>What happens</h4><ul class="rows" data-v="history"></ul></div><div><h4>Meter</h4><ul class="rows" data-v="meter"></ul></div></div>
+</div>

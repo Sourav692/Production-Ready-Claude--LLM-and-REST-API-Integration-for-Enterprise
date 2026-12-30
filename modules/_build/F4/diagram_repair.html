@@ -1,0 +1,9 @@
+<div class="lab" id="repair-lab">
+  <div class="controls">
+    <label>Ticket <select data-k="case"><option value="fix">Contradiction, Claude corrects it</option><option value="stub">"???", Claude keeps inventing an order</option><option value="schema">schema_enforcement_failed, then fine</option><option value="cut">Cut off at max_tokens</option><option value="refuse">Refused</option></select></label>
+    <label>Attempts <select data-k="limit"><option value="2">At most 2</option><option value="99">No limit</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next step</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Requests</h4><ul class="rows" data-v="calls"></ul></div><div><h4>Bill</h4><ul class="rows" data-v="bill"></ul></div></div>
+</div>

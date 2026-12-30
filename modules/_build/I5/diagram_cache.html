@@ -1,0 +1,16 @@
+<style>
+#cache-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+#cache-lab .readers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#cache-lab .rows li { gap: var(--space-sm); padding-block: var(--space-2xs); }
+#cache-lab .rows span { min-width: 0; overflow-wrap: anywhere; } #cache-lab .rows span + span { text-align: right; flex: none; }
+#cache-lab .rows { max-height: none; }
+</style>
+<div class="lab" id="cache-lab">
+  <div class="controls">
+    <label>What is different in the second request? <select data-k="change"><option value="question">Only the question</option><option value="turn">The conversation continues</option><option value="clock">The time at the start of the system prompt</option><option value="tool">One more tool</option><option value="effort">Another effort</option><option value="model">Another model</option><option value="late">Same prompt, 6 minutes later</option><option value="together">Both start at the same moment</option></select></label>
+    <label>Where is the mark (cache_control)? <select data-k="mark"><option value="none">Nowhere</option><option value="system" selected>End of the system prompt</option><option value="last">Only the last message</option><option value="both">System prompt and last message</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>First request</h4><ul class="rows" data-v="first"></ul></div><div><h4>Second request</h4><ul class="rows" data-v="second"></ul></div></div>
+  <p>Another effort: on some models, tools and system prompt are written again too.</p>
+</div>

@@ -1,0 +1,16 @@
+<style>
+#keys-lab .readers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#keys-lab .rows li { gap: var(--space-sm); padding-block: var(--space-2xs); }
+#keys-lab .rows span { min-width: 0; overflow-wrap: anywhere; } #keys-lab .rows span + span { text-align: right; }
+#keys-lab [data-v=history] span:first-child { flex: none; }
+#keys-lab .rows { max-height: none; }
+</style>
+<div class="lab" id="keys-lab">
+  <div class="controls">
+    <label>The key is made from <select data-k="key"><option value="random">a random number for each attempt</option><option value="tool" selected>the tool_use_id</option><option value="amount">ticket, order and amount</option><option value="action">ticket and order</option></select></label>
+    <label>What goes wrong <select data-k="trouble"><option value="lost">The answer is lost, the client repeats</option><option value="killed" selected>The program is killed, the ticket runs again</option><option value="other">Killed, and in the second run Claude says 110</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next step</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>What happens</h4><ul class="rows" data-v="history"></ul></div><div><h4>In the database of the Orders API</h4><ul class="rows" data-v="saved"></ul></div></div>
+</div>

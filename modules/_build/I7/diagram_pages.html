@@ -1,0 +1,20 @@
+<style>
+#pages-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+#pages-lab h4 { margin: var(--space-md) 0 var(--space-2xs); }
+#pages-lab .rows { max-height: none; }
+#pages-lab .rows li { display: grid; grid-template-columns: 2.5rem minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#pages-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#pages-lab li.off { color: var(--color-muted); }
+#pages-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="pages-lab">
+  <div class="controls">
+    <label>Is the filter spelled correctly? <select data-k="filter"><option value="yes">Yes, caller_id</option><option value="no">No, caler_id</option></select></label>
+    <label>When does the program stop? <select data-k="stop"><option value="total">Offset has reached the total</option><option value="empty">First empty page</option><option value="short">First page that is not full</option></select></label>
+    <label>Does it check each row? <select data-k="check"><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <label>Rows for each page <select data-k="size"><option value="4">4</option><option value="6">6</option><option value="20">20</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <div data-v="pages"></div>
+  <p>ServiceNow has 12 incidents. Asha reported ten of them, and our account may see five of these. The numbers on the left are the positions in the result.</p>
+</div>

@@ -1,0 +1,11 @@
+<div class="lab" id="retry-lab">
+  <div class="controls">
+    <label>Action <select data-k="action"><option value="post">Refund ₹500, no key</option><option value="key">Refund ₹500, with a key</option><option value="get">Read an order</option></select></label>
+    <label>What fails <select data-k="fail"><option value="reply">Reply lost after the work</option><option value="request">Request lost on the way</option><option value="503">503 before the work</option></select></label>
+    <label>Client rule <select data-k="rule"><option value="always">Always retry once</option><option value="never">Give up</option><option value="safe">Retry only if safe</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next step</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="stage"><svg viewBox="0 0 360 250" role="img" aria-label="Messages between client, API and database"></svg>
+    <dl class="ledger"><dt>The client believes</dt><dd data-v="belief"></dd><dt>Total refunded in the database</dt><dd data-v="truth"></dd><dt>Result</dt><dd data-v="result"></dd></dl></div>
+</div>

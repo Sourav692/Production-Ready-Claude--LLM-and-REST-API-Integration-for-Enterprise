@@ -1,0 +1,8 @@
+<div class="lab" id="loop-lab">
+  <div class="controls">
+    <label>Client in the async function <select data-k="client"><option value="wrong">Anthropic(), without await</option><option value="right">AsyncAnthropic(), with await</option></select></label>
+    <label>Time: <output>0 s</output> <input type="range" data-k="time" min="0" max="16" value="0"></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Three callers, 5 seconds each</h4><ul class="rows" data-v="calls"></ul></div><div><h4>The rest of the server</h4><ul class="rows" data-v="rest"></ul></div></div>
+</div>

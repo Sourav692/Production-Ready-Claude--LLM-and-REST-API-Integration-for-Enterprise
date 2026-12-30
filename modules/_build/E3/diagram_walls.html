@@ -1,0 +1,19 @@
+<style>
+#walls-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#walls-lab .rows { max-height: none; }
+#walls-lab .rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#walls-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#walls-lab li.head { color: var(--color-muted); }
+#walls-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="walls-lab">
+  <div class="controls">
+    <label>What does second_shop send? <select data-k="request"><option value="plain">A question about its own ord_0001</option><option value="same">The question that demo_shop asked 10 seconds ago</option><option value="lie">A request with "tenant": "demo_shop" in the body</option><option value="bug">A question that reaches a query without the shop</option></select></label>
+    <label>Where does the app take the shop from? <select data-k="source"><option value="body">The body of the request</option><option value="key">The key of the caller</option></select></label>
+    <label>What is the key of a saved answer? <select data-k="cache"><option value="question">The question</option><option value="all">Shop, customer, model and question</option></select></label>
+    <label>Row-level security in the database? <select data-k="wall"><option value="off">Off</option><option value="on">On, with the shop that the app has found</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>Both shops have an order ord_0001. It cost INR 510 at demo_shop and INR 7,010 at second_shop. The caller is always second_shop, with its own valid key.</p>
+</div>

@@ -1,0 +1,10 @@
+<div class="lab" id="refresh-lab">
+  <div class="controls">
+    <label>Client <select data-k="client"><option value="none">No lock</option><option value="lock">Lock only</option><option value="look">Lock and second look</option><option value="full">Also remember a failure</option></select></label>
+    <label>Login server <select data-k="login"><option value="up">Works</option><option value="down">Is down</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next step</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="stage"><svg viewBox="0 0 360 232" role="img" aria-label="Five requests and the login server"></svg>
+    <dl class="ledger"><dt>Logins sent</dt><dd data-v="calls"></dd><dt>Requests with a token</dt><dd data-v="done"></dd><dt>Result</dt><dd data-v="result"></dd></dl></div>
+</div>

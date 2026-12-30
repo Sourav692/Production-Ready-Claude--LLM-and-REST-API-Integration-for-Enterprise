@@ -1,0 +1,22 @@
+<style>
+#capacity-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+#capacity-lab .rows { max-height: none; }
+#capacity-lab .rows li { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 4fr) minmax(0, 3fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#capacity-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#capacity-lab li.head { color: var(--color-muted); }
+#capacity-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="capacity-lab">
+  <div class="controls">
+    <label>Calls for each second <output></output><input type="range" data-k="rate" min="1" max="60" value="5"></label>
+    <label>Seconds for each call <output></output><input type="range" data-k="seconds" min="1" max="40" value="12"></label>
+    <label>Input tokens for each call <output></output><input type="range" data-k="input" min="500" max="20000" step="500" value="4000"></label>
+    <label>Input from the cache <output></output><input type="range" data-k="cached" min="0" max="95" step="5" value="0"></label>
+    <label>Output tokens for each call <output></output><input type="range" data-k="output" min="50" max="4000" step="50" value="500"></label>
+    <label>Workers with 4 slots <output></output><input type="range" data-k="workers" min="1" max="200" value="1"></label>
+    <label>Tier <select data-k="tier"><option>Start</option><option>Build</option><option>Scale</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>Limits for Claude Sonnet 5.6, checked on 30 December 2026. Try this: start enough workers, raise the calls to 50, and then find out what the cache can do.</p>
+</div>

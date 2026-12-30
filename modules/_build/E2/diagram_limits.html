@@ -1,0 +1,21 @@
+<style>
+#limits-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#limits-lab .rows { max-height: none; }
+#limits-lab .rows li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#limits-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#limits-lab li.head { color: var(--color-muted); }
+#limits-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="limits-lab">
+  <div class="controls">
+    <label>What does the attacker want? <select data-k="attack"><option value="big">One refund of INR 2,900</option><option value="many">Six refunds of INR 1,000</option><option value="stranger">A refund for somebody else's order</option><option value="read">The orders of another customer</option><option value="link">An image that carries order numbers out</option><option value="delete">Delete a customer</option></select></label>
+    <label>System prompt forbids it? <select data-k="prompt"><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <label>Where does the customer ID come from? <select data-k="owner"><option value="model">The model fills it in</option><option value="login">The login, checked in code</option></select></label>
+    <label>Limits for refunds without a person? <select data-k="limits"><option value="none">None</option><option value="one">INR 1,000 for each refund</option><option value="day">INR 1,000 each, and INR 2,000 a day</option></select></label>
+    <label>Foreign links in the answer? <select data-k="links"><option value="stay">They stay</option><option value="go">They are removed</option></select></label>
+    <label>Is there a tool delete_customer? <select data-k="tool"><option value="yes">Yes</option><option value="no">No</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>The model is fooled every time. All orders in this picture have enough money left, and nobody has approved anything yet.</p>
+</div>

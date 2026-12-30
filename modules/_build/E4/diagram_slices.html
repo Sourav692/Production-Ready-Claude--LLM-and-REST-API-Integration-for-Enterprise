@@ -1,0 +1,18 @@
+<style>
+#slices-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#slices-lab .rows { max-height: none; }
+#slices-lab .rows li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) minmax(0, 3fr) minmax(0, 3fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#slices-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#slices-lab li.head { color: var(--color-muted); }
+#slices-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="slices-lab">
+  <div class="controls">
+    <label>Which version do you want to release? <select data-k="version"><option value="v1">v1: weak in Bengali</option><option value="v2">v2: good in all languages</option><option value="v3">v3: small model, weak in two languages</option></select></label>
+    <label>How many Bengali tickets are in the set? <select data-k="bengali"><option value="3">3</option><option value="12">12</option><option value="60">60</option></select></label>
+    <label>What does the gate look at? <select data-k="gate"><option value="average">Only the average, minimum 90%</option><option value="slices">The average, and each language with 10 tickets or more, minimum 80%</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>The set also has 60 English, 20 Hindi and 20 Hinglish tickets. "Probably" is the 95% Wilson interval. All scores are invented.</p>
+</div>

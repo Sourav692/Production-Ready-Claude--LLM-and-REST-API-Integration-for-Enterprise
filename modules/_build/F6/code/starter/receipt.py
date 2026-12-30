@@ -1,0 +1,113 @@
+"""Read a receipt with Claude, then compare it with the Orders API."""
+import argparse
+import asyncio
+import logging
+import re
+import sys
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Literal
+
+import anthropic
+import httpx
+from anthropic import AsyncAnthropic
+from pydantic import BaseModel, Field
+
+from crm_client import CRMClient
+from first_call import ClaudeStopped, explain, log
+from media import BadFile, media_block
+from repair import RepairFailed, structured
+from token_client import TokenError, orders_http
+
+# [schema]
+UNREADABLE = "unreadable"
+
+
+class Receipt(BaseModel):
+    """What the picture says. Every field is a claim, not a fact."""
+    # TODO step 4: allow the answer "unreadable" for every field, here and in SYSTEM.
+    order_id: str = Field(description="Exactly as printed, such as ord_0123")
+    date: str = Field(description="YYYY-MM-DD")
+    currency: str = Field(description="Three letters, such as INR")
+    total: str = Field(description="The digits as printed, without the currency")
+
+
+SYSTEM = """You copy four fields from a photo or scan of a shop receipt."""
+# [/schema]
+
+
+# [rules]
+SHAPES = {"order_id": r"ord_\d{4}", "date": r"\d{4}-\d\d-\d\d", "currency": r"[A-Z]{3}",
+          "total": r"(\d+|\d{1,3}(,\d{3})+)(\.\d\d)?"}
+
+
+def rules(receipt: Receipt) -> list[str]:
+    """Only the shape. There is no text to compare with, so a wrong digit passes here."""
+    # TODO step 4: UNREADABLE, or the right shape (SHAPES), and a day that exists.
+    # Every message has to offer UNREADABLE, or the second attempt will guess.
+    return []
+# [/rules]
+
+
+# [read]
+async def read_receipt(client: AsyncAnthropic, file: dict) -> Receipt:
+    content = [file, {"type": "text", "text": "Copy the four fields from this receipt."}]  # file first
+    return await structured(client, SYSTEM, content, Receipt, rules, effort="low")
+# [/read]
+
+
+# [compare]
+SHOP_TIME = timezone(timedelta(hours=5, minutes=30))  # receipts print the day in India, the API stores UTC
+
+
+class Verdict(BaseModel):
+    decision: Literal["matches", "needs_person"]
+    reasons: list[str]
+    receipt: Receipt
+
+
+def differences(receipt: Receipt, order: dict | None, customer_id: str) -> list[str]:
+    """Reasons for a person to look. None at all means that the receipt agrees with our records."""
+    # TODO step 5: <field>_unreadable for each unreadable field, order_not_found if there is no such order
+    # or it belongs to somebody else, and date_differs, currency_differs, total_differs.
+    # order has customer_id, amount (whole rupees) and created_at (UTC). Money is Decimal, never float.
+    return []
+
+
+async def compare(receipt: Receipt, customer_id: str, orders: CRMClient) -> Verdict:
+    """customer_id comes from the login of the customer, never from the receipt."""
+    # TODO step 5: do not ask without an order ID. A 404 means that there is no such order.
+    # Any other error means that we do not know, so let it out.
+    order = await orders.get_order(receipt.order_id)
+    reasons = differences(receipt, order, customer_id)
+    return Verdict(decision="needs_person" if reasons else "matches", reasons=reasons, receipt=receipt)
+# [/compare]
+
+
+# [main]
+async def main(path: str, customer_id: str) -> None:
+    file = media_block(path)  # first the free check
+    async with AsyncAnthropic(timeout=60, max_retries=2) as client, orders_http() as http:
+        log.info("sending to %s", client.base_url)
+        receipt = await read_receipt(client, file)
+        print((await compare(receipt, customer_id, CRMClient(http))).model_dump_json(indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("path")
+    parser.add_argument("customer", help="who is logged in, such as cust_001")
+    args = parser.parse_args()
+    logging.basicConfig(format="%(message)s")
+    log.setLevel(logging.INFO)
+    try:
+        asyncio.run(main(args.path, args.customer))
+    except BadFile as e:
+        sys.exit(f"Please send another file: {e.code}. Claude was not called.")
+    except (ClaudeStopped, RepairFailed) as e:
+        sys.exit(f"A person has to read this receipt: {e}")
+    except (httpx.HTTPError, TokenError) as e:
+        sys.exit(f"The Orders API did not answer: {type(e).__name__}. Nothing was decided.")
+    except anthropic.APIError as e:
+        sys.exit(explain(e))
+# [/main]

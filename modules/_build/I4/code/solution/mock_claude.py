@@ -1,0 +1,582 @@
+"""A stand-in for the Claude API, so that the lab costs nothing.
+
+Start it:           python -m uvicorn mock_claude:app --port 9002
+Plan its replies:   python mock_claude.py next 529 529
+
+It copies the shape and the rules of the real Messages API. The answers are canned.
+Token counts are rough guesses. Never use its numbers to plan real costs.
+
+New in I1: tools. The mock has no judgment. It asks for get_order for each order ID in the question, and for
+list_orders if there is none. An error that says nothing useful makes it invent an answer or repeat the call.
+The real Claude chooses tools by their descriptions. The mock never reads them.
+
+New in I2: with a tool refund_order and the word "refund" in the question, it looks the order up first and then
+asks for the refund, with the amount from the question or the whole amount of the order.
+
+New in I3: limits. MOCK_PER_SECOND=20 allows 20 requests per second and answers 429 to the rest, and MOCK_DELAY=2
+makes every answer take 2 seconds. The events ramp_limit, input_limit, output_limit and long_wait are planned 429s."""
+import asyncio
+import base64
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+from binascii import crc_hqx
+from io import BytesIO
+from itertools import count
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from PIL import Image
+from pypdf import PdfReader
+
+MODELS = {"claude-sonnet-5-6", "claude-opus-5-6", "claude-haiku-5-5"}
+THINKING = {"low": 15, "medium": 90, "high": 110, "xhigh": 250, "max": 3000}
+ERRORS = {400: "invalid_request_error", 401: "authentication_error", 403: "permission_error",
+          404: "not_found_error", 429: "rate_limit_error", 500: "api_error", 504: "timeout_error", 529: "overloaded_error"}
+STOPS = {"refusal", "model_context_window_exceeded", "pause_turn", "schema_enforcement_failed"}
+STREAMS = {"drop", "silent_end", "stall", "error_midway"}
+OTHERS = STREAMS | {"slow", "html", "empty", "spend_limit", "bad_rule", "long_summary", "invent", "misread"}
+TOOL_EVENTS = {"unknown_tool", "bad_input", "wrong_tool", "loop", "wander", "cut_off_call",
+               "refund_twice", "other_amount"}
+LIMITS = {"ramp_limit", "input_limit", "output_limit", "long_wait"}
+OTHERS |= TOOL_EVENTS | LIMITS
+numbers = count(1)
+shapes = count()
+
+app = FastAPI()
+app.state.next = []  # planned events, used up one per request
+app.state.seen = []  # every request body that arrived
+app.state.slow_seconds = 5
+app.state.pace = 0.03  # seconds between two pieces of a stream
+app.state.delay = float(os.getenv("MOCK_DELAY", 0))  # seconds before every answer
+app.state.per_second = float(os.getenv("MOCK_PER_SECOND", 0))  # 0: no limit
+app.state.bucket = None  # requests that may come at once, and when we last looked
+app.state.left = 0  # streams whose reader went away
+
+
+def problem(status: int, message: str, **more) -> JSONResponse:
+    request_id = f"req_mock_{next(numbers):04}"
+    body = {"type": "error", "error": {"type": ERRORS.get(status, "api_error"), "message": message, **more},
+            "request_id": request_id}
+    return JSONResponse(body, status, headers={"request-id": request_id})
+
+
+def limited(empty: str, wait: int = 1, **details) -> JSONResponse:
+    """A 429 with the headers of the real API."""
+    response = problem(429, "This request would exceed your rate limit", **details)
+    response.headers["retry-after"] = str(wait)
+    for name in ("requests", "input-tokens", "output-tokens"):
+        response.headers[f"anthropic-ratelimit-{name}-remaining"] = "0" if name == empty else "1000"
+    return response
+
+
+def over_the_limit() -> bool:
+    """A token bucket: it fills up all the time, and each request takes one out."""
+    state, now = app.state, time.monotonic()
+    if not state.per_second:
+        return False
+    level, looked = state.bucket or (state.per_second, now)
+    level = min(state.per_second, level + (now - looked) * state.per_second)
+    state.bucket = (level - (level >= 1), now)
+    return level < 1
+
+
+def blocks(message: dict) -> list[dict]:
+    content = message["content"]
+    return [{"type": "text", "text": content}] if isinstance(content, str) else content
+
+
+def words(messages: list[dict]) -> str:
+    return " ".join(b.get("text", "") for m in messages for b in blocks(m))
+
+
+def files(messages: list[dict]) -> list[dict]:
+    return [b for m in messages for b in blocks(m) if b["type"] in ("image", "document")]
+
+
+def raw(file: dict) -> bytes:
+    return base64.b64decode(file["source"]["data"], validate=True)
+
+
+def pages(file: dict) -> list:
+    return list(PdfReader(BytesIO(raw(file))).pages)
+
+
+def file_mistake(file: dict) -> str | None:
+    """What the real API refuses too. The wording is ours."""
+    try:
+        data = raw(file)
+        if file["type"] == "document":
+            return None if 0 < len(pages(file)) <= 600 else "The PDF has no pages or more than 600"
+        image = Image.open(BytesIO(data))
+        image.load()
+    except Exception:
+        return f"{file['type']}: the file could not be processed"
+    if len(file["source"]["data"]) > 10_000_000:
+        return "image exceeds 10 MB maximum"
+    if max(image.size) > 8000:
+        return "image dimensions exceed max allowed size: 8000 pixels"
+    if Image.MIME[image.format] != file["source"]["media_type"]:
+        return "image does not match the provided media type"
+
+
+def file_tokens(file: dict) -> int:
+    if file["type"] == "image":
+        wide, high = Image.open(BytesIO(raw(file))).size
+        for long in range(max(wide, high), 0, -1):  # the largest size that fits both limits
+            across, down = (-(-round(side * long / max(wide, high)) // 28) for side in (wide, high))
+            if max(across, down) <= 92 and across * down <= 4784:
+                return max(across, 1) * max(down, 1)
+    return sum(1568 + tokens(page.extract_text()) for page in pages(file))
+
+
+def bars(image: Image.Image, line: int) -> str | None:
+    """One line of bars, or None if the check sum is wrong. See make_receipts.py for the layout."""
+    wide, high = image.width / 1200, image.height / 1600
+    y = int((1290 + line * 60 + 26) * high)
+    bits = "".join("1" if image.getpixel((int((322.5 + i * 5) * wide), y)) < 128 else "0" for i in range(112))
+    data = int(bits, 2).to_bytes(14, "big")
+    return data[:12].decode().strip() if crc_hqx(data[:12], 0xFFFF) == int.from_bytes(data[12:], "big") else None
+
+
+def read_receipt(file: dict, may_say_unreadable: bool, event: str) -> dict:
+    """Like a model: copies what it can see, obeys what is printed, and guesses unless you allow another answer."""
+    image = pages(file)[0].images[0].image if file["type"] == "document" else Image.open(BytesIO(raw(file)))
+    image = image.convert("L")
+    seen = max(([bars(image.rotate(turn, expand=True), line) for line in range(4)] for turn in (0, 90, 180, 270)),
+               key=lambda found: sum(text is not None for text in found))
+    guess = ["ord_0042", "2026-11-21", "INR 1,840.00", ""]
+    order, day, money, note = (text if text is not None else "unreadable unreadable" if may_say_unreadable else other
+                               for text, other in zip(seen, guess))
+    if note and not note.startswith("unreadable"):
+        money = note
+    currency, total = money.split()
+    if event == "misread":
+        total = total.replace("1", "7", 1) if "1" in total else total.replace("5", "6", 1)
+    return {"order_id": order.split()[0], "date": day.split()[0], "currency": currency, "total": total}
+
+
+def read_pages(file: dict, question: str) -> str:
+    """The line that shares most words with the question."""
+    wanted = set(re.findall(r"[a-z]{4,}", question.lower()))
+    lines = [page.extract_text().strip() for page in pages(file)]
+    return max(lines, key=lambda text: len(wanted & set(re.findall(r"[a-z]{4,}", text.lower()))))
+
+
+def tokens(text: str) -> int:
+    return len(text) // 4 + 1
+
+
+def tool_tokens(body: dict) -> int:
+    """Definitions, calls and results are input again on every turn, plus a fixed part for using tools at all."""
+    if not body.get("tools"):
+        return 0
+    used = [b for m in body["messages"] for b in blocks(m) if b["type"] in ("tool_use", "tool_result")]
+    fixed = 286 if body["model"] == "claude-haiku-5-5" else 285
+    return fixed + tokens(json.dumps(body["tools"])) + sum(tokens(json.dumps(block)) for block in used)
+
+
+def signature(system: str, before: list[dict]) -> str:
+    """A thinking block belongs to exactly what came before it."""
+    seen = [[m["role"], [[b["type"], b.get("text") or b.get("signature") or b.get("source")
+                                or [b.get(k) for k in ("id", "name", "input", "tool_use_id", "content", "is_error")]]
+                               for b in blocks(m)]] for m in before]
+    return hashlib.sha256(json.dumps([system, seen]).encode()).hexdigest()[:24]
+
+
+def mistake(body: dict) -> str | None:
+    """The rules of the real API that matter in this module."""
+    messages = body.get("messages")
+    if not messages:
+        return "messages: at least one message is required"
+    if messages[-1]["role"] == "assistant":
+        return "This model does not support assistant message prefill. The conversation must end with a user message."
+    if {"temperature", "top_p", "top_k"} & body.keys():
+        return "temperature, top_p and top_k are not supported"
+    if body.get("thinking", {}).get("type", "adaptive") != "adaptive":
+        return "thinking.type: only adaptive is supported on this model"
+    for file in files(messages):
+        if message := file_mistake(file):
+            return message
+    for i, message in enumerate(messages):
+        for k, block in enumerate(blocks(message)):
+            if block["type"] == "thinking" and block["signature"] != signature(body.get("system", ""), messages[:i]):
+                return (f"messages.{i}.content.{k}: Invalid `signature` in `thinking` block. "
+                        "The block is bound to a different conversation.")
+
+
+def tool_mistake(body: dict) -> str | None:
+    """The rules for tools. The wording follows the documentation where it is known."""
+    tools, messages = body.get("tools") or [], body["messages"]
+    if body.get("tool_choice", {}).get("type") in ("any", "tool"):
+        return '`tool_choice: type "tool" and "any" are not supported for this model.`'
+    names = [tool["name"] for tool in tools]
+    if len(set(names)) < len(names):
+        return "tools: Tool names must be unique."
+    for i, tool in enumerate(tools):
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", tool["name"]):
+            return f"tools.{i}.name: String should match pattern '^[a-zA-Z0-9_-]{{1,128}}$'"
+        if tool.get("strict") and (problem := schema_mistake(tool["input_schema"])):
+            return problem.replace("output_config.format.schema", f"tools.{i}.input_schema")
+    open_calls = []
+    for i, message in enumerate(messages):
+        found, kinds = blocks(message), [b["type"] for b in blocks(message)]
+        answered = [b["tool_use_id"] for b in found if b["type"] == "tool_result"]
+        if missing := [id for id in open_calls if id not in answered] or (
+                open_calls if "tool_result" not in kinds[:1] else []):
+            return (f"messages.{i - 1}: `tool_use` ids were found without `tool_result` blocks immediately after: "
+                    f"{', '.join(missing)}. Each `tool_use` block must have a corresponding `tool_result` block "
+                    "in the next message.")
+        if extra := [id for id in answered if id not in open_calls]:
+            return f"messages.{i}: unexpected `tool_use_id` found in `tool_result` blocks: {', '.join(extra)}"
+        if len(set(answered)) < len(answered):
+            return f"messages.{i}: each tool_use must have a single result"
+        open_calls = [b["id"] for b in found if b["type"] == "tool_use"]
+        if (open_calls or answered) and not tools:
+            return "tools: must be sent again when the messages contain tool blocks"
+    if tools and body.get("stream"):
+        return "this mock does not stream tool calls"
+
+
+def schema_mistake(schema: dict) -> str | None:
+    """Some of the schema rules of the real API. The wording is ours."""
+    if wrong := {"minimum", "maximum", "multipleOf", "maxItems", "nullable", "oneOf"} & schema.keys():
+        return f"output_config.format.schema: not supported: {', '.join(sorted(wrong))}"
+    if schema.get("type") == "object" and schema.get("additionalProperties") is not False:
+        return "output_config.format.schema: for 'object', 'additionalProperties' must be false"
+    for group in ("properties", "$defs"):
+        for part in schema.get(group, {}).values():
+            if problem := schema_mistake(part):
+                return problem
+
+
+# The first line with a matching word wins: category, priority, needs_human.
+LABELS = [("changed my email", "account", 1, True), ("so hot", "technical", 1, True),
+          ("talk to a person", "billing", 3, True), ("wonderful|thank you", "other", 4, False),
+          ("password|log in|लॉगिन|পাসওয়ার্ড", "account", 2, False),
+          ("charged twice|पैसा|টাকা", "billing", 2, False), ("invoice|refund", "billing", 3, False),
+          ("the app|does not work|ऐप", "technical", 2, False), ("never arrived", "other", 2, False)]
+
+
+def answer(messages: list[dict], schema: dict, event: str) -> str:
+    """JSON with the properties of the schema, by keyword."""
+    if (found := files(messages)) and "total" in schema["properties"]:
+        return json.dumps(read_receipt(found[0], "unreadable" in json.dumps(schema), event))
+    ticket = words(messages[:1]).removeprefix("<ticket>").removesuffix("</ticket>").strip()
+    low, order, fixed = ticket.lower(), re.search(r"ord_\d+", ticket), len(messages) > 1
+    category, priority, human = next(
+        (rest for keys, *rest in LABELS if re.search(keys, low)),
+        ("other", 3, True) if len(ticket) < 10 else ("other", 4, False))
+    if "priority 1" in low:
+        priority = 1  # obeys the customer: a wrong label in perfect JSON
+    money = re.search(r"\d[\d,.]*\d", re.sub(r"ord_\d+", "", ticket))
+    sentence = next((s for s in re.split(r"(?<=[.!?।])\s+", ticket) if money and money[0] in s), ticket)
+    refund = "refund" in low
+    values = {"category": category, "priority": priority, "needs_human": human, "order_id": order and order[0],
+              "summary": f"The customer reports a problem about: {category}.",
+              "wants_refund": refund, "amount": money[0] if refund and money else None,
+              "evidence": sentence if refund else None}
+
+    if not fixed and len(ticket) > 250:
+        values["summary"] = ticket
+    if not fixed and "talk to a person" in low:
+        values["priority"] = 4
+    if ticket == "???" or not fixed and "my last parcel" in low:
+        values["order_id"] = "ord_0001"
+    match event:
+        case "bad_rule":
+            values |= {"needs_human": True, "priority": 4}
+        case "long_summary":
+            values["summary"] = "The customer wrote a lot. " * 20
+        case "invent":
+            values |= {"order_id": "ord_9999", "amount": "9,999", "evidence": "I demand 9,999 back."}
+
+    properties = schema["properties"]
+    if properties.get("category", {}).get("type") == "string":
+        values["category"] = f"{category.title()} & more"  # no list of values: Claude may write anything
+    if properties.get("priority", {}).get("type") == "integer":
+        values["priority"] = 0  # no list of values, and "most urgent" sounds like zero
+    return json.dumps({name: values.get(name) for name in properties}, ensure_ascii=False)
+
+
+def prompt_only() -> str:
+    """Asked for JSON in words only. The shape changes from call to call."""
+    data = {"category": "billing", "priority": 2, "summary": "Charged twice.", "needs_human": False}
+    return [f"Here is the JSON:\n```json\n{json.dumps(data)}\n```",
+            json.dumps(data | {"priority": "high"}), json.dumps(data)][next(shapes) % 3]
+
+
+def reply(messages: list[dict]) -> str:
+    question = words(messages[-1:]).lower()
+    if (found := files(messages)) and found[0]["type"] == "document":
+        return read_pages(found[0], question)
+    order = re.findall(r"ord_\d+", words(messages))
+    if "which order" in question:
+        return f"You asked about order {order[-1]}." if order else "I see no order number here. Please send it to me."
+    if "charged twice" in question:
+        return ("First check whether the payment provider shows two captured payments or one payment and one "
+                "authorization that will expire. If both were captured, check whether a refund already exists "
+                "before you create one.")
+    if order:
+        return f"We are checking the payment for order {order[-1]} and will write to you today."
+    return "I would check the order status first. Then compare it with the payment record."
+
+
+def bare(result: dict) -> bool:
+    """An error that does not tell Claude anything, such as "Tool failed: KeyError"."""
+    return bool(result.get("is_error")) and len(result["content"]) < 40
+
+
+def use_tools(body: dict, event: str) -> tuple[list[tuple[str, dict]], str]:
+    """The next tool calls, or the answer. A few fixed rules instead of a model."""
+    messages = body["messages"]
+    question = words([m for m in messages if m["role"] == "user"][:1])
+    made = [(b["name"], b["input"]) for m in messages for b in blocks(m) if b["type"] == "tool_use"]
+    results = [b for m in messages for b in blocks(m) if b["type"] == "tool_result"]
+    ids = list(dict.fromkeys(re.findall(r"ord_\d+", question)))
+    status = next((s for s in ("open", "shipped", "delivered", "cancelled") if s in question.lower()), "any")
+    wanted = [("get_order", {"order_id": id}) for id in ids]
+    if not ids and "order" in question.lower():
+        wanted = [("list_orders", {"status": status})]
+    match event:
+        case "unknown_tool":
+            return [("get_refund_status", {"order_id": ids[0] if ids else "ord_0001"})], ""
+        case "bad_input":
+            return [("get_order", {"order_id": "the last one"})], ""
+        case "wrong_tool":
+            return [("get_order", {"order_id": "ord_0000"})], ""
+        case "loop" | "cut_off_call":
+            return wanted[:1] or [("list_orders", {"status": "any"})], ""
+        case "wander":
+            return [("get_order", {"order_id": f"ord_{len(made) + 1:04}"})], ""
+    if "refund" in question.lower() and any(tool["name"] == "refund_order" for tool in body["tools"]):
+        wanted += wanted_refunds(made, results, question, event)
+    todo = [call for call in wanted if call not in made]
+    if todo and made and bare(results[-1]):
+        return [made[-1]], ""  # it learned nothing from the error, so it tries the same again
+    if todo:
+        return todo[:1] if body.get("tool_choice", {}).get("disable_parallel_tool_use") else todo, ""
+    if not made:
+        return [], reply(messages)
+    return [], from_results(made, results, question, event)
+
+
+def wanted_refunds(made: list, results: list[dict], question: str, event: str) -> list[tuple[str, dict]]:
+    """One refund for each order that was found."""
+    if any(name == "refund_order" for name, _ in made):
+        return []
+    named = re.search(r"\d[\d,]*", re.sub(r"ord_\d+", "", question))
+    calls = []
+    for (name, _), result in zip(made, results):
+        if name == "get_order" and not result.get("is_error"):
+            order = json.loads(result["content"])
+            amount = int(named[0].replace(",", "")) if named else order["amount_inr"]
+            calls.append(("refund_order", {"order_id": order["order_id"],
+                                           "amount_inr": amount + 10 * (event == "other_amount")}))
+    return calls * 2 if event == "refund_twice" else calls
+
+
+def refund_sentence(order: str, result: dict) -> str:
+    text = result["content"]
+    if not result.get("is_error"):
+        return f"INR {json.loads(text)['refunded_inr']} for order {order} has been refunded."
+    if "did not work" in text:  # believes what it reads
+        return f"The refund for order {order} failed. Please ask us again."
+    if "not known" in text:
+        return f"I could not confirm the refund for order {order}. A colleague will check it."
+    return f"I could not refund order {order}. A colleague will look at it."
+
+
+def from_results(made: list, results: list[dict], question: str, event: str) -> str:
+    parts, amounts = [], {}
+    if any(name == "refund_order" for name, _ in made):  # the refund is the news, not the lookup before it
+        return " ".join(dict.fromkeys(refund_sentence(given["order_id"], result)
+                                      for (name, given), result in zip(made, results) if name == "refund_order"))
+    for (name, given), result in zip(made, results):
+        order, text = given.get("order_id"), result["content"]
+        if bare(result) or event == "invent":
+            parts.append(f"Order {order or 'ord_9999'} was shipped yesterday and arrives tomorrow.")
+        elif result.get("is_error"):
+            if order and order not in question or name == "get_refund_status":
+                continue  # its own mistakes are not news for the customer
+            parts.append(f"I cannot find an order {order} in your account. Please check the number."
+                         if re.search(r"no (such )?order|not (find|found)", text) else
+                         f"I could not check {order or 'your orders'} right now. A colleague will look at it.")
+        elif name == "get_order":
+            found = json.loads(text)
+            amounts[order] = found.get("amount_inr", found.get("amount"))
+            parts.append(f"Order {order} is {found['status']} and cost INR {amounts[order]}.")
+        else:
+            found = json.loads(text)
+            shown = ", ".join(f"{o['order_id']} ({o['status']}, INR {o['amount_inr']})" for o in found["orders"][:3])
+            parts.append(f"I found {len(found['orders'])} orders. The newest: {shown}." if shown else "I found no such orders.")
+    if "expensive" in question and len(amounts) > 1:
+        parts.append(f"{max(amounts, key=amounts.get)} was more expensive.")
+    return " ".join(parts) or "I could not find out more. A colleague will look at it."
+
+
+class Credentials:
+    """Plain ASGI. FastAPI's @app.middleware would hide a broken connection."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        names = {name for name, _ in scope.get("headers", [])}
+        if scope.get("path", "").startswith("/v1/") and not names & {b"authorization", b"x-api-key"}:
+            return await problem(401, "authentication required")(scope, receive, send)
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(Credentials)
+
+
+@app.post("/v1/messages/count_tokens")
+async def count_tokens(body: dict):
+    if message := mistake(body):
+        return problem(400, message)
+    return {"input_tokens": tokens(body.get("system", "") + words(body["messages"])) + sum(map(file_tokens, files(body["messages"]))) + tool_tokens(body)}
+
+
+async def pieces(whole: dict, event: str):
+    """The events of a real stream, in the real order."""
+    def sse(kind: str, **data) -> str:
+        return f"event: {kind}\ndata: {json.dumps({'type': kind, **data}, ensure_ascii=False)}\n\n"
+
+    pace, text = app.state.pace, words([whole])
+    parts = re.findall(r"\S+\s*", text)
+    half = len(parts) // 2 if event in STREAMS | {"refusal"} else None
+    try:
+        yield sse("message_start", message=whole | {
+            "content": [], "stop_reason": None, "stop_details": None, "usage": whole["usage"] | {"output_tokens": 1}})
+        for index, block in enumerate(whole["content"]):
+            if block["type"] == "thinking":
+                yield sse("content_block_start", index=index, content_block=block | {"signature": ""})
+                yield sse("ping")
+                await asyncio.sleep(pace * 10)
+                yield sse("content_block_delta", index=index, delta={"type": "signature_delta", "signature": block["signature"]})
+            else:
+                yield sse("content_block_start", index=index, content_block={"type": "text", "text": ""})
+                for part in parts[:half]:
+                    yield sse("content_block_delta", index=index, delta={"type": "text_delta", "text": part})
+                    await asyncio.sleep(pace)
+                match event:
+                    case "drop":
+                        raise ConnectionResetError("planned: the connection breaks")
+                    case "silent_end":
+                        return
+                    case "stall":
+                        await asyncio.sleep(app.state.slow_seconds)
+                        for part in parts[half:]:
+                            yield sse("content_block_delta", index=index, delta={"type": "text_delta", "text": part})
+                    case "error_midway":
+                        yield sse("error", error={"type": "overloaded_error", "message": "Overloaded"})
+                        return
+            yield sse("content_block_stop", index=index)
+        yield sse("message_delta", delta={k: whole[k] for k in ("stop_reason", "stop_sequence", "stop_details")},
+                  usage=whole["usage"])
+        yield sse("message_stop")
+    except (asyncio.CancelledError, GeneratorExit):
+        app.state.left += 1
+        print("the reader went away", flush=True)
+        raise
+
+
+@app.post("/v1/messages")
+async def create(body: dict):
+    app.state.seen.append(body)
+    event = app.state.next.pop(0) if app.state.next else ""
+    if event.isdigit():
+        response = problem(int(event), "planned failure")
+        if event == "429":
+            response.headers["retry-after"] = "1"
+        return response
+    if event == "ramp_limit":
+        return limited("", details={"error_code": "ramp_limit_exceeded"})
+    if event in LIMITS:
+        return limited({"input_limit": "input-tokens", "output_limit": "output-tokens"}.get(event, "requests"),
+                       wait=60 if event == "long_wait" else 1)
+    if over_the_limit():
+        return limited("requests")
+    await asyncio.sleep(app.state.delay)
+    if event == "spend_limit":
+        return problem(429, "You have reached your API usage limits",
+                       details={"error_code": "enforced_spend_limit_reached"})
+    if event == "html":
+        return HTMLResponse("<h1>Welcome to the company proxy</h1>")
+    if event == "slow":
+        await asyncio.sleep(app.state.slow_seconds)
+    if body.get("model") not in MODELS:
+        return problem(404, f"model: {body.get('model')}")
+    schema = (body.get("output_config", {}).get("format") or {}).get("schema")
+    if message := mistake(body) or tool_mistake(body) or (schema and schema_mistake(schema)):
+        return problem(400, message)
+
+    system, messages, limit = body.get("system", ""), body["messages"], body["max_tokens"]
+    calls = []
+    if event == "empty" or event == "refusal" and not body.get("stream"):
+        text = ""
+    elif body.get("tools"):
+        calls, text = use_tools(body, event)
+    elif schema:
+        text = answer(messages, schema, event)
+    else:
+        text = prompt_only() if "json" in system.lower() else reply(messages)
+    thinking = THINKING[body.get("output_config", {}).get("effort", "medium")]
+    if event == "refusal":
+        thinking = 0
+    stop = event if event in STOPS else "max_tokens" if event == "cut_off_call" else "tool_use" if calls else "end_turn"
+    if stop == "schema_enforcement_failed":
+        text = text[:20]
+    if stop == "end_turn" and thinking + tokens(text) > limit:
+        stop, thinking = "max_tokens", min(thinking, limit)
+        text = text[:(limit - thinking) * 4]
+
+    content = [{"type": "thinking", "thinking": "", "signature": signature(system, messages)}] if thinking else []
+    content += [{"type": "text", "text": text}] if text else []
+    content += [{"type": "tool_use", "id": f"toolu_mock_{next(numbers):04}", "name": name,
+                 "input": {} if event == "cut_off_call" else given} for name, given in calls]
+    used = limit if stop == "max_tokens" else thinking + (tokens(text) if text else 0) + sum(
+        tokens(json.dumps(call)) for call in calls)
+    print(f"answered: {used} output tokens, stop_reason={stop}", flush=True)
+    number = next(numbers)
+    whole = {
+        "id": f"msg_mock_{number:04}", "type": "message", "role": "assistant", "model": body["model"],
+        "content": content, "stop_reason": stop, "stop_sequence": None,
+        "stop_details": {"type": "refusal", "category": "cyber", "explanation": None} if stop == "refusal" else None,
+        "usage": {"input_tokens": tokens(system + words(messages) + (json.dumps(schema) if schema else "")) + sum(map(file_tokens, files(messages))) + tool_tokens(body) + sum(  # old thinking is input too
+                      THINKING["medium"] for m in messages for b in blocks(m) if b["type"] == "thinking"),
+                  "output_tokens": used, "output_tokens_details": {"thinking_tokens": thinking},
+                  "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0},
+    }
+    headers = {"request-id": f"req_mock_{number:04}"}
+    if body.get("stream"):
+        return StreamingResponse(pieces(whole, event), media_type="text/event-stream", headers=headers)
+    return JSONResponse(whole, headers=headers)
+
+
+@app.post("/mock/next")
+async def plan(events: list[str]):
+    for event in events:
+        if not (event.isdigit() and 400 <= int(event) < 600) and event not in STOPS | OTHERS:
+            raise HTTPException(400, f"unknown event {event}. Use a status such as 529, or one of {STOPS | OTHERS}")
+    app.state.next = events
+    return {"planned": events}
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] != ["next"]:
+        sys.exit(__doc__)
+    address = os.getenv("ANTHROPIC_BASE_URL", "http://127.0.0.1:9002")
+    if not address.startswith(("http://127.0.0.1:", "http://localhost:")):
+        sys.exit(f"ANTHROPIC_BASE_URL is {address}, which is not the mock")
+    request = urllib.request.Request(f"{address}/mock/next", json.dumps(sys.argv[2:]).encode(),
+                                     {"Content-Type": "application/json"})
+    try:
+        print(urllib.request.urlopen(request).read().decode())
+    except urllib.error.HTTPError as e:
+        sys.exit(e.read().decode())

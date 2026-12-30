@@ -1,0 +1,8 @@
+<div class="lab" id="gate-lab">
+  <div class="controls">
+    <label>Claude's answer <select data-k="case"><option value="fence">JSON inside a sentence</option><option value="high">"priority": "high"</option><option value="cut">JSON cut off at the limit</option><option value="clash">A person needed, but priority 4</option><option value="invent">An order number from nowhere</option><option value="wrong" selected>Sarcasm labelled as praise</option><option value="good">A correct answer</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn" data-g="0" aria-pressed="true">Schema</button><button type="button" class="btn" data-g="1" aria-pressed="true">stop_reason</button><button type="button" class="btn" data-g="2" aria-pressed="true">Your rules</button><button type="button" class="btn" data-g="3" aria-pressed="false">Labelled sample</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Checks, in order</h4><ul class="rows" data-v="checks"></ul></div><div><h4>What ResolveDesk gets</h4><ul class="rows" data-v="end"></ul></div></div>
+</div>

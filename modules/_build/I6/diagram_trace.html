@@ -1,0 +1,23 @@
+<style>
+#trace-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+#trace-lab h4 { margin: var(--space-md) 0 0; }
+#trace-lab .rows { max-height: none; }
+#trace-lab .rows li { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#trace-lab .rows .name { min-width: 0; overflow-wrap: anywhere; }
+#trace-lab .rows small { color: var(--color-muted); font-size: inherit; font-weight: 400; }
+#trace-lab .track { position: relative; height: 12px; border-left: 1px solid var(--color-rule); border-right: 1px solid var(--color-rule); }
+#trace-lab .track i { position: absolute; top: 0; bottom: 0; min-width: 2px; background: var(--color-rule-2); }
+#trace-lab li.fail .track i { background: var(--color-accent); }
+#trace-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="trace-lab">
+  <div class="controls">
+    <label>What happens to the ticket? <select data-k="story"><option value="normal">Everything works</option><option value="busy">Claude is overloaded for a moment</option><option value="slow">The Orders API is slow</option><option value="dead">The worker is killed during attempt 1</option></select></label>
+    <label>Does the job keep the trace address? <select data-k="job"><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <label>Does the Orders API get the address? <select data-k="orders"><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <label>Does each attempt have its own span? <select data-k="attempts"><option value="yes">Yes</option><option value="no">No, only the span of the SDK</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <div data-v="traces"></div>
+  <p>Each line is a span, below its parent. The bar shows when it ran. The times are examples, and the trace is shortened.</p>
+</div>

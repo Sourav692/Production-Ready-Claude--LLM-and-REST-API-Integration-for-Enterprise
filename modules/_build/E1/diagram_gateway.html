@@ -1,0 +1,19 @@
+<style>
+#gateway-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#gateway-lab .rows { max-height: none; }
+#gateway-lab .rows li { display: grid; grid-template-columns: 4rem minmax(0, 1fr) 5rem; gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#gateway-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#gateway-lab li.head { color: var(--color-muted); }
+#gateway-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="gateway-lab">
+  <div class="controls">
+    <label>What happens to Sonnet at ticket 3? <select data-k="trouble"><option value="529">Overloaded, status 529</option><option value="hang">It does not answer</option><option value="429">Our rate limit is reached, 429</option><option value="spent">Our monthly spend cap is reached, 429</option><option value="400">Our request is wrong, 400</option></select></label>
+    <label>Is Opus down too? <select data-k="both"><option value="no">No</option><option value="yes">Yes, the same way</option></select></label>
+    <label>Circuit breaker? <select data-k="breaker"><option value="yes">Yes: 5 failures, then 30 seconds</option><option value="no">No</option></select></label>
+    <label>Has this tenant approved Ollama? <select data-k="local"><option value="no">No</option><option value="yes">Yes</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>The trouble lasts from ticket 3 to ticket 14. One ticket comes after the other, with 5 seconds between them. The times are assumptions: 2 seconds for an answer from Claude, 6 for one from Ollama, 0.5 for a refusal with one repeat, and 40 until we give up a silent model.</p>
+</div>

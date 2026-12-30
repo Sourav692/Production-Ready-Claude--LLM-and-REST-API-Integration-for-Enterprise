@@ -1,0 +1,10 @@
+<div class="lab" id="claim-lab">
+  <div class="controls">
+    <label>The customer sends <select data-k="file"><option value="sharp">a sharp receipt</option><option value="smudged" selected>a receipt with a smudged total</option><option value="changed">a receipt with a changed total</option><option value="note">a receipt with a hidden instruction</option><option value="misread">a sharp receipt, but Claude misreads a digit</option><option value="other">the receipt of somebody else</option><option value="fake">a text file named receipt.pdf</option></select></label>
+    <label>"unreadable" <select data-k="allow"><option value="no">is not an allowed answer</option><option value="yes">is an allowed answer</option></select></label>
+    <label>Orders API <select data-k="compare"><option value="no">is not asked</option><option value="yes">has the last word</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next station</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Stations</h4><ul class="rows" data-v="path"></ul></div><div><h4>Total on this order</h4><ul class="rows" data-v="money"></ul></div></div>
+</div>

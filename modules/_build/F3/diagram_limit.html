@@ -1,0 +1,10 @@
+<div class="lab" id="limit-lab">
+  <div class="controls">
+    <label>Effort <select data-k="effort"><option>low</option><option selected>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
+    <label>max_tokens <select data-k="limit"><option>50</option><option selected>110</option><option>200</option><option>1000</option><option>4096</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn" data-do="check" aria-pressed="true">Check stop_reason</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="stage"><svg viewBox="0 0 360 150" role="img" aria-label="Thinking and answer inside the limit"></svg>
+    <dl class="ledger"><dt>stop_reason</dt><dd data-v="stop"></dd><dt>Billed output</dt><dd data-v="paid"></dd><dt>The customer sees</dt><dd data-v="seen"></dd></dl></div>
+</div>

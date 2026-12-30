@@ -1,0 +1,8 @@
+<div class="lab" id="history-lab">
+  <div class="controls">
+    <label>Your code sends <select data-k="mode"><option value="all">The whole conversation</option><option value="new">Only the new question</option><option value="trim">Only the last turn and the question</option><option value="system">Everything, with a new system prompt in turn 3</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next question</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>In this request</h4><ul class="rows" data-v="sent"></ul></div><div><h4>Input tokens</h4><ul class="rows" data-v="tokens"></ul></div></div>
+</div>

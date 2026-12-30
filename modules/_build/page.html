@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[[TITLE]]</title>
+<meta name="description" content="[[LEAD]]">
+<link rel="icon" href="data:,">
+<style>
+[[CSS]]
+[[FONTS]]
+</style>
+<script>
+try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
+</head>
+<body data-module="[[MOD]]">
+<a class="skip" href="#main">Skip to the lessons</a>
+<header class="top">
+  <p class="brand">ResolveDesk course</p>
+  <p class="progress" role="status"><span id="count">0</span> of <span id="total">0</span> done</p>
+  <button type="button" class="btn" id="menu" aria-expanded="false" aria-controls="contents">Contents</button>
+  <button type="button" class="btn" id="theme">Dark mode</button>
+</header>
+<div class="shell">
+  <nav id="contents" aria-label="Contents"><ol>[[NAV]]</ol>
+  <button type="button" class="btn" id="reset">Clear my progress</button></nav>
+  <main id="main">
+    <div class="head">
+      <h1>[[H1]]</h1>
+      <p class="lead">[[LEAD]]</p>
+      <p class="actions"><a class="btn primary" id="resume" href="#overview">Start the module</a></p>
+    </div>
+[[MAIN]]
+  </main>
+</div>
+<script>
+[[JS]]
+</script>
+</body>
+</html>

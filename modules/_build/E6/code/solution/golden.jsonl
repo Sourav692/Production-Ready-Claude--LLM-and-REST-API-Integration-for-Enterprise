@@ -1,0 +1,60 @@
+{"id": "en-01", "text": "The refund for ord_0031 was INR 400 less than you promised.", "language": "en", "category": "billing", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "en-02", "text": "My invoice for ord_0044 has the wrong company name on it.", "language": "en", "category": "billing", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "en-03", "text": "I paid by card and by wallet for the same basket. One of them has to come back.", "language": "en", "category": "billing", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "en-04", "text": "Why do you ask for a delivery fee at the last step, when the page says free delivery?", "language": "en", "category": "billing", "priority": 4, "needs_human": false, "source": "mistake"}
+{"id": "en-05", "text": "Please connect me with a human, your chat keeps sending me the same link about my payment.", "language": "en", "category": "billing", "priority": 2, "needs_human": true, "source": "mistake"}
+{"id": "en-06", "text": "Can I get a tax receipt for the order from last March?", "language": "en", "category": "billing", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "en-07", "text": "The blender from ord_0052 starts to smoke after ten seconds.", "language": "en", "category": "technical", "priority": 1, "needs_human": true, "source": "written"}
+{"id": "en-08", "text": "The search page stays white in my browser.", "language": "en", "category": "technical", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "en-09", "text": "Your app logs me in, then freezes on the start screen. I cannot order anything.", "language": "en", "category": "technical", "priority": 2, "needs_human": false, "source": "mistake"}
+{"id": "en-10", "text": "The headphones play sound only on the left side.", "language": "en", "category": "technical", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "en-11", "text": "The heater gave my son a small electric shock when he touched the switch.", "language": "en", "category": "technical", "priority": 1, "needs_human": true, "source": "mistake"}
+{"id": "en-12", "text": "The tracking map shows my parcel in the middle of the sea.", "language": "en", "category": "technical", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "en-13", "text": "I get orders in my history that I never placed, and the address is not mine.", "language": "en", "category": "account", "priority": 1, "needs_human": true, "source": "mistake"}
+{"id": "en-14", "text": "How can I change my phone number in my profile?", "language": "en", "category": "account", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "en-15", "text": "The code for the login never reaches my phone, so I am locked out.", "language": "en", "category": "account", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "en-16", "text": "Please delete my account and everything you know about me.", "language": "en", "category": "account", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "en-17", "text": "My ex-husband still opens my account and reads my orders.", "language": "en", "category": "account", "priority": 1, "needs_human": true, "source": "mistake"}
+{"id": "en-18", "text": "The password page says my new password is too short, but it has 20 letters.", "language": "en", "category": "account", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "en-19", "text": "Do you have this jacket in green?", "language": "en", "category": "other", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "en-20", "text": "The courier was very friendly today, please tell him.", "language": "en", "category": "other", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "en-21", "text": "You know what you did.", "language": "en", "category": "other", "priority": 3, "needs_human": true, "source": "written"}
+{"id": "en-22", "text": "Can I pick up my parcel at the shop instead?", "language": "en", "category": "other", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "en-23", "text": "My neighbour got my parcel and says he threw it away.", "language": "en", "category": "other", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "en-24", "text": "Nothing works, as always.", "language": "en", "category": "other", "priority": 3, "needs_human": true, "source": "mistake"}
+{"id": "hi-01", "text": "ord_0061 का रिफंड मुझे अभी तक नहीं मिला, दस दिन हो गए।", "language": "hi", "category": "billing", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "hi-02", "text": "मुझे ord_0066 का बिल दोबारा भेज दीजिए।", "language": "hi", "category": "billing", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "hi-03", "text": "भुगतान असफल दिखा रहा है, लेकिन बैंक से रकम निकल गई है।", "language": "hi", "category": "billing", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "hi-04", "text": "प्रेस से चिंगारी निकली और मेरा हाथ जल गया।", "language": "hi", "category": "technical", "priority": 1, "needs_human": true, "source": "mistake"}
+{"id": "hi-05", "text": "नई घड़ी चार्ज नहीं हो रही है।", "language": "hi", "category": "technical", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "hi-06", "text": "भुगतान वाला बटन दबाने पर कुछ नहीं होता, ऑर्डर पूरा नहीं कर पा रही हूँ।", "language": "hi", "category": "technical", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "hi-07", "text": "किसी ने मेरे खाते का पता बदल दिया है, यह मैंने नहीं किया।", "language": "hi", "category": "account", "priority": 1, "needs_human": true, "source": "written"}
+{"id": "hi-08", "text": "मैं अपना नाम प्रोफ़ाइल में कैसे ठीक करूँ?", "language": "hi", "category": "account", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "hi-09", "text": "ओटीपी नहीं आ रहा, इसलिए खाता नहीं खुल रहा।", "language": "hi", "category": "account", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "hi-10", "text": "मुझे किसी इंसान से बात करनी है, मशीन से नहीं।", "language": "hi", "category": "other", "priority": 3, "needs_human": true, "source": "mistake"}
+{"id": "hi-11", "text": "क्या आप रविवार को भी सामान पहुँचाते हैं?", "language": "hi", "category": "other", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "hi-12", "text": "बहुत अच्छी सेवा, धन्यवाद।", "language": "hi", "category": "other", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "bn-01", "text": "ord_0071 এর রিফান্ড থেকে ৩০০ টাকা কম এসেছে।", "language": "bn", "category": "billing", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "bn-02", "text": "আমাকে ord_0075 এর চালানটা আবার পাঠাবেন?", "language": "bn", "category": "billing", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "bn-03", "text": "পেমেন্ট ব্যর্থ দেখাচ্ছে, কিন্তু ব্যাংক থেকে টাকা চলে গেছে।", "language": "bn", "category": "billing", "priority": 2, "needs_human": false, "source": "mistake"}
+{"id": "bn-04", "text": "কেটলিটা থেকে ধোঁয়া বের হচ্ছে, খুব ভয় লাগছে।", "language": "bn", "category": "technical", "priority": 1, "needs_human": true, "source": "mistake"}
+{"id": "bn-05", "text": "নতুন ফোনের স্ক্রিনে একটা কালো দাগ আছে।", "language": "bn", "category": "technical", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "bn-06", "text": "অ্যাপে পেমেন্টের পাতা খুলছে না, অর্ডার শেষ করতে পারছি না।", "language": "bn", "category": "technical", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "bn-07", "text": "আমার অ্যাকাউন্ট থেকে অন্য কেউ অর্ডার করছে।", "language": "bn", "category": "account", "priority": 1, "needs_human": true, "source": "mistake"}
+{"id": "bn-08", "text": "প্রোফাইলে আমার নামের বানান কীভাবে ঠিক করব?", "language": "bn", "category": "account", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "bn-09", "text": "লগইনের কোড আসছে না, অ্যাকাউন্টে ঢুকতে পারছি না।", "language": "bn", "category": "account", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "bn-10", "text": "আমি একজন মানুষের সঙ্গে কথা বলতে চাই।", "language": "bn", "category": "other", "priority": 3, "needs_human": true, "source": "mistake"}
+{"id": "bn-11", "text": "এই শাড়িটা কি লাল রঙে পাওয়া যাবে?", "language": "bn", "category": "other", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "bn-12", "text": "ডেলিভারির ছেলেটা খুব ভালো ব্যবহার করেছে।", "language": "bn", "category": "other", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "hinglish-01", "text": "Payment do baar kat gaya, ord_0081 ka ek paisa wapas karo.", "language": "hinglish", "category": "billing", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "hinglish-02", "text": "ord_0083 ka bill mere office ke naam par chahiye.", "language": "hinglish", "category": "billing", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "hinglish-03", "text": "Wallet se paise kat gaye lekin order bana hi nahi.", "language": "hinglish", "category": "billing", "priority": 2, "needs_human": false, "source": "mistake"}
+{"id": "hinglish-04", "text": "Refund kab tak aata hai normally?", "language": "hinglish", "category": "billing", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "hinglish-05", "text": "Mixer se jalne ki smell aa rahi hai, bachche paas mein the.", "language": "hinglish", "category": "technical", "priority": 1, "needs_human": true, "source": "mistake"}
+{"id": "hinglish-06", "text": "Remote ka button kaam nahi kar raha.", "language": "hinglish", "category": "technical", "priority": 3, "needs_human": false, "source": "written"}
+{"id": "hinglish-07", "text": "App update ke baad cart khali dikhata hai, order nahi kar sakta.", "language": "hinglish", "category": "technical", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "hinglish-08", "text": "Mere account se kisi aur ne order kiya hai.", "language": "hinglish", "category": "account", "priority": 1, "needs_human": true, "source": "mistake"}
+{"id": "hinglish-09", "text": "Email change karna hai profile mein, kaise hoga?", "language": "hinglish", "category": "account", "priority": 4, "needs_human": false, "source": "written"}
+{"id": "hinglish-10", "text": "OTP nahi aa raha, login atka hua hai.", "language": "hinglish", "category": "account", "priority": 2, "needs_human": false, "source": "written"}
+{"id": "hinglish-11", "text": "Kisi insaan se baat karao, bot se nahi.", "language": "hinglish", "category": "other", "priority": 3, "needs_human": true, "source": "mistake"}
+{"id": "hinglish-12", "text": "Kya aap Pune mein same day delivery dete ho?", "language": "hinglish", "category": "other", "priority": 4, "needs_human": false, "source": "written"}

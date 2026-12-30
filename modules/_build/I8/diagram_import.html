@@ -1,0 +1,20 @@
+<style>
+#import-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+#import-lab .rows { max-height: none; }
+#import-lab .rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#import-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#import-lab li.head { color: var(--color-muted); }
+#import-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="import-lab">
+  <div class="controls">
+    <label>What happens tonight? <select data-k="night"><option value="early">We look while the file is still arriving</option><option value="cut">The bank's file is cut off, but marked as finished</option><option value="crash">Our import dies in the middle</option><option value="late">Yesterday's file arrives after today's</option><option value="fine">Nothing special</option></select></label>
+    <label>Wait for the .done file? <select data-k="marker"><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <label>Compare the number of rows? <select data-k="count"><option value="yes">Yes</option><option value="no">No</option></select></label>
+    <label>One transaction for everything? <select data-k="once"><option value="yes">Yes</option><option value="no">No, each row for itself</option></select></label>
+    <label>May an old file replace newer rows? <select data-k="newer"><option value="no">No</option><option value="yes">Yes</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>Yesterday's file is already loaded. The table compares what the bank reported with what the agent tells the customers tomorrow morning.</p>
+</div>

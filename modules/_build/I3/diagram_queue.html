@@ -1,0 +1,15 @@
+<style>
+#queue-lab .readers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#queue-lab .rows li { gap: var(--space-sm); padding-block: var(--space-2xs); }
+#queue-lab .rows span { min-width: 0; overflow-wrap: anywhere; } #queue-lab .rows span + span { text-align: right; flex: none; }
+#queue-lab .rows { max-height: none; }
+</style>
+<div class="lab" id="queue-lab">
+  <div class="controls">
+    <label>New requests per second <select data-k="rate"><option value="4">4, a normal day</option><option value="6">6, slightly too many</option><option value="10" selected>10, twice too many</option></select></label>
+    <label>Places in the queue <select data-k="places"><option value="20">20, then say no</option><option value="0" selected>No limit</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">1 minute later</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Now</h4><ul class="rows" data-v="now"></ul></div><div><h4>In the last minute</h4><ul class="rows" data-v="last"></ul></div></div>
+</div>
