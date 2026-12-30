@@ -106,5 +106,3 @@ What you find at the end, if one part is missing. A normal end is one job, one r
 
 In the second row, the crash "before the 202" becomes "after the 202 and after storing", because the order is different. In the third row, the two jobs lead to only one refund, because the idempotency key is still there.''',
 }
-
-TURNS = []

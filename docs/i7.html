@@ -162,6 +162,7 @@
 <li><strong>Give Claude one tool with one parameter.</strong> <code>find_cases(system)</code> lets Claude choose from a fixed list. The tool is built from the table, so a new row in the table is enough for a fifth system.</li>
 <li><strong>Translate the customer.</strong> Our <code>cust_001</code> is an e-mail address in Salesforce, a 32-character ID in ServiceNow, an account ID in Jira and a number in SAP. A table that only employees can change holds these IDs.</li>
 </ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 5"><div class="who" style="grid-column: 1 / span 2">Claude</div><div class="life" style="grid-area: 2 / 2 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">find_cases</div><div class="life" style="grid-area: 2 / 4 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Table of systems</div><div class="life" style="grid-area: 2 / 6 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 7 / span 2">Adapter</div><div class="life" style="grid-area: 2 / 8 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 9 / span 2">Salesforce</div><div class="life" style="grid-area: 2 / 10 / 11" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Claude to find_cases: </span><span>system: salesforce</span></li><li class="on" style="grid-row: 3; grid-column: 4 / 6"><span class="for-readers">find_cases to Table of systems: </span><span>which adapter, and which ID has this customer there?</span></li><li class="back answer" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Table of systems to find_cases: </span><span>adapter and login</span></li><li class="on" style="grid-row: 5; grid-column: 4 / 8"><span class="for-readers">find_cases to Adapter: </span><span>cases of this customer</span></li><li class="on" style="grid-row: 6; grid-column: 8 / 10"><span class="for-readers">Adapter to Salesforce: </span><span>query in the language of Salesforce</span></li><li class="back answer" style="grid-row: 7; grid-column: 8 / 10"><span class="for-readers">Salesforce to Adapter: </span><span>dozens of fields</span></li><li class="back answer" style="grid-row: 8; grid-column: 4 / 8"><span class="for-readers">Adapter to find_cases: </span><span>four fields, the same for all systems</span></li><li class="back answer" style="grid-row: 9; grid-column: 2 / 4"><span class="for-readers">find_cases to Claude: </span><span>tool_result</span></li></ol></div></div></figure>
 <p>The customer is not a parameter of the tool. It comes from the login, as in I1. Claude does not see it and cannot change it.</p>
 <h3>Worked example</h3>
 <p>Jira sends this for one issue, shortened. A real issue with all fields is far longer:</p>
@@ -191,6 +192,7 @@
 <li><strong>Allow only what an ID can look like.</strong> A ServiceNow ID has 32 characters from <code>0-9</code> and <code>a-f</code>. Everything else is refused before a request is sent. This is the stronger way, because you do not need to know the language.</li>
 <li><strong>Escape what must be free text.</strong> An e-mail address may contain a quote. Then you follow the rule of the language:</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A value for a query</div><p></p></li><li class="ask"><div class="box">Does it have a fixed form, like an ID?</div><ul><li><b>yes</b><span class="box">Allow only this form. Refuse the rest</span><i>go to “Put it into the query”</i></li></ul><p>no, free text</p></li><li class="do"><div class="box">Escape it by the rules of this language</div><p></p></li><li class="do"><div class="box">Put it into the query</div><p></p></li><li class="do"><div class="box">Let httpx encode the URL</div></li></ol></figure>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -234,7 +236,7 @@
 <p>The third query fails because SOQL <a href="https://developer.salesforce.com/docs/platform/salesforce-soql-sosl/guide/sforce-api-calls-soql-select-logicaloperators.html">wants parentheses</a> when <code>AND</code> and <code>OR</code> are mixed. That is luck, and an attacker who can add parentheses needs only a second attempt. With <code>soql()</code>, the whole text is one strange e-mail address, and nobody has it.</p>
 <h3>In production</h3>
 <ul>
-<li><strong>Honest customers find it first.</strong> Sean O'Brien gets a <code>400</code>. An error for certain names is a sign of a missing escape.</li>
+<li><strong>Honest customers find it first.</strong> Sean O'Brien gets a <code class="k-warn">400</code>. An error for certain names is a sign of a missing escape.</li>
 <li><strong><code>isalnum()</code> is not a check for an ID.</strong> It accepts letters and digits of all alphabets, such as <code>²</code>. Write down the allowed characters, and use <code>fullmatch</code>. <code>re.match</code> with <code>$</code> accepts a line break at the end.</li>
 <li><strong>The same is true for text from Claude.</strong> If a tool has a free parameter, treat it like the input of a stranger. Claude has read the ticket, and the ticket may contain instructions.</li>
 <li><strong>ServiceNow queries can even <a href="https://www.servicenow.com/docs/api/khub/maps/eJIqiaxRKVcMaR8XQU6_oA/topics/8K4Q783p8VM02RsEO_qryQ/content">run functions</a>.</strong> Values that begin with <code>javascript:</code> are evaluated on the server. One more reason for a strict form.</li>
@@ -244,7 +246,7 @@
 <details><summary>A colleague says: &quot;We use `params=`, so injection is impossible.&quot; What is wrong?</summary><div><p><code>params=</code> makes sure that the text arrives in one piece. The other system then reads it as a query, and the attack is a part of it.</p></div></details></section>
 <section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. A filter is a wish, and a page may be empty</h2>
 <h3>The idea</h3>
-<p>You ask for the incidents of one person and get a list with status <code>200</code>. Two things may be wrong with it, and nobody tells you.</p>
+<p>You ask for the incidents of one person and get a list with status <code class="k-ok">200</code>. Two things may be wrong with it, and nobody tells you.</p>
 <p><strong>The filter was ignored.</strong> The <a href="https://www.servicenow.com/docs/api/khub/maps/eJIqiaxRKVcMaR8XQU6_oA/topics/8K4Q783p8VM02RsEO_qryQ/content">Table API of ServiceNow</a> leaves out a condition that it does not understand and answers the rest of the query. A typing error in <code>caller_id</code> means "no filter". An administrator can change this for the whole system with the property <code>glide.invalid_query.returns_no_rows</code>. You usually cannot rely on it.</p>
 <p><strong>The page has gaps.</strong> ServiceNow takes the first 20 rows that match, and only then removes the ones that our account may not see. A page can have 3 rows, or none, and the next one is full.</p>
 <p><strong>Think of a parcel with the wrong name on the label.</strong> You ordered your parcels at the counter, and the clerk brings five. You read the name on each one before you open it. And if the clerk says "Nothing on this shelf", you ask whether there is another shelf.</p>
@@ -339,26 +341,8 @@ offset 40 is not below 22: finished</code></pre></figure>
 <p>Because this user can see many customers, the other system does not separate them for us. Our code does that, with the customer from the login and with the check of each row.</p>
 <h3>Step by step</h3>
 <p>This is how our program gets into Salesforce. It is the <a href="https://developer.salesforce.com/blogs/2024/02/invoke-rest-apis-with-the-salesforce-integration-user-and-oauth-client-credentials">client credentials flow</a> that you know from F2:</p>
-<figure class="code"><figcaption><span>Learn to draw this from memory</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>ResolveDesk                                        Salesforce
-    |                                                   |
-    |  POST /services/oauth2/token                      |
-    |  client ID + secret, grant_type=client_credentials|
-    |--------------------------------------------------&gt;|  finds the app and its
-    |                                                   |  integration user ("Run As")
-    |  access_token, instance_url. No expires_in        |
-    |&lt;--------------------------------------------------|
-    |                                                   |
-    |  GET /services/data/v68.0/query?q=SELECT ...      |
-    |  Authorization: Bearer &lt;access_token&gt;             |
-    |--------------------------------------------------&gt;|  checks the rights of
-    |                                                   |  the integration user
-    |  200, rows, Sforce-Limit-Info                     |
-    |&lt;--------------------------------------------------|
-    |                                                   |
-    |  later: 401 INVALID_SESSION_ID                    |
-    |&lt;--------------------------------------------------|
-    |  a new token, and the request once more           |</code></pre></figure>
-<p>Two details differ from F2. The <a href="https://developer.salesforce.com/blogs/2024/02/invoke-rest-apis-with-the-salesforce-integration-user-and-oauth-client-credentials">examples in the Salesforce documentation</a> have no <code>expires_in</code>, so we do not know how long the token is valid. We take a new one after 15 minutes, and also after a <code>401</code>. And there is no refresh token, because the program can always log in again.</p>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 2"><div class="who" style="grid-column: 1 / span 2">ResolveDesk</div><div class="life" style="grid-area: 2 / 2 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Salesforce</div><div class="life" style="grid-area: 2 / 4 / 11" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to Salesforce: </span><span><span class="k-verb">POST</span> /services/oauth2/token with client ID, secret and grant_type=client_credentials</span></li><li class="own" style="grid-row: 3; grid-column: 3 / 5"><span class="for-readers">Salesforce: </span><span>find the app and its integration user, "Run As"</span></li><li class="back answer" style="grid-row: 4; grid-column: 2 / 4"><span class="for-readers">Salesforce to ResolveDesk: </span><span>access_token and instance_url, but no expires_in</span></li><li class="on" style="grid-row: 5; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to Salesforce: </span><span><span class="k-verb">GET</span> /services/data/v68.0/query with the Bearer token</span></li><li class="own" style="grid-row: 6; grid-column: 3 / 5"><span class="for-readers">Salesforce: </span><span>check the rights of the integration user</span></li><li class="back answer" style="grid-row: 7; grid-column: 2 / 4"><span class="for-readers">Salesforce to ResolveDesk: </span><span><span class="k-ok">200</span>, the rows and Sforce-Limit-Info</span></li><li class="back answer" style="grid-row: 8; grid-column: 2 / 4"><span class="for-readers">Salesforce to ResolveDesk: </span><span>later: <span class="k-warn">401</span> INVALID_SESSION_ID</span></li><li class="on" style="grid-row: 9; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to Salesforce: </span><span>a new token, and the request once more</span></li></ol></div></div></figure>
+<p>Two details differ from F2. The <a href="https://developer.salesforce.com/blogs/2024/02/invoke-rest-apis-with-the-salesforce-integration-user-and-oauth-client-credentials">examples in the Salesforce documentation</a> have no <code>expires_in</code>, so we do not know how long the token is valid. We take a new one after 15 minutes, and also after a <code class="k-warn">401</code>. And there is no refresh token, because the program can always log in again.</p>
 <p>The other three use a name and a secret with each request:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -403,17 +387,17 @@ offset 40 is not below 22: finished</code></pre></figure>
 <tbody>
 <tr>
 <td>Salesforce, daily limit</td>
-<td><code>403</code> with <code>REQUEST_LIMIT_EXCEEDED</code></td>
+<td><code class="k-warn">403</code> with <code>REQUEST_LIMIT_EXCEEDED</code></td>
 <td>No. It can take hours</td>
 </tr>
 <tr>
 <td>Jira</td>
-<td><a href="https://developer.atlassian.com/cloud/jira/platform/rate-limiting/"><code>429</code></a> with <code>Retry-After</code> and <code>RateLimit-Reason</code></td>
+<td><a href="https://developer.atlassian.com/cloud/jira/platform/rate-limiting/"><code class="k-warn">429</code></a> with <code>Retry-After</code> and <code>RateLimit-Reason</code></td>
 <td>Yes, after the given time, if it is short</td>
 </tr>
 </tbody>
 </table></div>
-<p>A <code>403</code> normally means "not allowed", and our client from I2 never repeats it. That is right here as well.</p>
+<p>A <code class="k-warn">403</code> normally means "not allowed", and our client from I2 never repeats it. That is right here as well.</p>
 <h3>Worked example</h3>
 <p>Another program has used 95,000 requests today. A customer asks: "What is still open for me?"</p>
 <figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>salesforce quota used=95002 limit=100000, pausing for 300 s
@@ -441,10 +425,11 @@ offset 40 is not below 22: finished</code></pre></figure>
 <ol>
 <li><strong>Choose a reference before the first attempt,</strong> and store it. We use the field <code>PurchaseOrderByCustomer</code>, for example <code>RD-1001</code>.</li>
 <li><strong>Look:</strong> is there an order of this customer with this reference? If yes, that is the result.</li>
-<li><strong>Get a token.</strong> SAP wants proof that a write comes from somebody who has just talked to it. You send a <code>GET</code> with the header <code>x-csrf-token: Fetch</code>. The answer has the token in the same header, and <a href="https://community.sap.com/t5/technology-blog-posts-by-sap/how-does-csrf-token-work-sap-gateway/ba-p/13520186">cookies that belong to it</a>.</li>
-<li><strong>Write,</strong> with the token and with the cookies. If one is missing, SAP answers <code>403</code> and <code>x-csrf-token: Required</code>.</li>
-<li><strong>After an error, do not repeat the <code>POST</code>.</strong> Begin again at step 2, with the same reference.</li>
+<li><strong>Get a token.</strong> SAP wants proof that a write comes from somebody who has just talked to it. You send a <code class="k-verb">GET</code> with the header <code>x-csrf-token: Fetch</code>. The answer has the token in the same header, and <a href="https://community.sap.com/t5/technology-blog-posts-by-sap/how-does-csrf-token-work-sap-gateway/ba-p/13520186">cookies that belong to it</a>.</li>
+<li><strong>Write,</strong> with the token and with the cookies. If one is missing, SAP answers <code class="k-warn">403</code> and <code>x-csrf-token: Required</code>.</li>
+<li><strong>After an error, do not repeat the <code class="k-verb">POST</code>.</strong> Begin again at step 2, with the same reference.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Choose a reference and store it</div><p></p></li><li class="ask"><div class="box">Is there an order with this reference?</div><ul><li><b>yes</b><span class="box">That is the result</span></li></ul><p>no</p></li><li class="do"><div class="box"><span class="k-verb">GET</span> a CSRF token and its cookies</div><p></p></li><li class="do"><div class="box"><span class="k-verb">POST</span> with token and cookies</div><p></p></li><li class="ask"><div class="box">Did it work?</div><ul><li><b>no, or no answer</b><span class="box">Do not repeat the <span class="k-verb">POST</span></span><i>go to “Is there an order with this reference?”</i></li></ul><p>yes</p></li><li class="do"><div class="box">Done</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>SAP creates the order, and its answer gets lost:</p>
 <figure class="code"><figcaption><span>First run, RD-1002</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>sap POST /sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder attempt=1 failed=504 giving up
@@ -495,8 +480,8 @@ Stopped: sap: status 504</code></pre></figure>
 <li><strong>The field must be free.</strong> In your company, <code>PurchaseOrderByCustomer</code> may already hold the number of the customer. Ask before you use it for your own reference.</li>
 </ul>
 <h3>Check yourself</h3>
-<details><summary>The token is correct, and SAP still answers `403` with `Required`. What do you check first?</summary><div><p>The cookies. The token belongs to a session, and the cookies carry the session. A new client for the <code>POST</code> has none, and the token is then worth nothing.</p></div></details>
-<details><summary>Why does the reference have to be stored before the first attempt?</summary><div><p>If the program crashes after the <code>POST</code>, the next run must look for the same reference. A new number would find nothing, and the program would create a second order.</p></div></details></section>
+<details><summary>The token is correct, and SAP still answers `403` with `Required`. What do you check first?</summary><div><p>The cookies. The token belongs to a session, and the cookies carry the session. A new client for the <code class="k-verb">POST</code> has none, and the token is then worth nothing.</p></div></details>
+<details><summary>Why does the reference have to be stored before the first attempt?</summary><div><p>If the program crashes after the <code class="k-verb">POST</code>, the next run must look for the same reference. A new number would find nothing, and the program would create a second order.</p></div></details></section>
 <section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
 <p>The new files are <code>enterprise.py</code> with the adapters, <code>case_tools.py</code> with the tool, and <code>customer_ids.py</code> with the IDs. <code>mock_enterprise.py</code> plays the other side. It evaluates the queries, so that a wrong one has the same effect as in reality.</p>
 <h3>One shape, one line for each system</h3>
@@ -558,7 +543,7 @@ Stopped: sap: status 504</code></pre></figure>
         <span class="n">url</span> <span class="o">=</span> <span class="n">httpx</span><span class="o">.</span><span class="n">URL</span><span class="p">(</span><span class="n">link</span><span class="p">)</span>
         <span class="k">return</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">ask</span><span class="p">(</span><span class="s2">"GET"</span><span class="p">,</span> <span class="n">url</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">url</span><span class="o">.</span><span class="n">params</span><span class="p">)</span></code></pre></figure>
 <ul>
-<li><code>Vendor</code> inherits from <code>CRMClient</code> of I2. Timeouts, repeats, growing pauses and <code>Retry-After</code> are already there. A <code>POST</code> is still not repeated.</li>
+<li><code>Vendor</code> inherits from <code>CRMClient</code> of I2. Timeouts, repeats, growing pauses and <code>Retry-After</code> are already there. A <code class="k-verb">POST</code> is still not repeated.</li>
 <li><code>from None</code> cuts off the original exception. Otherwise, its message with the full address would stand in the log below ours.</li>
 <li><code>follow</code> ignores the host of the link. In the mock, SAP sends <code>http://sap-internal.example:8000</code>, a name that works only inside the company.</li>
 </ul>
@@ -673,7 +658,7 @@ Stopped: sap: status 504</code></pre></figure>
         <span class="s2">"SalesOrderType"</span><span class="p">:</span> <span class="s2">"OR"</span><span class="p">,</span> <span class="s2">"SalesOrganization"</span><span class="p">:</span> <span class="s2">"1010"</span><span class="p">,</span> <span class="s2">"DistributionChannel"</span><span class="p">:</span> <span class="s2">"10"</span><span class="p">,</span> <span class="s2">"OrganizationDivision"</span><span class="p">:</span> <span class="s2">"00"</span><span class="p">,</span>
         <span class="s2">"SoldToParty"</span><span class="p">:</span> <span class="n">customer</span><span class="p">,</span> <span class="s2">"PurchaseOrderByCustomer"</span><span class="p">:</span> <span class="n">reference</span><span class="p">})</span>
     <span class="k">return</span> <span class="n">r</span><span class="o">.</span><span class="n">json</span><span class="p">()[</span><span class="s2">"d"</span><span class="p">][</span><span class="s2">"SalesOrder"</span><span class="p">],</span> <span class="kc">True</span></code></pre></figure>
-<p><strong>What breaks if you change it:</strong> if you store the token and use it for the next order an hour later, it may be out of date. One more <code>GET</code> for each write is cheap.</p>
+<p><strong>What breaks if you change it:</strong> if you store the token and use it for the next order an hour later, it may be out of date. One more <code class="k-verb">GET</code> for each write is cheap.</p>
 <h3>The logins</h3>
 <figure class="code"><figcaption><span>solution/enterprise.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@asynccontextmanager</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">connect</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Vendor</span><span class="p">]]:</span>
@@ -748,7 +733,7 @@ Stopped: sap: status 504</code></pre></figure>
 <h3>Repeat the write</h3>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
     <span class="n">r</span> <span class="o">=</span> <span class="k">await</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/A_SalesOrder"</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">order</span><span class="p">)</span></code></pre></figure>
-<p>A <code>504</code> says that the answer was lost. It does not say that nothing happened.</p>
+<p>A <code class="k-bad">504</code> says that the answer was lost. It does not say that nothing happened.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">number</span><span class="p">,</span> <span class="n">new</span> <span class="o">=</span> <span class="k">await</span> <span class="n">sap_order_once</span><span class="p">(</span><span class="n">vendor</span><span class="p">,</span> <span class="n">customer</span><span class="p">,</span> <span class="s2">"RD-1001"</span><span class="p">)</span>  <span class="c1"># looks first, also after an error</span></code></pre></figure></section>
 <section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
 <p>Answer aloud first, in about 60 seconds. Then compare.</p>
@@ -814,7 +799,7 @@ Stopped: sap: status 504</code></pre></figure>
 <td>Escape it by the rule of this language</td>
 </tr>
 <tr>
-<td><code>400</code> for some customers only</td>
+<td><code class="k-warn">400</code> for some customers only</td>
 <td>Look for a missing escape</td>
 </tr>
 <tr>
@@ -822,7 +807,7 @@ Stopped: sap: status 504</code></pre></figure>
 <td>Stop. Look for a typing error in the filter</td>
 </tr>
 <tr>
-<td><code>200</code> and an empty first page</td>
+<td><code class="k-ok">200</code> and an empty first page</td>
 <td>Compare the offset with the total</td>
 </tr>
 <tr>
@@ -830,19 +815,19 @@ Stopped: sap: status 504</code></pre></figure>
 <td>Check the rights of the integration user</td>
 </tr>
 <tr>
-<td>Salesforce <code>403 REQUEST_LIMIT_EXCEEDED</code></td>
+<td>Salesforce <code class="k-warn">403 REQUEST_LIMIT_EXCEEDED</code></td>
 <td>Do not repeat. Find out who used the quota</td>
 </tr>
 <tr>
-<td>Jira <code>429</code></td>
+<td>Jira <code class="k-warn">429</code></td>
 <td>Wait for <code>Retry-After</code>. Read <code>RateLimit-Reason</code></td>
 </tr>
 <tr>
-<td>SAP <code>403</code> with <code>x-csrf-token: Required</code></td>
+<td>SAP <code class="k-warn">403</code> with <code>x-csrf-token: Required</code></td>
 <td>Token and cookies from the same client</td>
 </tr>
 <tr>
-<td><code>504</code> after a <code>POST</code></td>
+<td><code class="k-bad">504</code> after a <code class="k-verb">POST</code></td>
 <td>Look for the reference</td>
 </tr>
 <tr>

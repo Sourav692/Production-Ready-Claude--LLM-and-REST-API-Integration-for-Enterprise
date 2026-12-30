@@ -56,7 +56,7 @@
 <p>This is an invented incident, built from failures you will reproduce yourself in the lab.</p>
 <p>A support team automates refunds. On a busy Monday the order system slows down. The automation sends a ₹500 refund, waits, gives up after 5 seconds and sends it again. The order system had finished the first refund. It was only slow to say so. The customer gets ₹1,000.</p>
 <p>The same week, the finance report is short by a few orders. Its export reads orders page by page, and orders were being deleted while it ran. Nobody sees an error.</p>
-<p>Then someone types <code>staus=open</code> in a filter. The API ignores the unknown word and returns every order with a <code>200</code>. The automation starts closing orders that were never open.</p>
+<p>Then someone types <code>staus=open</code> in a filter. The API ignores the unknown word and returns every order with a <code class="k-ok">200</code>. The automation starts closing orders that were never open.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -91,12 +91,13 @@
 <h3>Step by step</h3>
 <p>A request has four parts:</p>
 <ol>
-<li>A <strong>method</strong>, the verb. <code>GET</code> reads, <code>POST</code> submits something to be processed (often creating a record), <code>PUT</code> replaces a whole record, <code>PATCH</code> changes part of one, <code>DELETE</code> removes one.</li>
+<li>A <strong>method</strong>, the verb. <code class="k-verb">GET</code> reads, <code class="k-verb">POST</code> submits something to be processed (often creating a record), <code class="k-verb">PUT</code> replaces a whole record, <code class="k-verb">PATCH</code> changes part of one, <code class="k-verb">DELETE</code> removes one.</li>
 <li>A <strong>path</strong>, the thing: <code>/v1/orders/ord_0001</code>. After a <code>?</code> come <strong>query parameters</strong>, such as <code>?status=open</code>.</li>
 <li><strong>Headers</strong>, labelled facts about the message.</li>
 <li>Sometimes a <strong>body</strong>, the content itself, usually JSON.</li>
 </ol>
 <p>A response has a <strong>status code</strong> (a three-digit result), headers and usually a body.</p>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 2"><div class="who" style="grid-column: 1 / span 2">Client</div><div class="life" style="grid-area: 2 / 2 / 7" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Orders API</div><div class="life" style="grid-area: 2 / 4 / 7" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Client to Orders API: </span><span><span class="k-verb">PATCH</span> /v1/orders/ord_0001</span></li><li class="own" style="grid-row: 3; grid-column: 1 / 5"><span class="for-readers">Client: </span><span>headers: Content-Type, Authorization. Body: JSON</span></li><li class="own" style="grid-row: 4; grid-column: 3 / 5"><span class="for-readers">Orders API: </span><span>check the headers and the body, then do the work</span></li><li class="back answer" style="grid-row: 5; grid-column: 2 / 4"><span class="for-readers">Orders API to Client: </span><span><span class="k-ok">200</span>, headers and the order as JSON</span></li></ol></div></div></figure>
 <p>These headers matter most:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -161,8 +162,8 @@ x-request-id: ticket-42
 <p>An agent that handles one ticket may call four systems. Without a shared request ID, matching their logs means guessing from timestamps. The cost is small: one header and one field per log line.</p>
 <p>There is a trap. The ID comes from outside, so it is untrusted. If you log whatever arrives, someone can send fake text or a huge value into your logs. Our API accepts only letters, digits, <code>_</code> and <code>-</code>, up to 64 characters, and makes its own ID otherwise.</p>
 <h3>Check yourself</h3>
-<details><summary>A client sends JSON but forgets `Content-Type`. Why might the server refuse a perfectly good body?</summary><div><p>The body is only bytes. <code>Content-Type</code> tells the server how to read them. Without it, the server has to guess or refuse. FastAPI, by default, does not treat such a body as JSON and answers <code>422</code>.</p></div></details>
-<details><summary>What is the difference between `Content-Type` and `Accept`?</summary><div><p><code>Content-Type</code> describes the body you are sending now. <code>Accept</code> describes the format you would like in the reply. A <code>GET</code> usually has <code>Accept</code> and no <code>Content-Type</code>, because it has no body.</p></div></details></section>
+<details><summary>A client sends JSON but forgets `Content-Type`. Why might the server refuse a perfectly good body?</summary><div><p>The body is only bytes. <code>Content-Type</code> tells the server how to read them. Without it, the server has to guess or refuse. FastAPI, by default, does not treat such a body as JSON and answers <code class="k-warn">422</code>.</p></div></details>
+<details><summary>What is the difference between `Content-Type` and `Accept`?</summary><div><p><code>Content-Type</code> describes the body you are sending now. <code>Accept</code> describes the format you would like in the reply. A <code class="k-verb">GET</code> usually has <code>Accept</code> and no <code>Content-Type</code>, because it has no body.</p></div></details></section>
 <section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. Sending the same request twice</h2>
 <h3>The idea</h3>
 <p>Networks lose messages. When no answer arrives, the client knows one thing: no answer arrived. It cannot tell whether the request was lost on the way there or the reply was lost on the way back.</p>
@@ -180,27 +181,27 @@ x-request-id: ticket-42
 </thead>
 <tbody>
 <tr>
-<td><code>GET</code></td>
+<td><code class="k-verb">GET</code></td>
 <td>Yes</td>
 <td>It only reads</td>
 </tr>
 <tr>
-<td><code>PUT</code></td>
+<td><code class="k-verb">PUT</code></td>
 <td>Yes</td>
 <td>"Make the record equal to this" ends in the same state each time</td>
 </tr>
 <tr>
-<td><code>DELETE</code></td>
+<td><code class="k-verb">DELETE</code></td>
 <td>Yes</td>
-<td>Gone is gone, even if the second reply is <code>404</code></td>
+<td>Gone is gone, even if the second reply is <code class="k-warn">404</code></td>
 </tr>
 <tr>
-<td><code>POST</code></td>
+<td><code class="k-verb">POST</code></td>
 <td>No</td>
 <td>"Add a refund" twice adds two</td>
 </tr>
 <tr>
-<td><code>PATCH</code></td>
+<td><code class="k-verb">PATCH</code></td>
 <td>Not guaranteed</td>
 <td>"Set status to shipped" repeats safely, "add 10 to the balance" does not (<a href="https://www.rfc-editor.org/rfc/rfc5789#section-2">RFC 5789</a>)</td>
 </tr>
@@ -208,8 +209,8 @@ x-request-id: ticket-42
 </table></div>
 <p>Two details people miss:</p>
 <ul>
-<li>Idempotent describes the <strong>effect on the server</strong>. The replies may differ, as <code>DELETE</code> shows.</li>
-<li>The method is a promise. A badly written <code>GET</code> that sends an email breaks it, and every retrying client will then send extra emails.</li>
+<li>Idempotent describes the <strong>effect on the server</strong>. The replies may differ, as <code class="k-verb">DELETE</code> shows.</li>
+<li>The method is a promise. A badly written <code class="k-verb">GET</code> that sends an email breaks it, and every retrying client will then send extra emails.</li>
 </ul>
 <p>The standard says a client should not automatically retry a non-idempotent request unless it has a way to know that repeating is safe. An <strong>idempotency key</strong> gives it that way. The client invents one name for the business action and sends it as a header on every attempt. The server stores the result under that name. A repeat returns the stored result and does no new work.</p>
 <p><code>Idempotency-Key</code> is widely used, but it is still an <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">Internet-Draft</a>, so details differ between providers. <a href="https://docs.stripe.com/api/idempotent_requests">Stripe</a>, for example, may remove v1 keys once they are at least 24 hours old, after which the same key counts as new work.</p>
@@ -242,15 +243,16 @@ x-request-id: ticket-42
 <details><summary>A teammate creates a new random idempotency key inside the retry loop. What goes wrong?</summary><div><p>Each attempt has a new name, so the server sees each one as a new action and does the work again. The key must be created once per business action, outside the loop, and reused by every attempt.</p></div></details></section>
 <section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. Status codes are instructions</h2>
 <h3>The idea</h3>
-<p>A status code tells a <strong>program</strong> what to do next, before it reads the body. The first digit gives the family. <code>2xx</code> means it worked. <code>4xx</code> means something about the request must change. <code>5xx</code> means the server or the path to it had a problem.</p>
+<p>A status code tells a <strong>program</strong> what to do next, before it reads the body. The first digit gives the family. <code class="k-ok">2xx</code> means it worked. <code class="k-warn">4xx</code> means something about the request must change. <code class="k-bad">5xx</code> means the server or the path to it had a problem.</p>
 <p><strong>Think of a delivery that comes back to you.</strong> "Address does not exist" means fix the label. "Depot closed today" means send the same parcel tomorrow. Posting the wrong address again changes nothing.</p>
 <h3>Step by step</h3>
 <p>To decide on a retry, ask three questions in this order:</p>
 <ol>
-<li><strong>Can the same request succeed later?</strong> For <code>400</code>, <code>401</code>, <code>403</code>, <code>404</code> and <code>422</code>, no. Something has to change first.</li>
-<li><strong>Is it safe to repeat?</strong> Use lesson 2. A <code>503</code> on a plain <code>POST</code> is not safe: some servers fail after doing the work.</li>
+<li><strong>Can the same request succeed later?</strong> For <code class="k-warn">400</code>, <code class="k-warn">401</code>, <code class="k-warn">403</code>, <code class="k-warn">404</code> and <code class="k-warn">422</code>, no. Something has to change first.</li>
+<li><strong>Is it safe to repeat?</strong> Use lesson 2. A <code class="k-bad">503</code> on a plain <code class="k-verb">POST</code> is not safe: some servers fail after doing the work.</li>
 <li><strong>When?</strong> Use <code>Retry-After</code> if it is there. Otherwise wait a little longer after each failure, with some randomness, and stop after a fixed number of attempts.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">The request failed</div><p></p></li><li class="ask"><div class="box">Can the same request succeed later?</div><ul><li><b>no: <span class="k-warn">400</span>, <span class="k-warn">401</span>, <span class="k-warn">403</span>, <span class="k-warn">404</span>, <span class="k-warn">422</span></b><span class="box">Change something first</span></li></ul><p>yes: <span class="k-warn">429</span>, <span class="k-bad">5xx</span></p></li><li class="ask"><div class="box">Is it safe to repeat?</div><ul><li><b>no, a plain <span class="k-verb">POST</span></b><span class="box">Check the state first</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Attempts left?</div><ul><li><b>no</b><span class="box">Give up with an error</span></li></ul><p>yes</p></li><li class="do"><div class="box">Wait: Retry-After, or longer each time</div><p></p></li><li class="do"><div class="box">Send it again</div></li></ol></figure>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -261,54 +263,54 @@ x-request-id: ticket-42
 </thead>
 <tbody>
 <tr>
-<td><code>400</code></td>
+<td><code class="k-warn">400</code></td>
 <td>The server could not make sense of the request</td>
 <td>No, fix it</td>
 </tr>
 <tr>
-<td><code>401</code></td>
+<td><code class="k-warn">401</code></td>
 <td>You have not proved who you are</td>
 <td>No, except once after getting a new token</td>
 </tr>
 <tr>
-<td><code>403</code></td>
+<td><code class="k-warn">403</code></td>
 <td>You are known, but not allowed</td>
 <td>No</td>
 </tr>
 <tr>
-<td><code>404</code></td>
+<td><code class="k-warn">404</code></td>
 <td>Not found, or the server will not say it exists</td>
 <td>No</td>
 </tr>
 <tr>
-<td><code>409</code></td>
+<td><code class="k-warn">409</code></td>
 <td>Conflicts with the current state</td>
 <td>Only after checking the state</td>
 </tr>
 <tr>
-<td><code>412</code></td>
+<td><code class="k-warn">412</code></td>
 <td>The record changed since you read it</td>
 <td>No, read it again first</td>
 </tr>
 <tr>
-<td><code>422</code></td>
+<td><code class="k-warn">422</code></td>
 <td>Well formed, but the content breaks a rule</td>
 <td>No, fix it</td>
 </tr>
 <tr>
-<td><code>429</code></td>
+<td><code class="k-warn">429</code></td>
 <td>Too many requests</td>
 <td>Usually, after <code>Retry-After</code></td>
 </tr>
 <tr>
-<td><code>500</code>, <code>502</code>, <code>503</code>, <code>504</code></td>
+<td><code class="k-bad">500</code>, <code class="k-bad">502</code>, <code class="k-bad">503</code>, <code class="k-bad">504</code></td>
 <td>Server or network path problem</td>
 <td>Yes, if the action is idempotent</td>
 </tr>
 </tbody>
 </table></div>
 <p><code>Retry-After</code> can hold <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3">seconds or a date</a>. Our client reads only the seconds form and falls back to its own wait for anything else.</p>
-<p>The Claude API follows the same families and adds <code>529</code>, meaning <a href="https://platform.claude.com/docs/en/api/errors">overloaded</a>. It also shows why "retry every <code>429</code>" is too simple. A <code>429</code> caused by reaching your tier's monthly spend cap has no <code>retry-after</code> header and <a href="https://platform.claude.com/docs/en/api/errors#http-errors">keeps failing until access resumes</a>.</p>
+<p>The Claude API follows the same families and adds <code class="k-bad">529</code>, meaning <a href="https://platform.claude.com/docs/en/api/errors">overloaded</a>. It also shows why "retry every <code class="k-warn">429</code>" is too simple. A <code class="k-warn">429</code> caused by reaching your tier's monthly spend cap has no <code>retry-after</code> header and <a href="https://platform.claude.com/docs/en/api/errors#http-errors">keeps failing until access resumes</a>.</p>
 <h3>Worked example</h3>
 <p>Order <code>ord_0001</code> is worth ₹510. Send a ₹500 refund twice, then a refund of ₹-5:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -322,37 +324,37 @@ x-request-id: ticket-42
 <tbody>
 <tr>
 <td>First ₹500</td>
-<td><code>201 Created</code></td>
+<td><code class="k-ok">201 Created</code></td>
 <td><code>{"id":"ref_e25abc2e6ed9","order_id":"ord_0001","amount":500, ...}</code></td>
 </tr>
 <tr>
 <td>Second ₹500</td>
-<td><code>409 Conflict</code></td>
+<td><code class="k-warn">409 Conflict</code></td>
 <td><code>{"detail":"Only 10 left to refund"}</code></td>
 </tr>
 <tr>
 <td>₹-5</td>
-<td><code>422 Unprocessable Content</code></td>
+<td><code class="k-warn">422 Unprocessable Content</code></td>
 <td><code>... "msg":"Input should be greater than 0","input":-5 ...</code></td>
 </tr>
 </tbody>
 </table></div>
-<p><code>-5</code> can never be right, whatever the order looks like, which makes it <code>422</code>. The second <code>500</code> is a valid amount that clashes with what has already been refunded. That is <code>409</code>.</p>
+<p><code>-5</code> can never be right, whatever the order looks like, which makes it <code class="k-warn">422</code>. The second <code class="k-bad">500</code> is a valid amount that clashes with what has already been refunded. That is <code class="k-warn">409</code>.</p>
 <p>The balance check stopped a double refund here only because the order was small. In lesson 2 the order was worth ₹1,510, and both refunds passed. A business rule can hide a retry bug until a larger order arrives.</p>
 <h3>In production</h3>
-<p>Status codes drive dashboards, load balancers, alerts and client libraries. Return <code>200</code> with <code>"error": true</code> and all four report that things are fine.</p>
+<p>Status codes drive dashboards, load balancers, alerts and client libraries. Return <code class="k-ok">200</code> with <code>"error": true</code> and all four report that things are fine.</p>
 <p>Keep internal details out of error bodies. A stack trace helps an attacker more than a client. Our API returns <code>Internal error</code> with a request ID, and the full trace goes to the log under the same ID. If you need a standard shape for error bodies, <a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457</a> defines one. The lab keeps FastAPI's own <code>detail</code> field.</p>
 <h3>Check yourself</h3>
 <details><summary>An API answers `401`. Your code gets a fresh token, tries again and receives `401` again. What next?</summary><div><p>Stop and report it. The new token was refused too, which points to a wrong credential, audience or clock. Looping on it can lock the account or overload the login server.</p></div></details>
 <details><summary>Why does `503` on a `GET` get a retry when `503` on a refund `POST` does not?</summary><div><p>Go through the first two questions from this lesson.</p>
-<p><strong>Can the same request succeed later?</strong> Yes, for both. <code>503</code> means the server is unavailable right now, and it may recover.</p>
+<p><strong>Can the same request succeed later?</strong> Yes, for both. <code class="k-bad">503</code> means the server is unavailable right now, and it may recover.</p>
 <p><strong>Is it safe to repeat?</strong> Here the two differ:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
 <th></th>
-<th><code>GET /v1/orders/ord_0101</code></th>
-<th><code>POST</code> a ₹500 refund</th>
+<th><code class="k-verb">GET /v1/orders/ord_0101</code></th>
+<th><code class="k-verb">POST</code> a ₹500 refund</th>
 </tr>
 </thead>
 <tbody>
@@ -367,23 +369,23 @@ x-request-id: ticket-42
 <td>Possibly two refunds, ₹1,000 in total</td>
 </tr>
 <tr>
-<td>Retry after <code>503</code>?</td>
+<td>Retry after <code class="k-bad">503</code>?</td>
 <td>Yes</td>
 <td>Not without a check or a key</td>
 </tr>
 </tbody>
 </table></div>
-<p>The risk with the <code>POST</code> is that a <code>503</code> does not prove that no work was done. This can happen:</p>
+<p>The risk with the <code class="k-verb">POST</code> is that a <code class="k-bad">503</code> does not prove that no work was done. This can happen:</p>
 <ol>
 <li>Your client sends the ₹500 refund.</li>
 <li>The server saves the refund.</li>
 <li>Something breaks before the success reply gets out.</li>
-<li>Your client receives <code>503</code>.</li>
+<li>Your client receives <code class="k-bad">503</code>.</li>
 </ol>
-<p>If the server had failed before step 2, your client would receive the same <code>503</code>. It cannot tell the two cases apart, and a blind retry might pay the customer again.</p>
+<p>If the server had failed before step 2, your client would receive the same <code class="k-bad">503</code>. It cannot tell the two cases apart, and a blind retry might pay the customer again.</p>
 <p>There are two safe ways to continue:</p>
 <ul>
-<li><strong>Check first.</strong> <code>GET</code> the order and look at <code>refunded</code>. Send the refund again only if the first one did not go through.</li>
+<li><strong>Check first.</strong> <code class="k-verb">GET</code> the order and look at <code>refunded</code>. Send the refund again only if the first one did not go through.</li>
 <li><strong>Use an idempotency key.</strong> Send the same key with every attempt, and the server can recognise the repeat. This needs a server that supports keys. The lab API ignores them until you add support in I2.</li>
 </ul></div></details></section>
 <section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Reading a list that keeps changing</h2>
@@ -455,7 +457,7 @@ x-request-id: ticket-42
 <p>A cursor is not a frozen copy of the data. Orders created after you started sort above your position, and this walk will not see them. If a row's sort value changes midway, it can move past you. Sort by something that never changes, such as <code>created_at</code>. Avoid <code>updated_at</code> unless you have planned for repeats.</p>
 <h3>Check yourself</h3>
 <details><summary>A client stops when a page has fewer rows than `limit`. Why is that risky?</summary><div><p>Some APIs return short pages in the middle, for example when they remove rows you may not see after fetching them. The client would stop early and lose data without an error. Follow <code>next_cursor</code> until it is <code>null</code>.</p></div></details>
-<details><summary>Why does our API refuse a cursor that was made with a different filter?</summary><div><p>The position was calculated inside one filtered list. Used with another filter, it would start at a point that means nothing there and silently leave out rows. A <code>422</code> makes the client's bug visible.</p></div></details></section>
+<details><summary>Why does our API refuse a cursor that was made with a different filter?</summary><div><p>The position was calculated inside one filtered list. Used with another filter, it would start at a point that means nothing there and silently leave out rows. A <code class="k-warn">422</code> makes the client's bug visible.</p></div></details></section>
 <section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. A contract that can grow</h2>
 <h3>The idea</h3>
 <p>An API is a promise to programs you cannot see. Two habits keep that promise useful. <strong>Refuse input you do not understand</strong>, and <strong>never change the meaning of output that people already use</strong>.</p>
@@ -464,7 +466,7 @@ x-request-id: ticket-42
 <ol>
 <li>List the filters you support. Ours are <code>status</code>, <code>created_after</code>, <code>customer_id</code>, <code>limit</code> and <code>cursor</code>.</li>
 <li>Give each one a type and a range.</li>
-<li>Answer <code>422</code> for any other name and any bad value.</li>
+<li>Answer <code class="k-warn">422</code> for any other name and any bad value.</li>
 </ol>
 <p>FastAPI ignores unknown query parameters by default. Declaring them as one Pydantic model with <a href="https://fastapi.tiangolo.com/tutorial/query-param-models/#forbid-extra-query-parameters"><code>extra="forbid"</code></a> (FastAPI 0.115 or newer) turns them into errors.</p>
 <p>A filter is also <strong>not a permission</strong>. <code>?customer_id=cust_001</code> narrows a search. It does not prove that the caller may see that customer. That check must come from the caller's verified identity, which you add in F2 and E3.</p>
@@ -507,6 +509,7 @@ x-request-id: ticket-42
 <li>Watch your logs for clients still calling <code>/v1</code>, and contact them.</li>
 <li>Switch it off.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">You want to change the API</div><p></p></li><li class="ask"><div class="box">Does it break a client?</div><ul><li><b>no, an optional field</b><span class="box">Release it in /v1</span></li></ul><p>yes</p></li><li class="do"><div class="box">Release /v2 beside /v1</div><p></p></li><li class="do"><div class="box">Announce the end of /v1</div><p></p></li><li class="ask"><div class="box">Does anybody still call /v1?</div><ul><li><b>yes</b><span class="box">Contact them</span><i>go to “Does anybody still call /v1?”</i></li></ul><p>no</p></li><li class="do"><div class="box">Switch /v1 off</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>One row in the database, two shapes outside:</p>
 <figure class="code"><figcaption><span>GET /v1/orders/ord_0001</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0001"</span><span class="p">,</span><span class="nt">"customer_id"</span><span class="p">:</span><span class="s2">"cust_001"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"shipped"</span><span class="p">,</span><span class="nt">"amount"</span><span class="p">:</span><span class="mi">510</span><span class="p">,</span><span class="nt">"refunded"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-11-20T00:00:00Z"</span><span class="p">}</span></code></pre></figure>
@@ -526,13 +529,13 @@ x-request-id: ticket-42
 <p><strong>Think of editing a shared printed draft.</strong> You hand in your edits marked "based on draft 4". If the editor already has draft 5, you get your page back and must read the new one first.</p>
 <h3>Step by step</h3>
 <ol>
-<li><code>GET</code> returns the record and an <strong>ETag</strong> header, a short fingerprint of that version.</li>
+<li><code class="k-verb">GET</code> returns the record and an <strong>ETag</strong> header, a short fingerprint of that version.</li>
 <li>The client changes something and sends the tag back in <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1"><code>If-Match</code></a>.</li>
 <li>The server compares it with the current tag, inside the same transaction as the write.</li>
-<li>Same tag: apply the change and return a new tag. Different tag: <code>412 Precondition Failed</code>.</li>
-<li>No <code>If-Match</code> at all: the server may insist on one with <a href="https://www.rfc-editor.org/rfc/rfc6585#section-3"><code>428 Precondition Required</code></a>.</li>
+<li>Same tag: apply the change and return a new tag. Different tag: <code class="k-warn">412 Precondition Failed</code>.</li>
+<li>No <code>If-Match</code> at all: the server may insist on one with <a href="https://www.rfc-editor.org/rfc/rfc6585#section-3"><code class="k-warn">428 Precondition Required</code></a>.</li>
 </ol>
-<ol class="turns"><li><b>Agent A</b> reads order ord_0004 and gets <code>open</code> with ETag <code>"d2ae"</code></li><li><b>Agent B</b> reads the same order and gets the same ETag</li><li><b>Agent A</b> sends <code>PATCH</code> to <code>shipped</code> with <code>If-Match: "d2ae"</code> and gets <code>200</code> with a new ETag <code>"78f4"</code></li><li><b>Agent B</b> sends <code>PATCH</code> to <code>cancelled</code> with <code>If-Match: "d2ae"</code> and gets <code>412</code>: read it again</li></ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Agent A</div><div class="life" style="grid-area: 2 / 2 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Orders API</div><div class="life" style="grid-area: 2 / 4 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Agent B</div><div class="life" style="grid-area: 2 / 6 / 11" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Agent A to Orders API: </span><span><span class="k-verb">GET</span> ord_0004</span></li><li class="back answer" style="grid-row: 3; grid-column: 2 / 4"><span class="for-readers">Orders API to Agent A: </span><span>open, ETag "d2ae"</span></li><li class="back" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Agent B to Orders API: </span><span><span class="k-verb">GET</span> ord_0004</span></li><li class="on answer" style="grid-row: 5; grid-column: 4 / 6"><span class="for-readers">Orders API to Agent B: </span><span>open, ETag "d2ae"</span></li><li class="on" style="grid-row: 6; grid-column: 2 / 4"><span class="for-readers">Agent A to Orders API: </span><span><span class="k-verb">PATCH</span> shipped, If-Match "d2ae"</span></li><li class="back answer" style="grid-row: 7; grid-column: 2 / 4"><span class="for-readers">Orders API to Agent A: </span><span><span class="k-ok">200</span>, new ETag "78f4"</span></li><li class="back" style="grid-row: 8; grid-column: 4 / 6"><span class="for-readers">Agent B to Orders API: </span><span><span class="k-verb">PATCH</span> cancelled, If-Match "d2ae"</span></li><li class="on answer" style="grid-row: 9; grid-column: 4 / 6"><span class="for-readers">Orders API to Agent B: </span><span><span class="k-warn">412</span>, read it again</span></li></ol></div></div></figure>
 <h3>Worked example</h3>
 <p>These are the real answers from the challenge solution. Both agents hold the tag <code>"d2ae6c67b1ee20f6"</code>.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -547,21 +550,21 @@ x-request-id: ticket-42
 <tr>
 <td>A</td>
 <td><code>{"status":"shipped"}</code> with the tag</td>
-<td><code>200</code>, <code>etag: "78f4b1c58673331b"</code></td>
+<td><code class="k-ok">200</code>, <code>etag: "78f4b1c58673331b"</code></td>
 </tr>
 <tr>
 <td>B</td>
 <td><code>{"status":"cancelled"}</code> with the same tag</td>
-<td><code>412</code>, <code>{"detail":"Order changed since you read it"}</code></td>
+<td><code class="k-warn">412</code>, <code>{"detail":"Order changed since you read it"}</code></td>
 </tr>
 </tbody>
 </table></div>
 <p>B now reads the order again, sees <code>shipped</code>, and can decide whether cancelling still makes sense.</p>
 <h3>In production</h3>
 <p>This approach is called <strong>optimistic concurrency</strong>: assume clashes are rare and detect them when they happen. The alternative is a lock, where the first reader blocks everyone else. Locks suit very short work. An agent may think for 30 seconds, or wait an hour for a human to approve. A lock held that long stops the business.</p>
-<p>When you get a <code>412</code>, do not fetch the new tag and resend the same change automatically. That overwrites the other person's work, which is the bug you were preventing. Read, decide again, then write.</p>
+<p>When you get a <code class="k-warn">412</code>, do not fetch the new tag and resend the same change automatically. That overwrites the other person's work, which is the bug you were preventing. Read, decide again, then write.</p>
 <h3>Check yourself</h3>
-<details><summary>Is a `PATCH` with `If-Match` safe to repeat after a timeout?</summary><div><p>It is safe in the sense that it cannot be applied twice. If the first attempt worked, the tag has changed and the repeat gets <code>412</code>. Then you must read the record to learn whether the change you see is your own.</p></div></details>
+<details><summary>Is a `PATCH` with `If-Match` safe to repeat after a timeout?</summary><div><p>It is safe in the sense that it cannot be applied twice. If the first attempt worked, the tag has changed and the repeat gets <code class="k-warn">412</code>. Then you must read the record to learn whether the change you see is your own.</p></div></details>
 <details><summary>Why must the comparison happen inside the write transaction?</summary><div><p>If the server checks first and writes later, another write can slip in between. Both requests would pass the check. Taking the write lock before the check closes that gap.</p></div></details></section>
 <section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
 <p>This is the complete lab solution in the order it appears in <code>orders_api.py</code>. Read it once for the reasons, then close it before you start the lab.</p>
@@ -698,9 +701,9 @@ x-request-id: ticket-42
     <span class="k">return</span> <span class="n">response</span></code></pre></figure>
 <p><strong>Middleware</strong> is code that runs around every request.</p>
 <ul>
-<li><strong>Where each failure happens matters.</strong> The <code>503</code> comes before the work, and nothing is saved. The delay comes after the work, and the refund is already saved while the client waits. Put the delay first and you could never reproduce the double refund.</li>
+<li><strong>Where each failure happens matters.</strong> The <code class="k-bad">503</code> comes before the work, and nothing is saved. The delay comes after the work, and the refund is already saved while the client waits. Put the delay first and you could never reproduce the double refund.</li>
 <li><strong><code>fullmatch</code></strong> checks the whole ID. With <code>match</code>, only the start is checked: <code>ok user=admin refund=approved</code> would pass and put invented facts in your log.</li>
-<li><strong>The <code>except</code></strong> keeps the stack trace in the log and gives the client a short <code>500</code> with a request ID.</li>
+<li><strong>The <code>except</code></strong> keeps the stack trace in the log and gives the client a short <code class="k-bad">500</code> with a request ID.</li>
 <li><strong><code>asyncio.sleep</code></strong>, never <code>time.sleep</code>. This function shares one thread with every other request, and <code>time.sleep</code> would freeze them all.</li>
 </ul>
 <h3>Filters and cursor</h3>
@@ -776,7 +779,7 @@ x-request-id: ticket-42
 <li><strong><code>extra="forbid"</code></strong> is one line and it prevents the third failure in the opening story.</li>
 <li><strong><code>filters()</code></strong> converts values to their stored form first. <code>2026-12-01T05:30+05:30</code> and <code>2026-12-01T00:00Z</code> are the same moment and therefore produce the same cursor.</li>
 <li><strong>The SQL</strong> contains only names from our own fixed list. Values travel separately as <code>?</code> parameters. Pasting a value into the string would allow SQL injection, where input is run as a command.</li>
-<li><strong><code>decode_cursor</code></strong> treats the cursor as hostile input. Bad Base64, bad JSON and wrong types all become <code>422</code>. Without this they would be a <code>500</code>, which tells clients to retry a request that can never work.</li>
+<li><strong><code>decode_cursor</code></strong> treats the cursor as hostile input. Bad Base64, bad JSON and wrong types all become <code class="k-warn">422</code>. Without this they would be a <code class="k-bad">500</code>, which tells clients to retry a request that can never work.</li>
 </ul>
 <h3>Version 1</h3>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">OrderV1</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
@@ -953,7 +956,7 @@ x-request-id: ticket-42
 <li><strong>The same request ID on every attempt</strong> groups the attempts of one page in the server log.</li>
 <li><strong>Random waiting</strong>, called <strong>jitter</strong>, spreads clients out. If a thousand clients fail together and all wait exactly 1 second, they return together.</li>
 <li><strong><code>attempts</code></strong> is a hard limit. Eight attempts fit a mock that fails one time in five. I3 replaces this with an overall deadline.</li>
-<li><strong>Only <code>GET</code> lives here.</strong> Do not reuse this loop for refunds.</li>
+<li><strong>Only <code class="k-verb">GET</code> lives here.</strong> Do not reuse this loop for refunds.</li>
 </ul></section>
 <section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
 <h3>Hiding errors inside a 200</h3>
@@ -966,7 +969,7 @@ x-request-id: ticket-42
         <span class="k">return</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"amount"</span><span class="p">:</span> <span class="mi">500</span><span class="p">})</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
         <span class="k">pass</span></code></pre></figure>
-<p>It repeats a <code>422</code> that can never work, repeats a refund that may have worked, does not wait, and returns <code>None</code> in the end as if nothing happened.</p>
+<p>It repeats a <code class="k-warn">422</code> that can never work, repeats a refund that may have worked, does not wait, and returns <code>None</code> in the end as if nothing happened.</p>
 <figure class="code"><figcaption><span>Right, until the API supports idempotency keys</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">r</span> <span class="o">=</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"amount"</span><span class="p">:</span> <span class="mi">500</span><span class="p">})</span>
 <span class="n">r</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
 <span class="c1"># On a timeout: do not resend. Read the order, compare `refunded`, or ask a person.</span></code></pre></figure>
@@ -979,7 +982,7 @@ x-request-id: ticket-42
 <span class="n">order</span> <span class="o">=</span> <span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">)</span>  <span class="c1"># nobody else can write now</span></code></pre></figure>
 <h3>Sending a <code>+</code> in a URL</h3>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>/v1/orders?created_after=2026-12-01T00:00:00+05:30</code></pre></figure>
-<p>In a query string <code>+</code> means a space. The server receives a broken date and answers <code>422</code>.</p>
+<p>In a query string <code>+</code> means a space. The server receives a broken date and answers <code class="k-warn">422</code>.</p>
 <figure class="code"><figcaption><span>Right: let the library encode it</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/orders"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"created_after"</span><span class="p">:</span> <span class="s2">"2026-12-01T00:00:00+05:30"</span><span class="p">})</span></code></pre></figure>
 <h3>Editing v1 because "nobody uses it"</h3>
 <p>Changing <code>amount</code> from a number to an object in <code>/v1</code> makes old clients fail when they do arithmetic, possibly hours later and far from the cause. Add <code>/v2</code>, then use your logs to find out who still calls <code>/v1</code>.</p></section>
@@ -1011,13 +1014,13 @@ x-request-id: ticket-42
 <ol>
 <li>A timeout means "no answer arrived". It says nothing about the work.</li>
 <li>Retry only when the same request can succeed later <strong>and</strong> repeating it is safe.</li>
-<li><code>GET</code>, <code>PUT</code> and <code>DELETE</code> are idempotent. <code>POST</code> is not. <code>PATCH</code> is not guaranteed.</li>
+<li><code class="k-verb">GET</code>, <code class="k-verb">PUT</code> and <code class="k-verb">DELETE</code> are idempotent. <code class="k-verb">POST</code> is not. <code class="k-verb">PATCH</code> is not guaranteed.</li>
 <li>One idempotency key per business action, reused on every attempt.</li>
 <li>Page with a cursor over a sort order that has no ties and does not change.</li>
 <li>Stop when <code>next_cursor</code> is <code>null</code>, never on a short page.</li>
 <li>Servers refuse unknown input. Clients ignore unknown output.</li>
 <li>A breaking change needs a new version. Read the same data for both.</li>
-<li>Send <code>If-Match</code> when two writers can touch one record. After a <code>412</code>, read and decide again.</li>
+<li>Send <code>If-Match</code> when two writers can touch one record. After a <code class="k-warn">412</code>, read and decide again.</li>
 <li>Put a request ID on every call and in every log line.</li>
 </ol>
 <h3>Decision table</h3>
@@ -1025,8 +1028,8 @@ x-request-id: ticket-42
 <thead>
 <tr>
 <th>You got</th>
-<th><code>GET</code></th>
-<th><code>POST</code> without a key</th>
+<th><code class="k-verb">GET</code></th>
+<th><code class="k-verb">POST</code> without a key</th>
 </tr>
 </thead>
 <tbody>
@@ -1036,43 +1039,43 @@ x-request-id: ticket-42
 <td>Do not resend. Check the state first</td>
 </tr>
 <tr>
-<td><code>400</code>, <code>404</code>, <code>422</code></td>
+<td><code class="k-warn">400</code>, <code class="k-warn">404</code>, <code class="k-warn">422</code></td>
 <td>Fix the request</td>
 <td>Fix the request</td>
 </tr>
 <tr>
-<td><code>401</code></td>
+<td><code class="k-warn">401</code></td>
 <td>New token, then once more</td>
 <td>New token, then once more</td>
 </tr>
 <tr>
-<td><code>403</code></td>
+<td><code class="k-warn">403</code></td>
 <td>Stop</td>
 <td>Stop</td>
 </tr>
 <tr>
-<td><code>409</code></td>
+<td><code class="k-warn">409</code></td>
 <td>Read the state</td>
 <td>Read the state</td>
 </tr>
 <tr>
-<td><code>412</code></td>
-<td>Not usual on a plain <code>GET</code></td>
+<td><code class="k-warn">412</code></td>
+<td>Not usual on a plain <code class="k-verb">GET</code></td>
 <td>Read again, decide again</td>
 </tr>
 <tr>
-<td><code>429</code></td>
+<td><code class="k-warn">429</code></td>
 <td>Wait for <code>Retry-After</code></td>
 <td>Resend only if the provider says rejected calls do no work</td>
 </tr>
 <tr>
-<td><code>500</code>, <code>502</code>, <code>503</code>, <code>504</code></td>
+<td><code class="k-bad">500</code>, <code class="k-bad">502</code>, <code class="k-bad">503</code>, <code class="k-bad">504</code></td>
 <td>Retry with a wait and a limit</td>
 <td>Do not resend. Check the state first</td>
 </tr>
 </tbody>
 </table></div>
-<p>A <code>401</code> is refused before the work, which is why one more try after a new token is reasonable even for a <code>POST</code>.</p></section></article></div>
+<p>A <code class="k-warn">401</code> is refused before the work, which is why one more try after a new token is reasonable even for a <code class="k-verb">POST</code>.</p></section></article></div>
 <section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
 <div><h2 id="lab-h">The F1 lab is on GitHub</h2>
 <p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code">Open the F1 lab</a></p>

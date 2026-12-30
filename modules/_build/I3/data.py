@@ -95,5 +95,3 @@ flowchart LR
 
 With six new requests per second, the queue without a limit works for eight minutes. In minute 9, 220 are answered and 100 are too late. From minute 10 on, nobody gets an answer.''',
 }
-
-TURNS = []

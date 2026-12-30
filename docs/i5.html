@@ -61,7 +61,7 @@
 <p>A support team gets an assistant for its refund policy. The policy has about 3,000 tokens and goes into the system prompt. A question has 20. The first bill is a surprise: more than 99 percent of the input is the same policy, paid again for each question.</p>
 <p>A developer reads about prompt caching and switches it on. The next bill is <strong>25 percent higher</strong>. The system prompt begins with "Current time: 14:03:27", because somebody wanted Claude to know the date. Every request is now written to the cache, and none is ever read. There is no error and no warning.</p>
 <p>They remove the time, and the cost drops. A week later it is high again for one hour each morning. A script sends 200 questions at the same moment at nine o'clock, and all 200 write the same entry.</p>
-<p>Then a colleague complains about a chat with 60 turns. To save tokens, the code kept only the latest messages. Some requests failed with a <code>400</code>. After a quick repair with a summary, there were no more errors, but Claude asked for an order ID that the colleague had typed in at the beginning.</p>
+<p>Then a colleague complains about a chat with 60 turns. To save tokens, the code kept only the latest messages. Some requests failed with a <code class="k-warn">400</code>. After a quick repair with a summary, there were no more errors, but Claude asked for an order ID that the colleague had typed in at the beginning.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -87,7 +87,7 @@
 <td>3</td>
 </tr>
 <tr>
-<td>Cutting old messages gave a <code>400</code></td>
+<td>Cutting old messages gave a <code class="k-warn">400</code></td>
 <td>A conversation only grows at its end</td>
 <td>4</td>
 </tr>
@@ -186,6 +186,7 @@
 <li>The next request with the same beginning <strong>reads</strong> it. The 5 minutes are counted from the start of a request, and every read starts them again for free.</li>
 <li>After 5 minutes without a use, the entry is gone.</li>
 </ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Your code</div><div class="life" style="grid-area: 2 / 2 / 13" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Claude API</div><div class="life" style="grid-area: 2 / 4 / 13" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Cache</div><div class="life" style="grid-area: 2 / 6 / 13" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Your code to Claude API: </span><span>request 1, with a mark</span></li><li class="on" style="grid-row: 3; grid-column: 4 / 6"><span class="for-readers">Claude API to Cache: </span><span>is this beginning there?</span></li><li class="back answer" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Cache to Claude API: </span><span>no</span></li><li class="on" style="grid-row: 5; grid-column: 4 / 6"><span class="for-readers">Claude API to Cache: </span><span>write it, for 1.25 times the input price</span></li><li class="back answer" style="grid-row: 6; grid-column: 2 / 4"><span class="for-readers">Claude API to Your code: </span><span>answer 1</span></li><li class="on" style="grid-row: 7; grid-column: 2 / 4"><span class="for-readers">Your code to Claude API: </span><span>request 2, same beginning</span></li><li class="on" style="grid-row: 8; grid-column: 4 / 6"><span class="for-readers">Claude API to Cache: </span><span>is this beginning there?</span></li><li class="back answer" style="grid-row: 9; grid-column: 4 / 6"><span class="for-readers">Cache to Claude API: </span><span>yes, read it for 0.05 times the price</span></li><li class="back answer" style="grid-row: 10; grid-column: 2 / 4"><span class="for-readers">Claude API to Your code: </span><span>answer 2</span></li><li class="own" style="grid-row: 11; grid-column: 5 / 7"><span class="for-readers">Cache: </span><span>5 minutes without a use, and it is gone</span></li></ol></div></div></figure>
 <p>The <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching#pricing">prices</a> are factors of the normal input price, checked on 28 December 2026:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -429,13 +430,14 @@
 <li><strong>End of the system prompt.</strong> All customers share this entry. The first question of a new customer finds tools and rules in the cache.</li>
 <li><strong>Top level of the request.</strong> The API puts this mark on the last block, and it moves along with each turn. This entry belongs to one conversation.</li>
 </ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Customer A</div><div class="life" style="grid-area: 2 / 2 / 8" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Cache</div><div class="life" style="grid-area: 2 / 4 / 8" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Customer B</div><div class="life" style="grid-area: 2 / 6 / 8" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Customer A to Cache: </span><span>turn 1 writes the system prompt and the first question</span></li><li class="on" style="grid-row: 3; grid-column: 2 / 4"><span class="for-readers">Customer A to Cache: </span><span>turn 2 reads all of it and writes only what is new</span></li><li class="back" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Customer B to Cache: </span><span>turn 1 reads the system prompt, shared by all</span></li><li class="back" style="grid-row: 5; grid-column: 4 / 6"><span class="for-readers">Customer B to Cache: </span><span>and writes a conversation of its own</span></li><li class="own" style="grid-row: 6; grid-column: 1 / 7"><span class="for-readers">Customer A: </span><span>cut or change something old, and everything after it is new</span></li></ol></div></div></figure>
 <p>Three things break it:</p>
 <ul>
 <li><strong>You cut the beginning.</strong> The prefix is another one.</li>
 <li><strong>You change an old message,</strong> for example to shorten a tool result that is no longer needed.</li>
 <li><strong>You change the system prompt in the middle of a chat.</strong></li>
 </ul>
-<p>With current models, there is a second reason not to do this. The answers contain thinking blocks, and you send them back unchanged (F3). They are tied to the conversation in which they were written. If you <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions">change what stands before them</a>, the API can refuse the request with a <code>400</code>. Our mock does the same.</p>
+<p>With current models, there is a second reason not to do this. The answers contain thinking blocks, and you send them back unchanged (F3). They are tied to the conversation in which they were written. If you <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions">change what stands before them</a>, the API can refuse the request with a <code class="k-warn">400</code>. Our mock does the same.</p>
 <h3>Worked example</h3>
 <p>The agent from I1 answers "Which was more expensive, ord_0001 or ord_0021?". Then another customer asks something else. This is the log of the mock run, shortened:</p>
 <figure class="code"><figcaption><span>Two customers, two turns each</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>stop=tool_use in=774  cached=0   written=774 out=110 cost=$0.003035
@@ -484,6 +486,7 @@ stop=end_turn in=1344 cached=768 written=576 out=122 cost=$0.002737</code></pre>
 <li><strong>Build a new conversation</strong> with one user message: the summary, the order IDs from the customer's own messages, and the latest question.</li>
 <li><strong>Count again.</strong> If the result is still too long, say so.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Before each request</div><p></p></li><li class="ask"><div class="box">Is a tool call open?</div><ul><li><b>yes</b><span class="box">Stop with an error</span></li></ul><p>no</p></li><li class="ask"><div class="box">Is the request over the limit?</div><ul><li><b>no</b><span class="box">Send it as it is</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Is the latest question alone too long?</div><ul><li><b>yes</b><span class="box">Refuse before you pay</span></li></ul><p>no</p></li><li class="do"><div class="box">Ask for a summary, with the history unchanged</div><p></p></li><li class="ask"><div class="box">Is it a finished summary?</div><ul><li><b>no</b><span class="box">Do not use it</span></li></ul><p>yes</p></li><li class="do"><div class="box">New conversation: summary, order IDs, question</div><p></p></li><li class="do"><div class="box">Count again</div></li></ol></figure>
 <p>The first message of the new conversation looks like this:</p>
 <figure class="code"><figcaption><span>What Claude gets after the compaction</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>&lt;earlier_conversation&gt;
 The customer reported a problem with a payment and asked several questions about refunds

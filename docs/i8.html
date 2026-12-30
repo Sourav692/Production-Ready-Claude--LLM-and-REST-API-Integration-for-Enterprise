@@ -61,7 +61,7 @@
 <section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
 <p>This is an invented incident. You will reproduce its parts in the lab.</p>
 <p>A shop adds two old systems to its support agent. The warehouse gets a tool, and the payment file of the bank is loaded every night at 2:00.</p>
-<p>In the first week, a customer types <code>SKU-9</code> instead of <code>SKU-19</code>. The warehouse answers with status <code>500</code>. The program waits, tries again, waits and tries again. Then the agent says: "Our warehouse system is not available." The warehouse was working the whole time.</p>
+<p>In the first week, a customer types <code>SKU-9</code> instead of <code>SKU-19</code>. The warehouse answers with status <code class="k-bad">500</code>. The program waits, tries again, waits and tries again. Then the agent says: "Our warehouse system is not available." The warehouse was working the whole time.</p>
 <p>On a Thursday night, the line to the bank is slow. At 2:00, the file has arrived up to the middle of the alphabet. The import reads what is there and reports success. When the rest arrives, the job is over. On Friday morning, the agent tells 340 customers: "As of today, we have no payment from you." Many had paid on Wednesday.</p>
 <p>Somebody starts the import again. The program finds its note that this file was loaded, and does nothing.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -102,7 +102,7 @@
 </table></div></section>
 <section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. SOAP: a letter in an envelope</h2>
 <h3>The idea</h3>
-<p>With REST, the address names the thing, and the method says what to do: <code>GET /stock/SKU-1</code>. SOAP has one address for everything, usually only <code>POST</code>, and the question is inside the message:</p>
+<p>With REST, the address names the thing, and the method says what to do: <code class="k-verb">GET /stock/SKU-1</code>. SOAP has one address for everything, usually only <code class="k-verb">POST</code>, and the question is inside the message:</p>
 <figure class="code"><figcaption><span>The question, with line breaks added</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nt">&lt;s:Envelope</span><span class="w"> </span><span class="na">xmlns:s=</span><span class="s">"http://schemas.xmlsoap.org/soap/envelope/"</span><span class="nt">&gt;</span>
 <span class="w">  </span><span class="nt">&lt;s:Body&gt;</span>
 <span class="w">    </span><span class="nt">&lt;GetStock</span><span class="w"> </span><span class="na">xmlns=</span><span class="s">"http://example.com/warehouse"</span><span class="nt">&gt;</span>
@@ -118,10 +118,11 @@
 <li><strong>Look at the WSDL.</strong> It lists the operations with their fields. Many services show it when you add <code>?wsdl</code> to the address.</li>
 <li><strong>Check the value.</strong> A SKU is <code>SKU-</code> with one to six digits. Refuse everything else before you ask.</li>
 <li><strong>Escape each value.</strong> <code>&lt;</code> becomes <code>&amp;lt;</code>. Otherwise, a value can add tags of its own.</li>
-<li><strong>Send the envelope</strong> with <code>POST</code>, a time limit and the login.</li>
+<li><strong>Send the envelope</strong> with <code class="k-verb">POST</code>, a time limit and the login.</li>
 <li><strong>Read the answer with a strict parser.</strong> Refuse a DTD.</li>
 <li><strong>Check what you got.</strong> Is it <code>GetStockResponse</code>? Is it about our SKU? Is the quantity a whole number?</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A SKU arrives</div><p></p></li><li class="ask"><div class="box">SKU- and one to six digits?</div><ul><li><b>no</b><span class="box">Refuse it before you ask</span></li></ul><p>yes</p></li><li class="do"><div class="box">Escape it and put it into the envelope</div><p></p></li><li class="do"><div class="box"><span class="k-verb">POST</span> with a time limit and the login</div><p></p></li><li class="ask"><div class="box">Safe XML, without a DTD?</div><ul><li><b>no</b><span class="box">Refuse it</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Our operation, our SKU, a whole number?</div><ul><li><b>no</b><span class="box">Refuse it</span></li></ul><p>yes</p></li><li class="do"><div class="box">Use the quantity</div></li></ol></figure>
 <h3>Worked example</h3>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -170,7 +171,7 @@
 <details><summary>The SKU is checked with a pattern. Why do we still escape it?</summary><div><p>The pattern belongs to this one field. The function <code>envelope</code> is used for every operation, and the next one may have a field with free text, such as a name. The protection has to be where the XML is written.</p></div></details></section>
 <section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. One status, two meanings</h2>
 <h3>The idea</h3>
-<p>In REST, <code>4xx</code> means "your question is wrong", and <code>5xx</code> means "we have a problem". Your retry code from I2 depends on this. SOAP 1.1 breaks the rule: the server <a href="https://www.w3.org/TR/2000/NOTE-SOAP-20000508/">must send every fault with status 500</a>. The difference is inside, in <code>faultcode</code>:</p>
+<p>In REST, <code class="k-warn">4xx</code> means "your question is wrong", and <code class="k-bad">5xx</code> means "we have a problem". Your retry code from I2 depends on this. SOAP 1.1 breaks the rule: the server <a href="https://www.w3.org/TR/2000/NOTE-SOAP-20000508/">must send every fault with status 500</a>. The difference is inside, in <code>faultcode</code>:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -199,15 +200,16 @@
 </table></div>
 <p>A code can have a second part after a dot, such as <code>Client.Authentication</code>. The first part decides.</p>
 <p><strong>Think of a call to an office.</strong> "You have the wrong number" and "All our lines are busy" both mean that you did not get an answer. You would call again only in the second case.</p>
-<p>There is a second question before each repeat: <strong>does the operation change something?</strong> Every SOAP call is a <code>POST</code>, so the method cannot tell you. <code>GetStock</code> only reads. <code>ReserveStock</code> would take goods from the shelf, and after a timeout, nobody knows if it did.</p>
+<p>There is a second question before each repeat: <strong>does the operation change something?</strong> Every SOAP call is a <code class="k-verb">POST</code>, so the method cannot tell you. <code>GetStock</code> only reads. <code>ReserveStock</code> would take goods from the shelf, and after a timeout, nobody knows if it did.</p>
 <h3>Step by step</h3>
 <ol>
 <li><strong>Read the body first,</strong> before anybody looks at the status.</li>
 <li><strong>Is there a <code>Fault</code>?</strong> If its code is not <code>Server</code>, stop and raise an error with the reason.</li>
-<li><strong>Everything else keeps the rules of I2.</strong> A <code>500</code> with a <code>Server</code> fault, a <code>502</code> with a web page and a timeout are repeated, at most three attempts.</li>
+<li><strong>Everything else keeps the rules of I2.</strong> A <code class="k-bad">500</code> with a <code>Server</code> fault, a <code class="k-bad">502</code> with a web page and a timeout are repeated, at most three attempts.</li>
 <li><strong>Repeat only calls that read.</strong> Each call in our code says so.</li>
 <li><strong>Translate for Claude.</strong> "There is no product SKU-9" is an answer for the customer. "I could not check it" is another one.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Read the body first</div><p></p></li><li class="ask"><div class="box">Is there a Fault?</div><ul><li><b>no, and status <span class="k-ok">200</span></b><span class="box">Use the answer</span></li><li><b>no: <span class="k-bad">502</span>, timeout</b><i>go to “A read, and attempts left?”</i></li></ul><p>yes</p></li><li class="ask"><div class="box">Is its code Server?</div><ul><li><b>no</b><span class="box">Stop. Give the reason</span></li></ul><p>yes</p></li><li class="ask"><div class="box">A read, and attempts left?</div><ul><li><b>yes</b><span class="box">Ask once more</span><i>go to “Read the body first”</i></li></ul><p>no</p></li><li class="do"><div class="box">Say: I could not check it</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>Five answers, and what the customer hears:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -220,34 +222,34 @@
 </thead>
 <tbody>
 <tr>
-<td><code>200</code>, quantity 7</td>
+<td><code class="k-ok">200</code>, quantity 7</td>
 <td>1</td>
 <td><code>{"in_stock": 7, "live": true}</code></td>
 </tr>
 <tr>
-<td><code>500</code>, <code>Client</code>, detail <code>UnknownSku</code></td>
+<td><code class="k-bad">500</code>, <code>Client</code>, detail <code>UnknownSku</code></td>
 <td>1</td>
 <td>"There is no product SKU-9. Ask the customer to check the number."</td>
 </tr>
 <tr>
-<td><code>500</code>, <code>Client</code>, no detail</td>
+<td><code class="k-bad">500</code>, <code>Client</code>, no detail</td>
 <td>1</td>
 <td>"This did not work because of a problem on our side"</td>
 </tr>
 <tr>
-<td><code>500</code>, <code>Server</code>, three times</td>
+<td><code class="k-bad">500</code>, <code>Server</code>, three times</td>
 <td>3</td>
 <td>The same</td>
 </tr>
 <tr>
-<td><code>200</code> with a web page</td>
+<td><code class="k-ok">200</code> with a web page</td>
 <td>1</td>
 <td>The same</td>
 </tr>
 </tbody>
 </table></div>
 <p>The third row is important. <code>Client</code> means that <strong>our program</strong> has asked wrongly. That is the customer's mistake only if we know the reason, and we know it from <code>detail</code>. For the text in <code>faultstring</code>, there is no fixed list, and it can contain names of internal machines. We do not use it.</p>
-<p>The last row happens when a proxy or a login page stands in front of the service. The status is <code>200</code>, and the content is HTML.</p>
+<p>The last row happens when a proxy or a login page stands in front of the service. The status is <code class="k-ok">200</code>, and the content is HTML.</p>
 <h3>In production</h3>
 <ul>
 <li><strong>SOAP 1.2 is different.</strong> The codes are called <code>Sender</code> and <code>Receiver</code>, and over HTTP, <a href="https://www.w3.org/TR/soap12-part2/"><code>Sender</code> has the status 400</a>.</li>
@@ -295,6 +297,7 @@
 <li><strong>Check each row.</strong> Bad ones go into a separate table, with their line and the reason.</li>
 <li><strong>If more than a quarter is bad, refuse the whole file.</strong> Then the format has changed, and the "good" rows are good by accident.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Look into the folder</div><p></p></li><li class="ask"><div class="box">Is the marker there?</div><ul><li><b>no</b><span class="box">Do nothing. The next run looks again</span></li></ul><p>yes</p></li><li class="ask"><div class="box">A valid day, and strict UTF-8?</div><ul><li><b>no</b><span class="box">Stop</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Columns and number of rows as agreed?</div><ul><li><b>no</b><span class="box">Refuse the file</span></li></ul><p>yes</p></li><li class="do"><div class="box">Check each row. Bad ones go into their own table</div><p></p></li><li class="ask"><div class="box">More than a quarter bad?</div><ul><li><b>yes</b><span class="box">Refuse the whole file</span></li></ul><p>no</p></li><li class="do"><div class="box">Import the good rows</div></li></ol></figure>
 <h3>Worked example</h3>
 <figure class="code"><figcaption><span>payments_2026-12-28.csv</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>order_id,customer_id,payer,amount_inr,status
 ord_0001,cust_001,Asha Rao,510,received
@@ -450,6 +453,7 @@ ord_0021,cust_001,Asha Rao,710,returned</code></pre></figure>
 <li><strong>"Not found" gets its own sentence:</strong> until that day, the bank had not reported a payment. That does not mean that the customer has not paid.</li>
 <li><strong>No file at all is an error</strong> and not an empty result.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Claude asks for a payment</div><p></p></li><li class="ask"><div class="box">Has any file been imported?</div><ul><li><b>no</b><span class="box">An error, not an empty result</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Is the payment in it?</div><ul><li><b>no</b><span class="box">Until that day, the bank had not reported it</span><i>go to “Older than two days?”</i></li></ul><p>yes</p></li><li class="do"><div class="box">Return it with as_of</div><p></p></li><li class="ask"><div class="box">Older than two days?</div><ul><li><b>yes</b><span class="box">outdated is true</span><i>go to “Claude names the date”</i></li></ul><p>no</p></li><li class="do"><div class="box">Claude names the date</div></li></ol></figure>
 <h3>Worked example</h3>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -768,7 +772,7 @@ ord_0021,cust_001,Asha Rao,710,returned</code></pre></figure>
 <ol>
 <li>In SOAP 1.1, every fault has the status 500. Read the fault before the status.</li>
 <li><code>Client</code> means our question is wrong. Only <code>Server</code> and lost connections are worth a second attempt.</li>
-<li>Repeat a SOAP call only if you know that it changes nothing. <code>POST</code> does not tell you.</li>
+<li>Repeat a SOAP call only if you know that it changes nothing. <code class="k-verb">POST</code> does not tell you.</li>
 <li>Escape each value in XML, and refuse each document with a DTD.</li>
 <li>Compare namespaces and never prefixes.</li>
 <li>A file is finished when its marker is there and the number of rows is right.</li>
@@ -789,19 +793,19 @@ ord_0021,cust_001,Asha Rao,710,returned</code></pre></figure>
 </thead>
 <tbody>
 <tr>
-<td><code>500</code> with a <code>Client</code> fault that you know</td>
+<td><code class="k-bad">500</code> with a <code>Client</code> fault that you know</td>
 <td>A clear answer for the customer</td>
 </tr>
 <tr>
-<td><code>500</code> with another <code>Client</code> fault</td>
+<td><code class="k-bad">500</code> with another <code>Client</code> fault</td>
 <td>"Could not check", and a developer looks</td>
 </tr>
 <tr>
-<td><code>500</code> with a <code>Server</code> fault, <code>502</code>, timeout</td>
+<td><code class="k-bad">500</code> with a <code>Server</code> fault, <code class="k-bad">502</code>, timeout</td>
 <td>Repeat if the call only reads, at most three attempts</td>
 </tr>
 <tr>
-<td><code>200</code> with HTML</td>
+<td><code class="k-ok">200</code> with HTML</td>
 <td>An error. Look for a proxy or a login page</td>
 </tr>
 <tr>
@@ -851,15 +855,15 @@ ord_0021,cust_001,Asha Rao,710,returned</code></pre></figure>
 <details><summary>Who actually runs a tool, Claude or your code?</summary><div><p>Your code. Claude sends a block <code>tool_use</code> with a name and an input. This is a request in text form, and nothing has happened yet. Your program checks the input, decides whether it is allowed, runs the function and sends the result back as <code>tool_result</code>. Then Claude goes on.</p>
 <p>So all protection belongs into your code. It knows the customer from the login, and it can refuse. The exception are server tools, such as web search, which run at Anthropic.</p></div></details>
 <details><summary>If two parallel tool_use blocks arrive, how do you return the results?</summary><div><p>In <strong>one</strong> user message with two <code>tool_result</code> blocks. Each has the <code>tool_use_id</code> of its request, so the order does not matter for the assignment. The results stand at the beginning of the message, and text comes after them.</p>
-<p>You may run both at the same time if they only read. If one fails, it still gets a result, with <code>is_error: true</code>. If a result is missing, the API refuses the next request with a <code>400</code>. Two separate messages with one result each teach Claude to stop asking in parallel.</p></div></details>
+<p>You may run both at the same time if they only read. If one fails, it still gets a result, with <code>is_error: true</code>. If a result is missing, the API refuses the next request with a <code class="k-warn">400</code>. Two separate messages with one result each teach Claude to stop asking in parallel.</p></div></details>
 <details><summary>With both SDK retries and your own, how many calls can happen in total?</summary><div><p>They multiply. The SDK repeats twice by default, so one call is up to three attempts. If your own loop makes three attempts around it, there can be 3 × 3 = 9 requests. With a job queue that tries each job three times, there are 27.</p>
 <p>This is expensive, and it hits an overloaded service when it needs a pause. Choose one place for repeats of a single request, and set the other to zero, for example <code>max_retries=0</code>. A job queue on top is fine if its pauses are long and it has a maximum. Also give the whole job a deadline.</p></div></details>
 <details><summary>What does a timestamp at the start of the prompt do to the cache?</summary><div><p>It destroys it. The cache works for a prefix that is the same byte for byte. With a new time at the beginning, each request has a new prefix, so there is never a hit. With caching switched on, it gets more expensive than without: each request pays the price for writing, 1.25 times the input price for five minutes.</p>
 <p>Put everything that stays the same first: tools, system prompt, examples. The time and the question come last, after the cache marker. Check it with <code>cache_read_input_tokens</code> in the usage. If it is always 0, something in the front changes.</p></div></details>
-<details><summary>Your job takes 40 seconds. How does the caller get the result?</summary><div><p>Not inside the request. The API checks the request, stores the job, and answers at once with <code>202</code> and an ID. A worker does the job. Then there are two ways:</p>
+<details><summary>Your job takes 40 seconds. How does the caller get the result?</summary><div><p>Not inside the request. The API checks the request, stores the job, and answers at once with <code class="k-ok">202</code> and an ID. A worker does the job. Then there are two ways:</p>
 <ul>
 <li><strong>Callback:</strong> we send a signed webhook to the caller when the job is done. The caller must handle duplicates, and we repeat the delivery if it fails.</li>
-<li><strong>Polling:</strong> the caller asks <code>GET /v1/jobs/{id}</code> from time to time.</li>
+<li><strong>Polling:</strong> the caller asks <code class="k-verb">GET /v1/jobs/{id}</code> from time to time.</li>
 </ul>
 <p>Offer both. A callback can get lost, and then polling is the way to find out. If a person waits at a screen, streaming is an alternative, because they see the first words early.</p></div></details>
 <details><summary>Why should an agent not see raw Salesforce or SAP responses?</summary><div><ul>
@@ -919,7 +923,7 @@ ord_0021,cust_001,Asha Rao,710,returned</code></pre></figure>
 </tbody>
 </table></div>
 <details><summary>What good answers contain</summary><div><ul>
-<li><strong>Start:</strong> signed webhook, stored event, <code>202</code>, worker, labels, one of two agents, tools, stored answer, signed callback. Then one hard part with a reason. Not a list of libraries.</li>
+<li><strong>Start:</strong> signed webhook, stored event, <code class="k-ok">202</code>, worker, labels, one of two agents, tools, stored answer, signed callback. Then one hard part with a reason. Not a list of libraries.</li>
 <li><strong>Agent:</strong> Claude only asks. The code checks the input, takes the customer from the ticket, looks up the order, applies the limits of the policy, asks a person above a certain amount, and pays with an idempotency key. A hidden instruction in the ticket can change the wish of Claude and none of these checks.</li>
 <li><strong>Failure:</strong> the lease of the job ends, and another worker takes it. It runs the same steps again. The key is made from the ticket and the order, so the Orders API recognises it and gives back the first refund. Without the key, the money would move twice.</li>
 <li><strong>Limits and cost:</strong> the queue takes the tickets at once, and the shop notices nothing. The limits of the Claude API decide the speed, usually tokens per minute. So: a fixed number of jobs at once, <code>retry-after</code>, urgent tickets first, a cached prefix, a smaller model for labels if tests allow it. Say what the customer is told while they wait. A rough number helps: 2,000 tickets with about 3 calls each are 6,000 calls.</li>
@@ -1031,7 +1035,7 @@ ord_0021,cust_001,Asha Rao,710,returned</code></pre></figure>
 <td>We are told. And: we ask</td>
 </tr>
 <tr>
-<td><code>202</code> and <code>200</code></td>
+<td><code class="k-ok">202</code> and <code class="k-ok">200</code></td>
 <td>Accepted, and not done yet. And: done</td>
 </tr>
 <tr>
@@ -1039,7 +1043,7 @@ ord_0021,cust_001,Asha Rao,710,returned</code></pre></figure>
 <td>How much in a minute. And: how much in a day, often shared by the company</td>
 </tr>
 <tr>
-<td><code>429</code> from Claude and <code>403</code> from Salesforce</td>
+<td><code class="k-warn">429</code> from Claude and <code class="k-warn">403</code> from Salesforce</td>
 <td>Wait and repeat. And: the limit of the company is used up, or a right is missing. Read the code</td>
 </tr>
 <tr>

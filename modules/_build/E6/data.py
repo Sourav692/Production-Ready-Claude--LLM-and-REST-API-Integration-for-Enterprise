@@ -81,5 +81,3 @@ Limits for Claude Sonnet 5.6, checked on 30 December 2026. All rows have 12 seco
 | 50 | 80% | 600 | 150 needed | Scale | 24% | 75% | Output tokens |
 
 With fewer workers than needed, the worker slots run out first in every row.'''}
-
-TURNS = []

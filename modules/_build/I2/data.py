@@ -95,5 +95,3 @@ How many refunds are paid:
 | Ticket, order and amount | 1 | 1 | **2** |
 | Ticket and order | 1 | 1 | 1, the second request gets `422` |''',
 }
-
-TURNS = []

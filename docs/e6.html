@@ -225,6 +225,7 @@ Scale: input tokens run out first, at 8.33 times this load</code></pre></figure>
 <li>A reply counts as good only if the event <code>done</code> arrived.</li>
 <li>It counts how many requests are in flight, and compares this with Little's law. If the two are far apart, the measurement is wrong or the system is not in a steady state.</li>
 </ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 2"><div class="who" style="grid-column: 1 / span 2">ramp.py</div><div class="life" style="grid-area: 2 / 2 / 9" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">ResolveDesk</div><div class="life" style="grid-area: 2 / 4 / 9" aria-hidden="true"></div><ol><li class="own" style="grid-row: 2; grid-column: 1 / 3"><span class="for-readers">ramp.py: </span><span>request n is planned for n / rate seconds. Its clock starts</span></li><li class="on" style="grid-row: 3; grid-column: 2 / 4"><span class="for-readers">ramp.py to ResolveDesk: </span><span>send it, even if earlier ones are not ready</span></li><li class="back answer" style="grid-row: 4; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to ramp.py: </span><span>a stream of words</span></li><li class="back answer" style="grid-row: 5; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to ramp.py: </span><span>the event done</span></li><li class="own" style="grid-row: 6; grid-column: 1 / 3"><span class="for-readers">ramp.py: </span><span>only done counts as good. Stop the clock</span></li><li class="own" style="grid-row: 7; grid-column: 1 / 3"><span class="for-readers">ramp.py: </span><span>compare the requests in flight with Little's law</span></li></ol></div></div></figure>
 <h3>Worked example</h3>
 <p>The mock needs one second for each call, and each reply takes 1.75 seconds. The app lets one shop have 20 requests at the same time. So we expect 20 / 1.75 = 11.4 replies each second.</p>
 <figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python ramp.py 5 15</code></pre></figure>
@@ -237,7 +238,7 @@ in flight     8.8 counted, 8.8 by Little's law
 first words   p50    1.31 s   p95    1.31 s   p99    1.31 s
 whole reply   p50    1.75 s   p95    1.76 s   p99    1.76 s
 in flight     19.4 counted, 20.1 by Little's law</code></pre></figure>
-<p>At 15 for each second, 115 were done in 10 seconds. That is 11.5 each second, as calculated. The others got a <code>503</code> at once. The good ones did not get slower. This is what the gate of I3 is for: it is better to refuse some than to be slow for all.</p>
+<p>At 15 for each second, 115 were done in 10 seconds. That is 11.5 each second, as calculated. The others got a <code class="k-bad">503</code> at once. The good ones did not get slower. This is what the gate of I3 is for: it is better to refuse some than to be slow for all.</p>
 <h3>In production</h3>
 <p><strong>Put a limit into the mock.</strong> With <code>MOCK_PER_SECOND=4</code>, the mock refuses more than four calls each second, as the real API does with its own limits. The same test then has errors and a long p95. You will do this in the lab.</p>
 <p><strong>Test the real API with little money.</strong> Ten real tickets tell you the real token counts and the real seconds. Put these two numbers into <code>capacity.py</code>. You don't need 1,000 real tickets to find out that a limit is too small. This was not done for this course.</p>
@@ -264,7 +265,7 @@ in flight     19.4 counted, 20.1 by Little's law</code></pre></figure>
 <tbody>
 <tr>
 <td><code>outage</code></td>
-<td>Claude answers <code>529</code> for 10 minutes</td>
+<td>Claude answers <code class="k-bad">529</code> for 10 minutes</td>
 <td>No ticket is lost</td>
 <td>Queue, pauses, breaker for each model (I4, E1)</td>
 </tr>
@@ -592,7 +593,7 @@ The next step is Postgres with the same tables.</code></pre></figure>
 <span class="k">def</span><span class="w"> </span><span class="nf">_tell</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ok</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">breaker</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">breaker</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">ok</span><span class="p">)</span></code></pre></figure>
-<p>The breaker is the class <code>Breaker</code> from the gateway, without a change. All shops share one, because they share the Orders API. A <code>404</code> or a <code>429</code> closes it: the system has answered, and it works.</p>
+<p>The breaker is the class <code>Breaker</code> from the gateway, without a change. All shops share one, because they share the Orders API. A <code class="k-warn">404</code> or a <code class="k-warn">429</code> closes it: the system has answered, and it works.</p>
 <p><strong>What breaks if you change it:</strong> look at <code>raise problem or ...</code>. A refund timed out in its first attempt, and now the breaker is open. If you raise "nothing was sent", the caller believes that no money has moved. That can be wrong. The first problem has to survive.</p>
 <h3>What a drill has to prove</h3>
 <figure class="code"><figcaption><span>solution/drills.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="c1"># Each drill has to prove two things: that the fault really happened, and that the promise was kept.</span>
@@ -1011,7 +1012,7 @@ Not chosen: an answer inside the webhook. The shop would send the ticket again w
 </tr>
 <tr>
 <td>An integration that behaved differently from its documentation</td>
-<td>I7 and I8, for example a <code>200</code> with an error inside</td>
+<td>I7 and I8, for example a <code class="k-ok">200</code> with an error inside</td>
 </tr>
 </tbody>
 </table></div>

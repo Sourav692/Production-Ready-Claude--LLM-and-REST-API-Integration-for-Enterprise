@@ -168,6 +168,7 @@ Anthropic      three answers after 15.0 s, longest silence of the server 15.1 s<
 <li>Give each request a <strong>total deadline</strong>. The SDK's <code>timeout</code> counts for one attempt.</li>
 <li>At the end, <code>async with</code> closes the client and its connections.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">The service starts</div><p></p></li><li class="ask"><div class="box">Are all settings there?</div><ul><li><b>no</b><span class="box">Do not start</span></li></ul><p>yes</p></li><li class="do"><div class="box">Create one AsyncAnthropic client</div><p></p></li><li class="do"><div class="box">Serve requests, each with a total deadline</div><p></p></li><li class="do"><div class="box">The service stops and closes the client</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>How long can one triage take in the worst case?</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -199,7 +200,7 @@ Anthropic      three answers after 15.0 s, longest silence of the server 15.1 s<
 <p>Nobody waits six minutes. The caller gives up, asks again, and now two requests run. One line sets a limit for everything together:</p>
 <figure class="code"><figcaption><span>A deadline for the whole job</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout</span><span class="p">(</span><span class="n">TRIAGE_SECONDS</span><span class="p">):</span>  <span class="c1"># 90</span>
     <span class="k">return</span> <span class="k">await</span> <span class="n">triage</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">text</span><span class="p">)</span></code></pre></figure>
-<p>After 90 seconds, Python cancels whatever is running inside, and the caller gets a <code>504</code>.</p>
+<p>After 90 seconds, Python cancels whatever is running inside, and the caller gets a <code class="k-bad">504</code>.</p>
 <h3>In production</h3>
 <ul>
 <li><strong>Deadlines get shorter toward the bottom.</strong> If the help desk waits 100 seconds, your service has to give up before that. Otherwise you pay for answers that nobody reads.</li>
@@ -212,7 +213,7 @@ Anthropic      three answers after 15.0 s, longest silence of the server 15.1 s<
 <details><summary>A colleague sets `timeout=60` and `max_retries=2` and promises &quot;at most one minute&quot;. What is wrong?</summary><div><p>The timeout is for one attempt. Three attempts can take three minutes, plus pauses. Only a deadline around everything keeps the promise.</p></div></details></section>
 <section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. An error contract</h2>
 <h3>The idea</h3>
-<p>Your callers do not care that Claude returned a <code>529</code>. They need two facts: what should I tell the person, and is it worth trying again? An <strong>error contract</strong> is a short, fixed list of answers to these questions. The details go to your log.</p>
+<p>Your callers do not care that Claude returned a <code class="k-bad">529</code>. They need two facts: what should I tell the person, and is it worth trying again? An <strong>error contract</strong> is a short, fixed list of answers to these questions. The details go to your log.</p>
 <p><strong>Think of a hotel reception.</strong> "Your room is ready in ten minutes" or "Please talk to the manager" helps a guest. The repair report of the boiler does not, and it is none of their business.</p>
 <h3>Step by step</h3>
 <p>ResolveDesk knows four problems:</p>
@@ -227,32 +228,32 @@ Anthropic      three answers after 15.0 s, longest silence of the server 15.1 s<
 </thead>
 <tbody>
 <tr>
-<td><code>502</code></td>
+<td><code class="k-bad">502</code></td>
 <td><code>needs_person</code></td>
 <td>Claude answered, but the answer is not usable</td>
 <td>false</td>
 </tr>
 <tr>
-<td><code>503</code></td>
+<td><code class="k-bad">503</code></td>
 <td><code>busy</code></td>
 <td>Temporary: overloaded, rate limit, connection lost</td>
 <td>true</td>
 </tr>
 <tr>
-<td><code>504</code></td>
+<td><code class="k-bad">504</code></td>
 <td><code>timeout</code></td>
 <td>It took too long</td>
 <td>true</td>
 </tr>
 <tr>
-<td><code>500</code></td>
+<td><code class="k-bad">500</code></td>
 <td><code>our_fault</code></td>
 <td>Our request, key or spend limit is wrong</td>
 <td>false</td>
 </tr>
 </tbody>
 </table></div>
-<p>The first two problems can come before any of these. FastAPI answers <code>401</code> for a missing key and <code>422</code> for a ticket that is empty or too long. Neither reaches Claude, and neither costs anything.</p>
+<p>The first two problems can come before any of these. FastAPI answers <code class="k-warn">401</code> for a missing key and <code class="k-warn">422</code> for a ticket that is empty or too long. Neither reaches Claude, and neither costs anything.</p>
 <ol>
 <li>Give all four problems the same shape, a Pydantic class.</li>
 <li>Write <strong>one</strong> function that maps an exception to a problem.</li>
@@ -260,6 +261,7 @@ Anthropic      three answers after 15.0 s, longest silence of the server 15.1 s<
 <li>Name the statuses in the OpenAPI documentation with <code>responses</code>.</li>
 <li>Log the cause. Send only the code.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A ticket arrives</div><p></p></li><li class="ask"><div class="box">Key and ticket valid?</div><ul><li><b>no</b><span class="box"><span class="k-warn">401</span> or <span class="k-warn">422</span>, and no cost</span></li></ul><p>yes</p></li><li class="do"><div class="box">Ask Claude</div><p></p></li><li class="ask"><div class="box">What went wrong?</div><ul><li><b>the answer is not usable</b><span class="box"><span class="k-bad">502</span> needs_person</span></li><li><b>overloaded, connection lost</b><span class="box"><span class="k-bad">503</span> busy, retry</span></li><li><b>too slow</b><span class="box"><span class="k-bad">504</span> timeout, retry</span></li><li><b>our request, key or spend limit</b><span class="box"><span class="k-bad">500</span> our_fault</span></li></ul><p>nothing</p></li><li class="do"><div class="box"><span class="k-ok">200</span> and the labels</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>Claude is overloaded, and all three attempts of the SDK fail:</p>
 <figure class="code"><figcaption><span>What the caller gets</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>HTTP/1.1 503 Service Unavailable
@@ -271,10 +273,10 @@ resolvedesk failed code=busy cause=OverloadedError</code></pre></figure>
 <p>With the request ID, you or Anthropic's support can find the call. The caller cannot do anything with it and does not see it.</p>
 <h3>In production</h3>
 <ul>
-<li><strong>A <code>429</code> is not always temporary.</strong> If your organization reaches its spend limit, the SDK raises <code>EnforcedSpendLimitReachedError</code>, a kind of rate limit error. Waiting ten seconds does not help. We report <code>our_fault</code>, and somebody has to act.</li>
-<li><strong>Do not pass Claude's status on.</strong> Claude's <code>401</code> means that <strong>our</strong> key is wrong. If the help desk receives a <code>401</code>, it asks its user to log in again.</li>
+<li><strong>A <code class="k-warn">429</code> is not always temporary.</strong> If your organization reaches its spend limit, the SDK raises <code>EnforcedSpendLimitReachedError</code>, a kind of rate limit error. Waiting ten seconds does not help. We report <code>our_fault</code>, and somebody has to act.</li>
+<li><strong>Do not pass Claude's status on.</strong> Claude's <code class="k-warn">401</code> means that <strong>our</strong> key is wrong. If the help desk receives a <code class="k-warn">401</code>, it asks its user to log in again.</li>
 <li><strong>Retries multiply.</strong> The SDK already tries three times. If the help desk also tries three times, a bad minute at Claude means nine requests for each click. Let one layer repeat, with pauses that grow (module I3).</li>
-<li><strong>An unknown exception stays a plain <code>500</code>.</strong> Do not catch <code>Exception</code> to hide it. FastAPI logs the full trace, and you want to see it.</li>
+<li><strong>An unknown exception stays a plain <code class="k-bad">500</code>.</strong> Do not catch <code>Exception</code> to hide it. FastAPI logs the full trace, and you want to see it.</li>
 </ul>
 <h3>Check yourself</h3>
 <details><summary>Why is an answer that was cut off at `max_tokens` a `502` with `retry: false`, and not a `503`?</summary><div><p>The same request meets the same limit and usually fails in the same way. Trying again only costs money. Somebody has to look at the ticket or at the limit.</p></div></details>
@@ -321,6 +323,7 @@ resolvedesk failed code=busy cause=OverloadedError</code></pre></figure>
 </table></div>
 <p>Why not pass Claude's events on? Your callers would depend on another company's format, and would have to know the rules for <code>stop_reason</code>.</p>
 <p>FastAPI has <a href="https://fastapi.tiangolo.com/tutorial/server-sent-events/">built-in support</a> for this format. An endpoint with <code>response_class=EventSourceResponse</code> that uses <code>yield</code> sends each object as one event. FastAPI also sends the pings and <a href="https://fastapi.tiangolo.com/tutorial/server-sent-events/#technical-details">two headers</a> that tell proxies not to store or hold back the stream.</p>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Caller</div><div class="life" style="grid-area: 2 / 2 / 13" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Your service</div><div class="life" style="grid-area: 2 / 4 / 13" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Claude API</div><div class="life" style="grid-area: 2 / 6 / 13" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Caller to Your service: </span><span>ask a question</span></li><li class="on" style="grid-row: 3; grid-column: 4 / 6"><span class="for-readers">Your service to Claude API: </span><span>open the stream</span></li><li class="back answer" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Claude API to Your service: </span><span>message_start with the input tokens</span></li><li class="back answer" style="grid-row: 5; grid-column: 4 / 6"><span class="for-readers">Claude API to Your service: </span><span>thinking, ping</span></li><li class="back answer" style="grid-row: 6; grid-column: 2 / 4"><span class="for-readers">Your service to Caller: </span><span>ping after 15 quiet seconds</span></li><li class="back answer" style="grid-row: 7; grid-column: 4 / 6"><span class="for-readers">Claude API to Your service: </span><span>content_block_delta with a piece of text</span></li><li class="back answer" style="grid-row: 8; grid-column: 2 / 4"><span class="for-readers">Your service to Caller: </span><span>delta</span></li><li class="back answer" style="grid-row: 9; grid-column: 4 / 6"><span class="for-readers">Claude API to Your service: </span><span>message_delta with stop_reason, then message_stop</span></li><li class="own" style="grid-row: 10; grid-column: 3 / 5"><span class="for-readers">Your service: </span><span>check stop_reason</span></li><li class="back answer" style="grid-row: 11; grid-column: 2 / 4"><span class="for-readers">Your service to Caller: </span><span>done</span></li></ol></div></div></figure>
 <h3>Worked example</h3>
 <p>Twenty callers ask for a reply at the same moment:</p>
 <figure class="code"><figcaption><span>Output of load.py (from the mock)</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>20 at once: 20 done
@@ -366,7 +369,7 @@ whole reply: middle 1.36 s, worst 1.37 s</code></pre></figure>
 </table></div>
 <h3>In production</h3>
 <ul>
-<li><strong>Thinking comes first.</strong> With Claude Sonnet 5.6, a person sees nothing while Claude thinks. We send <code>effort="low"</code> for replies, which shortens that pause. Show "Claude is thinking" right after the <code>200</code> arrives.</li>
+<li><strong>Thinking comes first.</strong> With Claude Sonnet 5.6, a person sees nothing while Claude thinks. We send <code>effort="low"</code> for replies, which shortens that pause. Show "Claude is thinking" right after the <code class="k-ok">200</code> arrives.</li>
 <li><strong>Measure the worst cases.</strong> Report the median and the 95th percentile of the time to first token. The average hides the people who wait longest.</li>
 <li><strong>A proxy can destroy streaming.</strong> If all the text arrives at once, something between you and the reader is collecting it. Test with <code>curl -N</code> from outside and from inside your network, and compare.</li>
 <li><strong>Browsers:</strong> the built-in <code>EventSource</code> can only send GET requests without your headers. For a POST request, read the response of <code>fetch()</code> piece by piece.</li>
@@ -377,7 +380,7 @@ whole reply: middle 1.36 s, worst 1.37 s</code></pre></figure>
 <details><summary>Why does triage not stream?</summary><div><p>Its reader is a program, which can only start once the JSON is complete and has passed all checks. Streaming would add ways to fail and save no time.</p></div></details></section>
 <section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. How a stream ends</h2>
 <h3>The idea</h3>
-<p>A normal response has one status code at the end of the work. A stream sends its <code>200</code> at the <strong>beginning</strong>. When something breaks later, the status has already been sent. The <code>200</code> only says "I have started".</p>
+<p>A normal response has one status code at the end of the work. A stream sends its <code class="k-ok">200</code> at the <strong>beginning</strong>. When something breaks later, the status has already been sent. The <code class="k-ok">200</code> only says "I have started".</p>
 <p>So the ending has to be part of the data. The rule is short: <strong>only <code>done</code> means complete.</strong> An <code>error</code> event, a lost connection and a connection that closes politely all mean the same thing: throw the text away.</p>
 <p><strong>Think of a radio message.</strong> Pilots and controllers end with an agreed word. If the voice stops without it, nobody assumes that the message was finished.</p>
 <h3>Step by step</h3>
@@ -408,7 +411,7 @@ whole reply: middle 1.36 s, worst 1.37 s</code></pre></figure>
 </tr>
 <tr>
 <td>Error event from Claude</td>
-<td><a href="https://platform.claude.com/docs/en/api/handle-errors#handle-an-error-in-a-stream"><code>APIStatusError</code> with the stream's status <code>200</code></a>. The kind is in <code>e.type</code></td>
+<td><a href="https://platform.claude.com/docs/en/api/handle-errors#handle-an-error-in-a-stream"><code>APIStatusError</code> with the stream's status <code class="k-ok">200</code></a>. The kind is in <code>e.type</code></td>
 <td>No</td>
 </tr>
 <tr>
@@ -427,8 +430,8 @@ whole reply: middle 1.36 s, worst 1.37 s</code></pre></figure>
 <p>For a broken connection, the documentation names <a href="https://platform.claude.com/docs/en/api/errors#sdk-error-types"><code>httpx2.TransportError</code></a>. In our tests, version 2.25.0 of the SDK raised <code>APIConnectionError</code>. We catch both.</p>
 <p><strong>The SDK <a href="https://platform.claude.com/docs/en/api/handle-errors#handle-an-error-in-a-stream">does not repeat</a> a stream that has started.</strong> It cannot know what you did with the first half. It does repeat requests that fail before the stream starts. That gives us a useful order:</p>
 <ol>
-<li>Open the stream to Claude <strong>before</strong> you send your own <code>200</code>. A failure here is a normal <code>503</code> or <code>500</code>.</li>
-<li>Send the <code>200</code> and the pieces.</li>
+<li>Open the stream to Claude <strong>before</strong> you send your own <code class="k-ok">200</code>. A failure here is a normal <code class="k-bad">503</code> or <code class="k-bad">500</code>.</li>
+<li>Send the <code class="k-ok">200</code> and the pieces.</li>
 <li>After the last piece, check <code>stop_reason</code>.</li>
 <li>Send <code>done</code>, or send <code>error</code>.</li>
 </ol>
@@ -474,7 +477,7 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
 </ul>
 <h3>Check yourself</h3>
 <details><summary>The connection closes normally after a sentence that ends with a full stop. No error, no `done`. Is the reply complete?</summary><div><p>You cannot know, and so the answer is no. A proxy or a restarting server can close a connection politely at any point. That is why <code>done</code> exists.</p></div></details>
-<details><summary>Why does `except anthropic.RateLimitError` never catch a rate limit in the middle of a stream?</summary><div><p>The SDK chooses that class by the HTTP status <code>429</code>. The stream already has the status <code>200</code>, so the error arrives as a general <code>APIStatusError</code>. Its <code>type</code> says <code>rate_limit_error</code>.</p></div></details></section>
+<details><summary>Why does `except anthropic.RateLimitError` never catch a rate limit in the middle of a stream?</summary><div><p>The SDK chooses that class by the HTTP status <code class="k-warn">429</code>. The stream already has the status <code class="k-ok">200</code>, so the error arrives as a general <code>APIStatusError</code>. Its <code>type</code> says <code>rate_limit_error</code>.</p></div></details></section>
 <section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
 <p>This is the complete lab solution. Read it once for the reasons, then close it before you start the lab. <code>triage.py</code> and <code>repair.py</code> are unchanged from F4.</p>
 <h3>Opening a stream to Claude</h3>
@@ -562,7 +565,7 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
     <span class="n">retry</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">"true: the same request may work later"</span><span class="p">)</span></code></pre></figure>
 <ul>
 <li><strong>Each event carries its <code>type</code>,</strong> as Claude's own events do. The original course file used separate <code>event:</code> lines. With the type inside the data, one Pydantic class describes both the event and its documentation.</li>
-<li><strong><code>Problem</code> serves both worlds:</strong> as the body of a <code>503</code>, and as the last event of a stream.</li>
+<li><strong><code>Problem</code> serves both worlds:</strong> as the body of a <code class="k-bad">503</code>, and as the last event of a stream.</li>
 <li><strong><code>Literal</code> for <code>code</code></strong> makes the list of problems part of the contract. A new code changes the documentation.</li>
 </ul>
 <h3>From exception to contract</h3>
@@ -597,7 +600,7 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
     <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">model_dump</span><span class="p">(),</span> <span class="n">status</span><span class="p">,</span> <span class="n">headers</span><span class="p">)</span></code></pre></figure>
 <ul>
 <li><strong>The order matters.</strong> <code>EnforcedSpendLimitReachedError</code> is also a rate limit error. It has to be checked before the general case.</li>
-<li><strong><code>kind</code> before <code>status</code>.</strong> Inside a stream the status is always <code>200</code>, and only <code>type</code> tells you what happened.</li>
+<li><strong><code>kind</code> before <code>status</code>.</strong> Inside a stream the status is always <code class="k-ok">200</code>, and only <code>type</code> tells you what happened.</li>
 <li><strong><code>Retry-After</code></strong> is a header that HTTP clients understand without knowing our contract.</li>
 </ul>
 <h3>Triage</h3>
@@ -627,7 +630,7 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
     <span class="k">except</span> <span class="n">FAILURES</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># the 200 is gone, so the failure has to be an event</span>
         <span class="k">yield</span> <span class="n">problem_for</span><span class="p">(</span><span class="n">e</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span></code></pre></figure>
 <ul>
-<li><strong><code>claude_stream</code> is a <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">dependency with <code>yield</code></a>.</strong> FastAPI runs it before the endpoint starts to send. Overload at this point becomes a real <code>503</code>. The code after <code>yield</code> runs when the response is over, which closes the stream to Claude.</li>
+<li><strong><code>claude_stream</code> is a <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">dependency with <code>yield</code></a>.</strong> FastAPI runs it before the endpoint starts to send. Overload at this point becomes a real <code class="k-bad">503</code>. The code after <code>yield</code> runs when the response is over, which closes the stream to Claude.</li>
 <li><strong><code>await last_message(stream)</code></strong> stands between the last piece and <code>Done()</code>. Remove it, and every ending without an exception looks complete.</li>
 <li><strong><code>except FAILURES</code></strong> and not <code>except Exception</code>: an unknown bug breaks the stream without <code>done</code>, appears in the log with its trace, and the client still knows that the reply is incomplete.</li>
 </ul>
@@ -686,13 +689,13 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
 <h3>Sending the original error to the caller</h3>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">except</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
     <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">status_code</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span></code></pre></figure>
-<p>This passes on internal details, and Claude's <code>401</code> tells the caller to log in again.</p>
+<p>This passes on internal details, and Claude's <code class="k-warn">401</code> tells the caller to log in again.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">except</span> <span class="n">FAILURES</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
     <span class="n">status</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">problem_for</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>  <span class="c1"># the cause goes to the log</span></code></pre></figure>
 <h3>A client that trusts the status</h3>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">200</span><span class="p">:</span>
     <span class="n">save</span><span class="p">(</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">))</span></code></pre></figure>
-<p>The <code>200</code> was sent before the first word was written.</p>
+<p>The <code class="k-ok">200</code> was sent before the first word was written.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">last_event</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"done"</span><span class="p">:</span>
     <span class="n">save</span><span class="p">(</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">))</span></code></pre></figure>
 <h3>Repeating a stream without clearing the screen</h3>
@@ -717,11 +720,11 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
 <fieldset class="q" data-right="3"><legend>1. An <code>async def</code> function calls <code>Anthropic().messages.create(...)</code>. What happens while Claude works?</legend><label><input type="radio" name="q1" value="0"> <span>Other requests continue as usual</span></label><label><input type="radio" name="q1" value="1"> <span>Python raises an error</span></label><label><input type="radio" name="q1" value="2"> <span>FastAPI moves the call to a thread</span></label><label><input type="radio" name="q1" value="3"> <span>The whole event loop stands still</span></label><p class="why" hidden aria-live="polite"><strong></strong> Without <code>await</code>, the function never gives the loop back. FastAPI uses threads only for functions with a plain <code>def</code>.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>2. Where should the <code>AsyncAnthropic</code> client be created?</legend><label><input type="radio" name="q2" value="0"> <span>In every request</span></label><label><input type="radio" name="q2" value="1"> <span>In the lifespan function, once</span></label><label><input type="radio" name="q2" value="2"> <span>In the browser</span></label><label><input type="radio" name="q2" value="3"> <span>After each error</span></label><p class="why" hidden aria-live="polite"><strong></strong> One client means one connection pool. The lifespan function also closes it at the end.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>3. <code>timeout=60</code>, <code>max_retries=2</code>, and one repair. What limits a triage to 90 seconds?</legend><label><input type="radio" name="q3" value="0"> <span><code>timeout=60</code></span></label><label><input type="radio" name="q3" value="1"> <span><code>max_retries=2</code></span></label><label><input type="radio" name="q3" value="2"> <span><code>asyncio.timeout(90)</code> around everything</span></label><label><input type="radio" name="q3" value="3"> <span>The browser</span></label><p class="why" hidden aria-live="polite"><strong></strong> The SDK's timeout counts for each attempt. Up to six attempts are possible. Only a deadline around the whole job limits the sum.</p></fieldset>
-<fieldset class="q" data-right="0"><legend>4. A stream was answered with <code>200</code>. What do you know?</legend><label><input type="radio" name="q4" value="0"> <span>The stream has started</span></label><label><input type="radio" name="q4" value="1"> <span>The reply is complete</span></label><label><input type="radio" name="q4" value="2"> <span>Claude did not refuse</span></label><label><input type="radio" name="q4" value="3"> <span>No tokens were used</span></label><p class="why" hidden aria-live="polite"><strong></strong> The status is sent before the first word. Everything after that has to be reported inside the stream.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>4. A stream was answered with <code class="k-ok">200</code>. What do you know?</legend><label><input type="radio" name="q4" value="0"> <span>The stream has started</span></label><label><input type="radio" name="q4" value="1"> <span>The reply is complete</span></label><label><input type="radio" name="q4" value="2"> <span>Claude did not refuse</span></label><label><input type="radio" name="q4" value="3"> <span>No tokens were used</span></label><p class="why" hidden aria-live="polite"><strong></strong> The status is sent before the first word. Everything after that has to be reported inside the stream.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>5. Which ending raises an exception in the Python SDK?</legend><label><input type="radio" name="q5" value="0"> <span><code>max_tokens</code></span></label><label><input type="radio" name="q5" value="1"> <span>A refusal in the middle</span></label><label><input type="radio" name="q5" value="2"> <span>An error event from Claude</span></label><label><input type="radio" name="q5" value="3"> <span>A connection that closes politely too early</span></label><p class="why" hidden aria-live="polite"><strong></strong> The other three end the loop normally. You find them only if you check <code>stop_reason</code>.</p></fieldset>
-<fieldset class="q" data-right="3"><legend>6. Claude answers <code>401</code> to your service. What should your caller get?</legend><label><input type="radio" name="q6" value="0"> <span><code>401</code></span></label><label><input type="radio" name="q6" value="1"> <span>Claude's original message</span></label><label><input type="radio" name="q6" value="2"> <span><code>503</code> with <code>Retry-After</code></span></label><label><input type="radio" name="q6" value="3"> <span><code>500</code> with <code>our_fault</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> Your key is wrong, and the caller cannot fix that. A <code>401</code> would send their users to the login page.</p></fieldset>
-<fieldset class="q" data-right="2"><legend>7. In the middle of a stream, Claude reports a rate limit. How do you recognize it?</legend><label><input type="radio" name="q7" value="0"> <span><code>except anthropic.RateLimitError</code></span></label><label><input type="radio" name="q7" value="1"> <span><code>e.status_code == 429</code></span></label><label><input type="radio" name="q7" value="2"> <span><code>e.type == "rate_limit_error"</code></span></label><label><input type="radio" name="q7" value="3"> <span>The stream says it in the text</span></label><p class="why" hidden aria-live="polite"><strong></strong> The stream has the status <code>200</code>, so class and status do not help. The type inside the error does.</p></fieldset>
-<fieldset class="q" data-right="0"><legend>8. Why does ResolveDesk open Claude's stream before it sends its own <code>200</code>?</legend><label><input type="radio" name="q8" value="0"> <span>So that early failures still get a real status code</span></label><label><input type="radio" name="q8" value="1"> <span>To save tokens</span></label><label><input type="radio" name="q8" value="2"> <span>Because FastAPI requires it</span></label><label><input type="radio" name="q8" value="3"> <span>To hide the thinking</span></label><p class="why" hidden aria-live="polite"><strong></strong> Before the <code>200</code>, a <code>503</code> with <code>Retry-After</code> is still possible. The SDK can also repeat the request at that point.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>6. Claude answers <code class="k-warn">401</code> to your service. What should your caller get?</legend><label><input type="radio" name="q6" value="0"> <span><code class="k-warn">401</code></span></label><label><input type="radio" name="q6" value="1"> <span>Claude's original message</span></label><label><input type="radio" name="q6" value="2"> <span><code class="k-bad">503</code> with <code>Retry-After</code></span></label><label><input type="radio" name="q6" value="3"> <span><code class="k-bad">500</code> with <code>our_fault</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> Your key is wrong, and the caller cannot fix that. A <code class="k-warn">401</code> would send their users to the login page.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>7. In the middle of a stream, Claude reports a rate limit. How do you recognize it?</legend><label><input type="radio" name="q7" value="0"> <span><code>except anthropic.RateLimitError</code></span></label><label><input type="radio" name="q7" value="1"> <span><code>e.status_code == 429</code></span></label><label><input type="radio" name="q7" value="2"> <span><code>e.type == "rate_limit_error"</code></span></label><label><input type="radio" name="q7" value="3"> <span>The stream says it in the text</span></label><p class="why" hidden aria-live="polite"><strong></strong> The stream has the status <code class="k-ok">200</code>, so class and status do not help. The type inside the error does.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>8. Why does ResolveDesk open Claude's stream before it sends its own <code class="k-ok">200</code>?</legend><label><input type="radio" name="q8" value="0"> <span>So that early failures still get a real status code</span></label><label><input type="radio" name="q8" value="1"> <span>To save tokens</span></label><label><input type="radio" name="q8" value="2"> <span>Because FastAPI requires it</span></label><label><input type="radio" name="q8" value="3"> <span>To hide the thinking</span></label><p class="why" hidden aria-live="polite"><strong></strong> Before the <code class="k-ok">200</code>, a <code class="k-bad">503</code> with <code>Retry-After</code> is still possible. The SDK can also repeat the request at that point.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>9. The connection closes after a complete sentence, without <code>done</code>. What does the client do?</legend><label><input type="radio" name="q9" value="0"> <span>Accepts the text</span></label><label><input type="radio" name="q9" value="1"> <span>Accepts it if it ends with a full stop</span></label><label><input type="radio" name="q9" value="2"> <span>Marks it as incomplete and removes it</span></label><label><input type="radio" name="q9" value="3"> <span>Adds the missing words</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only <code>done</code> means complete. A sentence can be complete while the answer is not.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>10. A user closes the page after three words. What should happen?</legend><label><input type="radio" name="q10" value="0"> <span>Nothing, Claude finishes the reply anyway</span></label><label><input type="radio" name="q10" value="1"> <span>The service closes its stream to Claude and logs that the cost is unknown</span></label><label><input type="radio" name="q10" value="2"> <span>The service sends the rest by email</span></label><label><input type="radio" name="q10" value="3"> <span>The service starts the request again</span></label><p class="why" hidden aria-live="polite"><strong></strong> Nobody will read the rest. The final token count arrives only at the end, so for this call you do not have it.</p></fieldset>
 <p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
@@ -734,8 +737,8 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
 <li>Put a deadline around the whole job. The SDK's timeout covers one attempt.</li>
 <li>Translate every failure in one place. The caller gets a code and <code>retry</code>, the log gets the cause.</li>
 <li>Stream for people. Send JSON to programs in one piece.</li>
-<li>Open Claude's stream before you send your own <code>200</code>.</li>
-<li>The <code>200</code> of a stream means "started". Only <code>done</code> means complete.</li>
+<li>Open Claude's stream before you send your own <code class="k-ok">200</code>.</li>
+<li>The <code class="k-ok">200</code> of a stream means "started". Only <code>done</code> means complete.</li>
 <li>Check <code>stop_reason</code> before you send <code>done</code>.</li>
 <li>When the reader leaves, stop Claude too.</li>
 </ol>
@@ -750,7 +753,7 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
 <tbody>
 <tr>
 <td>Overload or rate limit before the stream</td>
-<td><code>503</code>, <code>Retry-After</code>, <code>retry: true</code></td>
+<td><code class="k-bad">503</code>, <code>Retry-After</code>, <code>retry: true</code></td>
 </tr>
 <tr>
 <td>Overload in the middle of the stream</td>
@@ -766,11 +769,11 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
 </tr>
 <tr>
 <td>Spend limit reached or wrong API key</td>
-<td><code>500</code>, <code>our_fault</code>, alarm</td>
+<td><code class="k-bad">500</code>, <code>our_fault</code>, alarm</td>
 </tr>
 <tr>
 <td>Job takes too long</td>
-<td><code>504</code> after your own deadline</td>
+<td><code class="k-bad">504</code> after your own deadline</td>
 </tr>
 <tr>
 <td>Waiting time grows with the number of callers, CPU idle</td>
@@ -786,7 +789,7 @@ data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
 </tr>
 <tr>
 <td>Too many calls at once</td>
-<td>Limit with slots, then <code>503</code></td>
+<td>Limit with slots, then <code class="k-bad">503</code></td>
 </tr>
 </tbody>
 </table></div></section></article></div>

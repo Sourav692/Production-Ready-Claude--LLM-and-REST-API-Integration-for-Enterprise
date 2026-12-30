@@ -58,8 +58,8 @@
 </ul></section>
 <section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
 <p>This is an invented incident. You will reproduce its parts in the lab.</p>
-<p>On the Friday before a big sale, the model of a support system becomes overloaded. The API answers with status <code>529</code>. The team has a fallback, written in spring. It catches every exception and asks a larger model.</p>
-<p>The fallback works. Nobody notices it, because it writes nothing to the log. Each request still tries the first model, waits, tries again, and then moves on. Tickets become slow. On Monday, the first model is well again, but a changed setting now makes it refuse every request with <code>400</code>. The fallback hides that as well. Two weeks later, the bill is twice as high as planned.</p>
+<p>On the Friday before a big sale, the model of a support system becomes overloaded. The API answers with status <code class="k-bad">529</code>. The team has a fallback, written in spring. It catches every exception and asks a larger model.</p>
+<p>The fallback works. Nobody notices it, because it writes nothing to the log. Each request still tries the first model, waits, tries again, and then moves on. Tickets become slow. On Monday, the first model is well again, but a changed setting now makes it refuse every request with <code class="k-warn">400</code>. The fallback hides that as well. Two weeks later, the bill is twice as high as planned.</p>
 <p>During the same weekend, the larger model was overloaded for an hour too. The last entry in the list was a provider that someone had tried in a test. Tickets of a hospital went there. The contract with the hospital names one provider, and it is not this one.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -108,6 +108,7 @@
 <li><strong>Does it say that the model is sick?</strong> This decides about the breaker in lesson 2.</li>
 <li><strong>Did it cost money?</strong> This decides about the ledger in lesson 4.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A call has failed</div><p></p></li><li class="ask"><div class="box">Would another model probably work?</div><ul><li><b>no: <span class="k-warn">400</span>, <span class="k-warn">401</span>, <span class="k-warn">403</span>, spend cap</b><span class="box">Stop. A fallback cannot help</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Is this model sick?</div><ul><li><b>no: <span class="k-warn">429</span>, rate limit</b><i>go to “Ask the next model”</i></li></ul><p>yes: <span class="k-bad">5xx</span>, no answer</p></li><li class="do"><div class="box">Tell the breaker</div><p></p></li><li class="do"><div class="box">Ask the next model</div></li></ol></figure>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -119,13 +120,13 @@
 </thead>
 <tbody>
 <tr>
-<td><code>529</code>, overloaded</td>
+<td><code class="k-bad">529</code>, overloaded</td>
 <td>yes</td>
 <td>yes</td>
 <td>Too many requests from all customers</td>
 </tr>
 <tr>
-<td><code>500</code>, <code>504</code></td>
+<td><code class="k-bad">500</code>, <code class="k-bad">504</code></td>
 <td>yes</td>
 <td>yes</td>
 <td>A problem on the other side</td>
@@ -137,25 +138,25 @@
 <td>We cannot know more</td>
 </tr>
 <tr>
-<td><code>429</code>, rate limit</td>
+<td><code class="k-warn">429</code>, rate limit</td>
 <td>yes</td>
 <td>no</td>
 <td>We were too fast. The model is fine</td>
 </tr>
 <tr>
-<td><code>429</code>, spend cap</td>
+<td><code class="k-warn">429</code>, spend cap</td>
 <td><strong>no</strong></td>
 <td>no</td>
 <td>True for every Claude model until next month</td>
 </tr>
 <tr>
-<td><code>400</code>, wrong request</td>
+<td><code class="k-warn">400</code>, wrong request</td>
 <td>no</td>
 <td>no</td>
 <td>Our mistake</td>
 </tr>
 <tr>
-<td><code>401</code>, <code>403</code></td>
+<td><code class="k-warn">401</code>, <code class="k-warn">403</code></td>
 <td>no</td>
 <td>no</td>
 <td>Our key</td>
@@ -164,22 +165,22 @@
 <td><code>stop_reason: "refusal"</code></td>
 <td>no</td>
 <td>no</td>
-<td>This is an answer, with status <code>200</code></td>
+<td>This is an answer, with status <code class="k-ok">200</code></td>
 </tr>
 </tbody>
 </table></div>
-<p>The codes are described in the <a href="https://platform.claude.com/docs/en/api/errors">error documentation</a>. <a href="https://platform.claude.com/docs/en/api/rate-limits">Rate limits</a> are counted per model, or per group of models. That is why another model can help after a <code>429</code>. The same page describes the monthly spend cap. When your organization reaches it, each request gets a <code>429</code> until the first day of the next month, 00:00 UTC. A limit that you have set yourself gives a <code>400</code>.</p>
+<p>The codes are described in the <a href="https://platform.claude.com/docs/en/api/errors">error documentation</a>. <a href="https://platform.claude.com/docs/en/api/rate-limits">Rate limits</a> are counted per model, or per group of models. That is why another model can help after a <code class="k-warn">429</code>. The same page describes the monthly spend cap. When your organization reaches it, each request gets a <code class="k-warn">429</code> until the first day of the next month, 00:00 UTC. A limit that you have set yourself gives a <code class="k-warn">400</code>.</p>
 <p>For refusals, the API has <a href="https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback">its own fallback on the server</a>. It is meant for refusals and does not help in an outage. We leave refusals to F3: a person looks.</p>
 <h3>Worked example</h3>
 <p>The first model is asked, and its answer decides:</p>
 <figure class="code"><figcaption><span>Three failures, three results</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>529, 529        claude-opus-5-6 answers
 400             stop. "Something is wrong on our side."
 429 spend cap   stop. "Something is wrong on our side."</code></pre></figure>
-<p>The two <code>529</code> in the first line are one call. The SDK repeats once by itself before the gateway hears of a failure.</p>
+<p>The two <code class="k-bad">529</code> in the first line are one call. The SDK repeats once by itself before the gateway hears of a failure.</p>
 <h3>In production</h3>
 <p><strong>Repeats multiply.</strong> The SDK repeats <a href="https://platform.claude.com/docs/en/api/errors">twice by default</a>, so one call is up to three attempts. With three models, that makes nine. We set <code>max_retries=1</code>: one repeat catches a short hiccup, and after that the next model is quicker than more waiting. With <code>max_retries=0</code>, each hiccup would move a ticket to a model that costs twice as much.</p>
 <p><strong>Time adds up as well.</strong> The app stops each request after 90 seconds. With 60 seconds for each attempt, the time would be over before the second model has a chance. Our gateway gives each model 40 seconds, including its repeat. Two silent models leave 10 seconds for the third, and that is often too short for a small machine.</p>
-<p><strong>A sudden move can fail too.</strong> The documentation on rate limits also asks you to <a href="https://platform.claude.com/docs/en/api/rate-limits">move heavy traffic between models gradually</a>, because a steep increase can cause a <code>429</code>. In an outage, you cannot choose. Find out before how much the second model allows you.</p>
+<p><strong>A sudden move can fail too.</strong> The documentation on rate limits also asks you to <a href="https://platform.claude.com/docs/en/api/rate-limits">move heavy traffic between models gradually</a>, because a steep increase can cause a <code class="k-warn">429</code>. In an outage, you cannot choose. Find out before how much the second model allows you.</p>
 <h3>Check yourself</h3>
 <details><summary>A request is too long for the model and gets a 400. Should the gateway try a model with a larger window?</summary><div><p>Not on its own. The gateway cannot tell from the status whether the length or something else is wrong. If you know that long requests occur, choose the model before the call, by the length. That is a rule for the route and no fallback.</p></div></details>
 <details><summary>Why does a 429 for the rate limit lead to another model, but not count as a failure of the first?</summary><div><p>The model works. It has answered other requests in the same minute, and only our quota is used up for the moment. If it counted, a short peak would close the way to a healthy model for 30 seconds, and all traffic would move to the dearer one.</p></div></details></section>
@@ -225,7 +226,7 @@
 
 <p>Three things to find in it:</p>
 <ul>
-<li>With a <code>529</code>, the breaker saves half of the failed requests, but little time. If the model does not answer at all, it saves 40 seconds for each ticket.</li>
+<li>With a <code class="k-bad">529</code>, the breaker saves half of the failed requests, but little time. If the model does not answer at all, it saves 40 seconds for each ticket.</li>
 <li>For a rate limit, the breaker changes nothing. That is intended.</li>
 <li>With both models down and no approval for Ollama, more tickets wait <strong>with</strong> the breaker than without. The models are back at ticket 15, and the breaker finds out only after its pause. This is the price. The tickets are in the queue and not lost.</li>
 </ul>
@@ -251,6 +252,7 @@
 <li><strong>Stay with one model inside a tool loop.</strong> Fall back at the beginning of a loop, and not between a tool call and its result.</li>
 <li><strong>Never start a stream again</strong> after its first word. Somebody has already read it.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A model fails</div><p></p></li><li class="ask"><div class="box">Where are we?</div><ul><li><b>between a tool call and its result</b><span class="box">Stay with this model</span></li><li><b>the stream has shown a word</b><span class="box">Never start it again</span></li></ul><p>at the beginning of a loop</p></li><li class="do"><div class="box">Fall back to the next model</div><p></p></li><li class="do"><div class="box">Log all skipped models and the reasons</div><p></p></li><li class="do"><div class="box">Calculate the cost with msg.model</div></li></ol></figure>
 <h3>Worked example</h3>
 <figure class="code"><figcaption><span>One ticket while Sonnet is down</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>gateway fallback to=claude-opus-5-6 because=['claude-sonnet-5-6: 529']
 claude request_id=req_mock_0033 model=claude-opus-5-6 ... cost=$0.004084 seconds=0.5</code></pre></figure>
@@ -258,9 +260,9 @@ claude request_id=req_mock_0033 model=claude-opus-5-6 ... cost=$0.004084 seconds
 <h3>In production</h3>
 <p><strong>Why the loop stays on its model.</strong> The API accepts a change. But <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking">thinking blocks belong to a model</a>. If the new model cannot read them, the API leaves them out without an error. Opus 5.6 can read those of Sonnet 5.6, and Sonnet 5.6 cannot read those of Opus 5.6. For the documentation, a <a href="https://platform.claude.com/docs/en/build-with-claude/thinking/reference/tool-use">tool loop is one turn</a>, and changing in the middle loses its plan. The <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">prompt cache</a> belongs to one model too, so the whole prompt is paid for again. If the model fails in the middle of a loop, our loop ends and the job is tried again later. The idempotency key of I2 makes sure that a refund is not paid twice.</p>
 <p><strong>The second model needs its own check.</strong> Prompts are tuned for one model. Step 7 of the lab has a small drill for it, and module E4 brings a real evaluation.</p>
-<p><strong>Data rules differ between models as well.</strong> <a href="https://platform.claude.com/docs/en/models/opus-5-6/overview">Opus 5.6 requires that Anthropic may keep the data for 30 days</a>. An organization with zero data retention gets a <code>400</code> unless Anthropic has allowed it. Then this fallback fails exactly on the day you need it.</p>
+<p><strong>Data rules differ between models as well.</strong> <a href="https://platform.claude.com/docs/en/models/opus-5-6/overview">Opus 5.6 requires that Anthropic may keep the data for 30 days</a>. An organization with zero data retention gets a <code class="k-warn">400</code> unless Anthropic has allowed it. Then this fallback fails exactly on the day you need it.</p>
 <h3>Check yourself</h3>
-<details><summary>Your fallback model answers with 400, while the first one was overloaded. Which error should the caller see?</summary><div><p>The first one, <code>529</code>. It is temporary, and the queue will try again later. If the caller sees the <code>400</code>, the job counts as "our mistake" and is given up, although it would work in ten minutes. The log needs both reasons, since the <code>400</code> shows that the fallback itself is broken.</p></div></details>
+<details><summary>Your fallback model answers with 400, while the first one was overloaded. Which error should the caller see?</summary><div><p>The first one, <code class="k-bad">529</code>. It is temporary, and the queue will try again later. If the caller sees the <code class="k-warn">400</code>, the job counts as "our mistake" and is given up, although it would work in ten minutes. The log needs both reasons, since the <code class="k-warn">400</code> shows that the fallback itself is broken.</p></div></details>
 <details><summary>Why does the cost belong to msg.model and not to the model in the request?</summary><div><p>The gateway changes the model after the request was built. The answer names the one that did the work. It also protects you from another trap: a price table that lacks the second model fails in the middle of an outage. Our gateway checks all prices when it starts.</p></div></details></section>
 <section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Check the money before the call</h2>
 <h3>The idea</h3>
@@ -272,9 +274,10 @@ claude request_id=req_mock_0033 model=claude-opus-5-6 ... cost=$0.004084 seconds
 <li><strong>Estimate the most.</strong> The answer has an exact upper limit, <code>max_tokens</code>. For the prompt, we take one token for three bytes of text, which is usually too high, and the price for writing it to the cache.</li>
 <li><strong>Check and reserve in one step.</strong> One SQL statement adds the row only if the sum stays within the limit.</li>
 <li><strong>Call.</strong></li>
-<li><strong>Settle</strong> the row with the real cost. A clear refusal such as <code>529</code> is settled with 0.</li>
+<li><strong>Settle</strong> the row with the real cost. A clear refusal such as <code class="k-bad">529</code> is settled with 0.</li>
 <li><strong>After a timeout, leave the reservation.</strong> The model may have worked, and we may be paying for an answer that we never saw.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Estimate the most that it can cost</div><p></p></li><li class="ask"><div class="box">Does it fit into the limit?</div><ul><li><b>no</b><span class="box">Do not call</span></li></ul><p>yes, reserved in the same step</p></li><li class="do"><div class="box">Call Claude</div><p></p></li><li class="ask"><div class="box">How did it end?</div><ul><li><b>a clear refusal: <span class="k-bad">529</span></b><span class="box">Settle with 0</span></li><li><b>timeout</b><span class="box">Leave the reservation</span></li></ul><p>an answer</p></li><li class="do"><div class="box">Settle with the real cost</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>A ticket for triage has about 390 input tokens and may have 4,096 output tokens.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -322,6 +325,7 @@ claude request_id=req_mock_0033 model=claude-opus-5-6 ... cost=$0.004084 seconds
 <li><strong>If nobody is left, let the work wait.</strong> The queue from I4 does that already.</li>
 <li><strong>Translate</strong> the request, the answer and the errors. Say no to what the second provider cannot do.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A job of a tenant</div><p></p></li><li class="do"><div class="box">Read its list of approved providers</div><p></p></li><li class="ask"><div class="box">Is the next provider on the list?</div><ul><li><b>no</b><span class="box">Skip it</span><i>go to “Is the next provider on the list?”</i></li><li><b>nobody is left</b><span class="box">The job waits in the queue</span></li></ul><p>yes</p></li><li class="do"><div class="box">Translate the request and send it</div><p></p></li><li class="do"><div class="box">Translate the answer and the errors</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>The same ticket, the same outage of both Claude models, two tenants:</p>
 <figure class="code"><figcaption><span>demo_shop has approved only Claude</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>gateway found no model tenant=demo_shop because=['claude-sonnet-5-6: 529', 'claude-opus-5-6: 529', 'ollama/gemma4:e2b: not approved']
@@ -393,7 +397,7 @@ The assistant is busy. Please try again in a minute.</code></pre></figure>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="n">ProviderDown</span><span class="p">,</span> <span class="n">CannotDo</span><span class="p">)):</span>
         <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="s2">"status_code"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span></code></pre></figure>
-<p><code>SPENT</code> comes first, because these errors are also <code>APIStatusError</code> with the status <code>429</code>. <code>why</code> never writes the text of a foreign exception into the log, since it could quote the customer.</p>
+<p><code>SPENT</code> comes first, because these errors are also <code>APIStatusError</code> with the status <code class="k-warn">429</code>. <code>why</code> never writes the text of a foreign exception into the log, since it could quote the customer.</p>
 <p><strong>What breaks if you change it:</strong> with <code>except Exception</code>, a programming error in your own code would look like an outage and be sent to three models.</p>
 <h3>The breaker</h3>
 <figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Breaker</span><span class="p">:</span>
@@ -620,7 +624,7 @@ The assistant is busy. Please try again in a minute.</code></pre></figure>
         <span class="k">return</span> <span class="n">to_message</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">answer</span><span class="o">.</span><span class="n">json</span><span class="p">())</span>
     <span class="k">except</span> <span class="p">(</span><span class="n">httpx</span><span class="o">.</span><span class="n">TransportError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="k">raise</span> <span class="n">ProviderDown</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span></code></pre></figure>
-<p><code>404</code> means that nobody has pulled this model. This is our own mistake. Another attempt would not help, so it does not count for the breaker.</p>
+<p><code class="k-warn">404</code> means that nobody has pulled this model. This is our own mistake. Another attempt would not help, so it does not count for the breaker.</p>
 <h3>Small changes in the old files</h3>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -666,13 +670,13 @@ The assistant is busy. Please try again in a minute.</code></pre></figure>
     <span class="k">return</span> <span class="k">await</span> <span class="n">ask</span><span class="p">(</span><span class="n">SONNET</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span>
 <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
     <span class="k">return</span> <span class="k">await</span> <span class="n">ask</span><span class="p">(</span><span class="n">OPUS</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span></code></pre></figure>
-<p>A <code>400</code> gets a second <code>400</code>, or worse: the dearer model accepts it, and nobody repairs the request. A typing error in your own code is hidden as well.</p>
+<p>A <code class="k-warn">400</code> gets a second <code class="k-warn">400</code>, or worse: the dearer model accepts it, and nobody repairs the request. A typing error in your own code is hidden as well.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">except</span> <span class="n">EXPECTED</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">trouble</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">temporary</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
         <span class="k">raise</span></code></pre></figure>
 <h3>Treat every 429 the same</h3>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="n">e</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">429</span> <span class="ow">or</span> <span class="n">e</span><span class="o">.</span><span class="n">status_code</span> <span class="o">&gt;=</span> <span class="mi">500</span></code></pre></figure>
-<p>A spend cap also has the status <code>429</code>. It holds for all models until the next month.</p>
+<p>A spend cap also has the status <code class="k-warn">429</code>. It holds for all models until the next month.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">SPENT</span><span class="p">):</span>
     <span class="k">return</span> <span class="kc">False</span></code></pre></figure>
 <h3>Fall back without a trace</h3>
@@ -726,9 +730,9 @@ The assistant is busy. Please try again in a minute.</code></pre></figure>
 <section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
 <h3>Key rules</h3>
 <ol>
-<li>Fall back only if another model could do better: <code>429</code> for the rate, <code>5xx</code>, no connection, no answer.</li>
-<li>A spend cap has the status <code>429</code> too. Another Claude model does not help.</li>
-<li>A <code>429</code> says nothing bad about the model. It does not count for the breaker.</li>
+<li>Fall back only if another model could do better: <code class="k-warn">429</code> for the rate, <code class="k-bad">5xx</code>, no connection, no answer.</li>
+<li>A spend cap has the status <code class="k-warn">429</code> too. Another Claude model does not help.</li>
+<li>A <code class="k-warn">429</code> says nothing bad about the model. It does not count for the breaker.</li>
 <li>After the pause, one request tests the model. The others keep waiting.</li>
 <li>One breaker for each model.</li>
 <li>Each fallback goes into the log and the trace, with the reason.</li>
@@ -750,19 +754,19 @@ The assistant is busy. Please try again in a minute.</code></pre></figure>
 </thead>
 <tbody>
 <tr>
-<td><code>529</code>, <code>500</code>, <code>504</code>, no connection</td>
+<td><code class="k-bad">529</code>, <code class="k-bad">500</code>, <code class="k-bad">504</code>, no connection</td>
 <td>Next model, and count it for the breaker</td>
 </tr>
 <tr>
-<td><code>429</code>, rate limit</td>
+<td><code class="k-warn">429</code>, rate limit</td>
 <td>Next model, and do not count it</td>
 </tr>
 <tr>
-<td><code>429</code>, spend cap. Or <code>400</code>, <code>401</code>, <code>403</code></td>
+<td><code class="k-warn">429</code>, spend cap. Or <code class="k-warn">400</code>, <code class="k-warn">401</code>, <code class="k-warn">403</code></td>
 <td>Stop. A person looks</td>
 </tr>
 <tr>
-<td>Refusal with status <code>200</code></td>
+<td>Refusal with status <code class="k-ok">200</code></td>
 <td>Not an outage. A person looks</td>
 </tr>
 <tr>

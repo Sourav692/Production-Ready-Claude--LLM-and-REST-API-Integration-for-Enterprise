@@ -57,6 +57,20 @@ That is good news for security. Every permission is decided in code that you can
 5. You send everything again: the question, Claude's message, and a new user message with the `tool_result`.
 6. Claude answers with `stop_reason: "end_turn"`, or asks for another tool.
 
+```mermaid
+sequenceDiagram
+  participant A as Your code
+  participant C as Claude API
+  participant T as Your function
+  A->>C: question and list of tools
+  C-->>A: stop_reason tool_use, get_order
+  A->>A: known tool, valid input, allowed for this customer?
+  A->>T: run it
+  T-->>A: the order
+  A->>C: everything again, plus the tool_result
+  C-->>A: stop_reason end_turn and the answer
+```
+
 ### Worked example
 
 The logged-in customer is `cust_001`. The question is "Where is ord_0001?"
@@ -253,6 +267,22 @@ At the same time, the text must not say too much. An exception may contain a ser
 
 All four are normal `tool_result` blocks with `is_error: true`. The loop continues.
 
+```mermaid
+flowchart TD
+  A["Claude asks for a tool"] --> B{"Is the tool known?"}
+  B -->|yes| C{"Is the input valid?"}
+  B -->|no| X["List the available tools"]
+  C -->|yes| D{"Did it work?"}
+  C -->|no| Y["Name the field. Nothing was run"]
+  D -->|yes| E["tool_result, and the loop continues"]
+  D -->|no such order for this customer| Z["Say so, and what to try next"]
+  Z --> E
+  D -->|a problem on our side| W["Say that the data may still exist"]
+  W --> E
+  Y --> E
+  X --> E
+```
+
 ### Worked example
 
 The question is "What is the state of my last order?" Claude makes a wrong first call.
@@ -315,6 +345,18 @@ If one is reached, the loop raises `AgentStopped` with the reason and everything
 3. Count each pair of tool name and input. The third identical call stops the loop.
 4. Put `asyncio.timeout` around everything. It also stops a tool that is running.
 5. Write one log line at the end, whatever happened.
+
+```mermaid
+flowchart TD
+  A["Claude asks for tools"] --> B{"Is another turn allowed?"}
+  B -->|yes| C{"Is there money left?"}
+  B -->|no| X["Stop"]
+  C -->|yes| D{"Third identical call?"}
+  C -->|no| Y["Stop"]
+  D -->|no| E["Run the tools inside the timeout"]
+  D -->|yes| Z["Stop"]
+  E --> F["Ask Claude again"]
+```
 
 ### Worked example
 

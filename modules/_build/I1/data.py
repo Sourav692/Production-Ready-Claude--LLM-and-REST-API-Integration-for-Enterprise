@@ -97,5 +97,3 @@ What happens in the lab, step by step:
 | The same | "Tool failed" | `get_order(ord_0000)` twice | **`AgentStopped: repeated_call`** in turn 3 |
 | Claude never stops looking | Any | always a new number | **`AgentStopped: max_turns`** |''',
 }
-
-TURNS = []

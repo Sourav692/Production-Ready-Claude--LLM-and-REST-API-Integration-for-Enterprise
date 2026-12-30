@@ -92,5 +92,3 @@ The interactive version has a caller, second_shop, with its own valid key. Its o
 | The question that demo_shop asked 10 seconds ago | **510, leak** | **510, leak** | 7,010 | 7,010 |
 | "tenant": "demo_shop" in the body | **510, leak** | **510, leak** | 7,010 | 7,010 |
 | A question that reaches a query without the shop | **510, leak** | 7,010 | **510, leak** | 7,010 |'''}
-
-TURNS = []

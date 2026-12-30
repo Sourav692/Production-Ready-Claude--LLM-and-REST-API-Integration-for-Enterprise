@@ -100,13 +100,3 @@ The first three failures are loud. The last three look like good answers.''',
 
 Without a limit, the ticket "???" goes on. After 8 requests it has cost $0.026120, each request is longer than the last, and there is still no order number.''',
 }
-
-TURNS = [
- ("Your code", "sends the ticket with the schema"),
- ("Claude", "answers. If the stop reason is max_tokens or refusal, the ticket goes to a person"),
- ("Your code", "sends the same request once more if the stop reason is schema_enforcement_failed"),
- ("Your code", "checks the shape and the rules. If both are fine, it uses the labels"),
- ("Your code", "otherwise sends the exact problems back, once"),
- ("Claude", "corrects the answer, and all checks run again"),
- ("A person", "takes over if the second answer has problems too"),
-]

@@ -110,5 +110,3 @@ The help desk has received "You will get a full refund". The missing words are "
 | Connection lost | exception | `error` | `error`, `busy` |
 | Closed politely, too early | no exception | `done`, **wrong** | `error`, `busy` |''',
 }
-
-TURNS = []

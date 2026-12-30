@@ -64,6 +64,22 @@ Google's book on reliability describes a case with [4 attempts in each of 3 laye
 3. Turn retries off in all other layers, or do not write them.
 4. Tell your own caller whether a repeat makes sense. Our `Problem` has the field `retry` for this.
 
+```mermaid
+sequenceDiagram
+  participant U as Browser
+  participant E as Your endpoint
+  participant C as Your client
+  participant O as Orders API
+  U->>E: one request
+  E->>C: one call
+  C->>O: GET, attempt 1
+  O-->>C: 503
+  C->>O: GET, attempt 2, after a pause
+  O-->>C: 200
+  C-->>E: the order
+  E-->>U: the answer. Only one layer has repeated
+```
+
 ### Worked example
 
 This is a measurement from the lab: 100 lookups, 20 at the same time. The client tries up to four times. In the second line, a second layer tries everything three times.
@@ -117,6 +133,16 @@ The answer is a deadline: one moment for the whole request, set when it arrives.
 3. Put [`asyncio.timeout()`](https://docs.python.org/3/library/asyncio-task.html#asyncio.timeout) around everything. When the time is up, it cancels the task, and with it the running request or the sleeping SDK.
 4. Give inner limits smaller numbers. The tool loop has 60 seconds, one tool has 15, and one request to the Orders API has 5.
 5. Catch `TimeoutError` outside the block. Inside, it does not exist yet.
+
+```mermaid
+flowchart TD
+  A["The request arrives. Start the clock: 90 seconds"] --> B["Wait in the queue"]
+  B --> C["Work, with smaller inner limits"]
+  C --> D{"Ready in time?"}
+  D -->|yes| E["Send the answer"]
+  D -->|no| X["Cancel the task and everything it runs"]
+  X --> Y["Catch TimeoutError outside the block"]
+```
 
 ### Worked example
 
@@ -249,6 +275,17 @@ There are three buckets for each group of models: requests (RPM), input tokens (
 4. For a spend cap, tell the caller `retry: false`, and wake up a person.
 5. Change what the name points to:
 
+```mermaid
+flowchart TD
+  A["429 arrives"] --> B{"The monthly spend cap?"}
+  B -->|no| C{"Is Retry-After short?"}
+  B -->|yes| X["retry: false, and wake up a person"]
+  C -->|yes| D["The SDK waits and repeats"]
+  C -->|no| Y["Give up at once"]
+  D --> E["Log which limit it was"]
+  Y --> E
+```
+
 | Empty bucket | First steps |
 |---|---|
 | RPM | Fewer turns and fewer calls, a lower number of places |
@@ -306,6 +343,16 @@ You could add a limit in each place and multiply. The result is a large number t
 3. Count at the last place before the network. For Claude, that is a [middleware of the SDK](https://platform.claude.com/docs/en/cli-sdks-libraries/middleware), which runs once for each attempt. For `httpx`, it is an event hook.
 4. If nothing is left, raise an exception that nobody repeats.
 5. Tell the caller that a person has to look: `needs_person`, and not `busy`. The same question would probably end the same way.
+
+```mermaid
+flowchart TD
+  A["A request arrives. Create an Allowance(40)"] --> B["Code wants to call Claude or an API"]
+  B --> C{"Is something left?"}
+  C -->|yes| D["Take one, then send"]
+  C -->|no| X["Raise an error that nobody repeats"]
+  X --> Y["Tell the caller: needs_person"]
+  D --> E["The request ends, and so does its allowance"]
+```
 
 ### Worked example
 

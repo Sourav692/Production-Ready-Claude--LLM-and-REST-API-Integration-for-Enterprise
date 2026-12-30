@@ -96,5 +96,3 @@ The interactive version sends 18 tickets, one after the other, with 5 seconds be
 | Sonnet and Opus `529` | with breaker, Ollama approved | 18 | 0 | 0 | 7 |
 | Sonnet `429`, rate limit | with or without breaker | 18 | 0 | 0 | 12 |
 | Spend cap or `400` | any | 6 | 0 | 12 | 12 |'''}
-
-TURNS = []

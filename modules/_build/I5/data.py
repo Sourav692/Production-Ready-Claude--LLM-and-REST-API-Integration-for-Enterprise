@@ -96,5 +96,3 @@ The second of two requests, with tools (800 tokens), system prompt (2,200), earl
 
 The rows for another effort depend on the model. On some models, tools and system prompt are written again too.
 '''}
-
-TURNS = []

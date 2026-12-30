@@ -99,4 +99,3 @@ ServiceNow has 12 incidents. Asha reported ten of them, and our account may see 
 | Misspelled | the total | Yes | 4 | Stopped with an error at "Laptop stolen, police report" |
 | Misspelled | first empty page | Yes | 4 | "Nothing is open". Two mistakes hide each other |
 '''}
-TURNS = []

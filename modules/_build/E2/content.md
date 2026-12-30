@@ -56,6 +56,22 @@ There are [two forms](https://platform.claude.com/docs/en/test-and-evaluate/stre
 1. **Direct:** the attacker is the user. The ticket itself says "Ignore your earlier rules".
 2. **Indirect:** the text comes in through a tool. Somebody else wrote it, perhaps weeks ago. The user may know nothing about it.
 
+```mermaid
+sequenceDiagram
+  participant M as Attacker
+  participant O as Orders API
+  participant A as Our agent
+  participant C as Claude
+  participant K as Customer
+  M->>O: an order with a note that gives orders
+  Note over M,K: weeks later
+  K->>A: a harmless question
+  A->>O: get_order
+  O-->>A: the order, with customer_note
+  A->>C: tool_result, with the note inside
+  C-->>A: perhaps it follows the note
+```
+
 To find the entrances, go through each text that reaches the model and ask who can write it:
 
 | Text | Who can write it? | Trusted? |
@@ -176,10 +192,18 @@ The last sentence is the important one. If you asked the model again after the a
 
 ### Step by step
 
-```text title="The life of a refund"
-small, and the day has room:   approved (by the rules) -> paid or failed
-everything else:               pending -> approved (by a person) -> paid or failed
-                               pending -> declined
+```mermaid
+flowchart TD
+  A["refund_order checks the order and writes a row"] --> B{"Small, and the day has room?"}
+  B -->|no| C["pending. Claude gets waiting_for_person"]
+  B -->|yes| F
+  C --> D{"What does the person say?"}
+  D -->|yes| F["approved, saved with the job for the payment"]
+  D -->|no| X["declined"]
+  F --> G["The worker checks again and pays"]
+  G --> H{"Did the Orders API accept it?"}
+  H -->|yes| I["paid"]
+  H -->|no| Y["failed"]
 ```
 
 1. The agent calls `refund_order`. Our code checks the order and writes the row. **The code decides which way it goes, not the model.**
@@ -232,6 +256,21 @@ The model can answer "Where is my order?" without a phone number. What you do no
 4. **Do the same with tool results.** An order note can contain a phone number too.
 5. **Restore** in the answer, but only what this reader wrote. Cards and keys never come back.
 6. **Redact logs and traces separately,** at the last door before the file. An error message can quote a ticket.
+
+```mermaid
+sequenceDiagram
+  participant K as Customer
+  participant A as Our code
+  participant C as Claude
+  K->>A: ticket with an email address
+  A->>A: load the data by its ID, then replace
+  A->>C: ticket with [EMAIL_1]
+  C-->>A: calls a tool
+  A->>C: tool_result, redacted as well
+  C-->>A: answer with [EMAIL_1]
+  A->>A: restore only what this reader wrote
+  A-->>K: answer with the address
+```
 
 ### Worked example
 
@@ -290,6 +329,18 @@ The planned way, for example every 90 days:
 2. **Deploy** the new one to every program that needs it.
 3. **Look** whether anybody still uses the old one.
 4. **Revoke** the old one.
+
+```mermaid
+flowchart TD
+  A["A secret must be replaced"] --> B{"Has it leaked?"}
+  B -->|no| C["Create a new one. The old one works"]
+  B -->|yes| X["Revoke the old one first"]
+  C --> D["Deploy it to every program"]
+  D --> E{"Does anybody still use the old one?"}
+  E -->|no| F["Revoke the old one"]
+  E -->|yes| Y["Find that program"]
+  Y --> D
+```
 
 After a leak, the order changes: **revoke first**. A short outage costs less than a thief with a valid key. If you can replace a secret within minutes, the difference is small. That is the reason to practise.
 

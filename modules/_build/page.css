@@ -20,6 +20,8 @@
   --color-good: light-dark(oklch(38% 0.100 155), oklch(80% 0.120 155));
   --color-code-text: light-dark(oklch(38% 0.110 155), oklch(82% 0.090 155));
   --color-code-name: light-dark(oklch(38% 0.110 255), oklch(82% 0.080 250));
+  --code-name: var(--color-code-name); --code-verb: var(--color-accent);
+  --code-warn: light-dark(oklch(41% 0.090 65), oklch(83% 0.110 80)); --code-bad: light-dark(oklch(41% 0.150 28), oklch(78% 0.120 28));
   --font-display: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Newsreader", ui-serif, Georgia, serif;
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -92,7 +94,6 @@ summary { padding: var(--space-sm) 0; font: 500 var(--text-sm)/1.4 var(--font-di
 details > div { padding: 0 0 var(--space-md); } details > div > :first-child { margin-top: 0; }
 .level { margin-top: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
 .checks { list-style: none; padding: 0; } .checks label { display: flex; gap: var(--space-sm); min-height: 32px; align-items: flex-start; cursor: pointer; } .checks input { margin-top: var(--space-2xs); }
-.turns b { color: var(--color-ink); }
 
 .q { margin: var(--space-xl) 0 0; padding: 0; border: 0; min-width: 0; } .q legend { padding: 0; font: 600 var(--text-md)/1.35 var(--font-display); color: var(--color-ink); max-width: 60ch; }
 .q label { display: flex; gap: var(--space-sm); align-items: flex-start; min-height: 40px; padding: var(--space-xs) var(--space-sm); border-bottom: 1px solid var(--color-rule); cursor: pointer; } .q label:hover { background: var(--color-paper-2); }

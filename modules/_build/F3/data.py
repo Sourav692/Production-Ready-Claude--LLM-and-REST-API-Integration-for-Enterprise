@@ -130,12 +130,3 @@ Four questions, with 15 tokens for the system prompt, 10 for a question and 140 
 
 "Only the new question" is cheap and gives no error. That is why this bug reaches production.''',
 }
-
-TURNS = [
- ("Ticket", "holds the customer's question"),
- ("Your code", "calls messages.create in the SDK"),
- ("SDK", "adds the credentials, sends the HTTPS request, and repeats it if it fails for a passing reason"),
- ("Claude API", "returns content, stop_reason, usage and a request ID"),
- ("Your code", "writes the log line, then checks stop_reason"),
- ("Ticket", "gets a finished answer or a clear error"),
-]

@@ -18,6 +18,9 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, get_lexer_by_name
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import mermaid  # noqa: E402
+
 MOD = sys.argv[1]
 SRC = HERE / MOD
 OUT = next(HERE.parent.glob(f"Level */{MOD}- *"))  # a new module needs its folder first
@@ -132,6 +135,7 @@ def to_md(blocks) -> str:
 def md(text: str) -> str:
     page = markdown.markdown(text, extensions=["tables", "attr_list", "sane_lists"])
     page = page.replace("<table>", '<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>')
+    page = mermaid.grade(page)
     return page.replace("</table>", "</table></div>").replace("<thead>\n<tr>\n<th></th>\n<th></th>\n</tr>\n</thead>\n", "")
 
 
@@ -147,9 +151,6 @@ def code_html(text: str, lang: str, title: str = "", extra: str = "") -> str:
             f'<pre tabindex="0"><code>{body}</code></pre></figure>')
 
 
-SEQUENCE = ('<ol class="turns">' + "".join(f"<li><b>{w}</b> {t}</li>" for w, t in getattr(data, "TURNS", [])) + "</ol>")
-
-
 def to_html(blocks) -> str:
     out = []
     for kind, arg, body in blocks:
@@ -157,7 +158,7 @@ def to_html(blocks) -> str:
             out.append(md(body))
         elif kind == "fence":
             lang, title = fence_info(arg)
-            out.append(SEQUENCE if lang == "mermaid" else code_html(body, lang, title))
+            out.append(mermaid.draw(body) if lang == "mermaid" else code_html(body, lang, title))
         elif kind in ("curl", "shell"):
             mac, win = shells(kind, body)
             out.append('<div class="os">' + code_html(mac, "bash", "macOS or Linux", ' data-os="mac"')
@@ -212,7 +213,7 @@ def build() -> None:
                         f'<label class="mark"><input type="checkbox" data-save="sec-{sid}" data-section="{sid}"> <span>I have finished this section</span></label></section>')
     nav = "".join(f'<li><a href="#{i}">{esc(h)}</a></li>' for h, i in heads)
     page = (HERE / "page.html").read_text()
-    for key, value in {"CSS": (HERE / "page.css").read_text(), "FONTS": fonts(), "TITLE": esc(title), "H1": esc(data.TITLE),
+    for key, value in {"CSS": (HERE / "page.css").read_text() + (HERE / "diagram.css").read_text(), "FONTS": fonts(), "TITLE": esc(title), "H1": esc(data.TITLE),
                        "LEAD": esc(data.LEAD), "NAV": nav, "MAIN": "\n".join(sections),
                        "JS": (HERE / "page.js").read_text() + (SRC / "diagrams.js").read_text(),
                        "MOD": MOD}.items():

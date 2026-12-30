@@ -116,6 +116,7 @@
 <li><strong>Keep it away from the prompt.</strong> You look at some tickets while you write the prompt. These are your development set, in our project <code>tickets.jsonl</code> from F4. The golden set is for measuring only.</li>
 <li><strong>Remove personal data.</strong> The set lives in the repository for years. Redact the tickets as in E2.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Collect about 50 realistic tickets</div><p></p></li><li class="do"><div class="box">Remove personal data</div><p></p></li><li class="do"><div class="box">A person labels them</div><p></p></li><li class="ask"><div class="box">Do two people agree?</div><ul><li><b>no</b><span class="box">Make the rule clear first</span><i>go to “A person labels them”</i></li></ul><p>yes</p></li><li class="do"><div class="box">The golden set, for measuring only</div><p></p></li><li class="do"><div class="box">A mistake in production adds a ticket</div></li></ol></figure>
 <p>Then choose what you count. A technical score such as "category is right" is easy to compute. The business asks other questions:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -225,6 +226,7 @@ chance alone would do this in 62% of all comparisons</code></pre></figure>
 <li>Compare. Count how often both agree, and look at each difference.</li>
 <li>Use the judge only if the agreement is good enough. Repeat the check when the judge's prompt or its model changes.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A person marks 30 to 100 replies</div><p></p></li><li class="do"><div class="box">The judge marks the same ones, without seeing the marks</div><p></p></li><li class="do"><div class="box">Compare: agreement, kappa, bad replies found</div><p></p></li><li class="ask"><div class="box">Good enough?</div><ul><li><b>no</b><span class="box">Improve the rubric</span><i>go to “The judge marks the same ones, without seeing the marks”</i></li></ul><p>yes</p></li><li class="do"><div class="box">Use the judge</div><p></p></li><li class="do"><div class="box">New prompt or model of the judge: check again</div></li></ol></figure>
 <p><strong>Why agreement alone deceives.</strong> If 24 of 32 replies are good, a judge that says "good" to everything agrees in 75% of the cases. It has found nothing. <a href="https://en.wikipedia.org/wiki/Cohen%27s_kappa">Cohen's kappa</a> corrects this:</p>
 <figure class="code"><figcaption><span>Kappa</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>kappa = (agreement − agreement by chance) / (1 − agreement by chance)</code></pre></figure>
 <p>1 means that both always agree. 0 means no better than guessing with the same number of "good" and "bad". Always look at the bad replies that were found as well.</p>
@@ -277,6 +279,7 @@ chance alone would do this in 62% of all comparisons</code></pre></figure>
 <li>Each logged answer carries name, version, fingerprint and the model that has really answered.</li>
 <li>A configuration file says which version is in use. The program reads it for each ticket.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">You want to change text, model, effort or schema</div><p></p></li><li class="ask"><div class="box">Is this version released?</div><ul><li><b>no</b><span class="box">Edit it</span><i>go to “Write its fingerprint into the lock file”</i></li></ul><p>yes</p></li><li class="do"><div class="box">Add a new version, such as v3</div><p></p></li><li class="do"><div class="box">Write its fingerprint into the lock file</div><p></p></li><li class="ask"><div class="box">Does CI find an edited old version?</div><ul><li><b>yes</b><span class="box">Red. Put the old one back</span></li></ul><p>no</p></li><li class="do"><div class="box">The configuration names the version in use</div></li></ol></figure>
 <p>Why both a version and a fingerprint? The version is for people. The fingerprint proves that <code>v2</code> on this machine is the same <code>v2</code> that passed the eval.</p>
 <h3>Worked example</h3>
 <figure class="code"><figcaption><span>Input: a colleague shortens one line in v1 after the release</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>- 4: a question or praise, nothing is broken
@@ -336,6 +339,7 @@ chance alone would do this in 62% of all comparisons</code></pre></figure>
 <p><strong>By shop, not by ticket.</strong> Each shop gets a number from 0 to 99, computed as a hash of its name. With 10 percent, the shops with the numbers 0 to 9 get the new version. The hash is the same on each machine and tomorrow. If you drew lots for each ticket, two tickets of the same customer could get different treatment, and the support team could not tell you what has changed.</p>
 <p><strong>The name of the candidate belongs in the hash.</strong> Otherwise the same shops would test each new version, and always suffer first.</p>
 <p><strong>Rollback is a change in the configuration.</strong> No deployment, no eval, no approval. The way back must be simpler than the way forward.</p>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Eval: nobody sees the new version</div><p></p></li><li class="ask"><div class="box">Does the gate say yes?</div><ul><li><b>no</b><span class="box">Back to the prompt</span></li></ul><p>yes</p></li><li class="do"><div class="box">Shadow: it answers real tickets in the background</div><p></p></li><li class="ask"><div class="box">Few failures, fair cost?</div><ul><li><b>no</b><span class="box">Stop</span></li></ul><p>yes</p></li><li class="do"><div class="box">Canary: one shop, or 10% of the shops</div><p></p></li><li class="ask"><div class="box">No missed people, no extra corrections?</div><ul><li><b>no</b><span class="box">Roll back in the configuration</span></li></ul><p>yes</p></li><li class="do"><div class="box">All shops</div></li></ol></figure>
 <h3>Worked example</h3>
 <figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python release.py candidate v2 --percent 10</code></pre></figure>
 <figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>stable v1, candidate v2 (10 percent), easy tickets like the others
@@ -365,6 +369,7 @@ second_shop  triage@v2  81367c014768  claude-sonnet-5-6   bucket 22</code></pre>
 <li>Run the eval for the combination, not for the two parts. The rule makes mistakes too.</li>
 <li>Release it like any other change.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A ticket arrives</div><p></p></li><li class="ask"><div class="box">Only ASCII letters?</div><ul><li><b>no</b><span class="box">The large model</span></li></ul><p>yes</p></li><li class="ask"><div class="box">At most 300 characters?</div><ul><li><b>no</b><span class="box">The large model</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Typical words of Hinglish?</div><ul><li><b>yes</b><span class="box">The large model</span></li></ul><p>no</p></li><li class="do"><div class="box">The small model</div></li></ol></figure>
 <p>The rule in our project: only ASCII letters, at most 300 characters, and no typical words of Hinglish. When in doubt, the ticket is not easy. A model as a router would be possible, but then you need an eval for the router as well. Start with rules.</p>
 <h3>Worked example</h3>
 <p>The invented numbers of the mock, for 60 tickets:</p>

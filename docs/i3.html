@@ -23,12 +23,12 @@
 <div class="container"><figure class="map" data-map="level-2" data-step="2"><figcaption>I3 in level 2, intermediate</figcaption></figure></div>
 <div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. Retries multiply</a></li><li><a href="#lesson-2">Lesson 2. One deadline around everything</a></li><li><a href="#lesson-3">Lesson 3. Say no early</a></li><li><a href="#lesson-4">Lesson 4. Which limit was it?</a></li><li><a href="#lesson-5">Lesson 5. An allowance for each request</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
 <article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
-<p>ResolveDesk can answer questions, read receipts and pay small refunds. All of that was tested with one customer at a time. In this module, sixty customers come in the same second, the Orders API breaks, and Claude says <code>429</code>. You give ResolveDesk three limits of its own: how many requests it works on, how long one request may take, and how many calls one request may cause.</p>
+<p>ResolveDesk can answer questions, read receipts and pay small refunds. All of that was tested with one customer at a time. In this module, sixty customers come in the same second, the Orders API breaks, and Claude says <code class="k-warn">429</code>. You give ResolveDesk three limits of its own: how many requests it works on, how long one request may take, and how many calls one request may cause.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <tbody>
 <tr>
 <td><strong>You will be able to</strong></td>
-<td>Calculate what retries in several layers do to a system that is down. Give each request one deadline. Say no quickly when you are full. State the largest number of calls one request can cause. Tell the kinds of <code>429</code> apart and choose the right answer to each.</td>
+<td>Calculate what retries in several layers do to a system that is down. Give each request one deadline. Say no quickly when you are full. State the largest number of calls one request can cause. Tell the kinds of <code class="k-warn">429</code> apart and choose the right answer to each.</td>
 </tr>
 <tr>
 <td><strong>Before you start</strong></td>
@@ -55,7 +55,7 @@
 </ul></section>
 <section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
 <p>This is an invented incident. You will reproduce its parts in the lab.</p>
-<p>On Monday at 9:00, a delivery company loses a truck, and hundreds of customers ask ResolveDesk where their orders are. The Orders API gets slow and starts to answer <code>503</code>. Now all the good intentions work against each other. The Orders client tries four times. The web page of the shop tries three times. Customers press the button again. The Orders API gets twelve requests for each question, and it was already too weak for one.</p>
+<p>On Monday at 9:00, a delivery company loses a truck, and hundreds of customers ask ResolveDesk where their orders are. The Orders API gets slow and starts to answer <code class="k-bad">503</code>. Now all the good intentions work against each other. The Orders client tries four times. The web page of the shop tries three times. Customers press the button again. The Orders API gets twelve requests for each question, and it was already too weak for one.</p>
 <p>ResolveDesk accepts everything. Each request waits behind the earlier ones. After a few minutes, each one starts so late that the customer has left before the answer is ready. All places are busy, Claude is paid, and nobody gets an answer.</p>
 <p>At 9:40, the truck is found and the Orders API is healthy. ResolveDesk is still down, because it works through a queue of people who have gone home.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -83,7 +83,7 @@
 <td>3</td>
 </tr>
 <tr>
-<td>Claude's <code>429</code> was treated like any other error</td>
+<td>Claude's <code class="k-warn">429</code> was treated like any other error</td>
 <td>Which limit was it?</td>
 <td>4</td>
 </tr>
@@ -138,6 +138,7 @@
 <li>Turn retries off in all other layers, or do not write them.</li>
 <li>Tell your own caller whether a repeat makes sense. Our <code>Problem</code> has the field <code>retry</code> for this.</li>
 </ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 4"><div class="who" style="grid-column: 1 / span 2">Browser</div><div class="life" style="grid-area: 2 / 2 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Your endpoint</div><div class="life" style="grid-area: 2 / 4 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Your client</div><div class="life" style="grid-area: 2 / 6 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 7 / span 2">Orders API</div><div class="life" style="grid-area: 2 / 8 / 11" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Browser to Your endpoint: </span><span>one request</span></li><li class="on" style="grid-row: 3; grid-column: 4 / 6"><span class="for-readers">Your endpoint to Your client: </span><span>one call</span></li><li class="on" style="grid-row: 4; grid-column: 6 / 8"><span class="for-readers">Your client to Orders API: </span><span><span class="k-verb">GET</span>, attempt 1</span></li><li class="back answer" style="grid-row: 5; grid-column: 6 / 8"><span class="for-readers">Orders API to Your client: </span><span><span class="k-bad">503</span></span></li><li class="on" style="grid-row: 6; grid-column: 6 / 8"><span class="for-readers">Your client to Orders API: </span><span><span class="k-verb">GET</span>, attempt 2, after a pause</span></li><li class="back answer" style="grid-row: 7; grid-column: 6 / 8"><span class="for-readers">Orders API to Your client: </span><span><span class="k-ok">200</span></span></li><li class="back answer" style="grid-row: 8; grid-column: 4 / 6"><span class="for-readers">Your client to Your endpoint: </span><span>the order</span></li><li class="back answer" style="grid-row: 9; grid-column: 2 / 4"><span class="for-readers">Your endpoint to Browser: </span><span>the answer. Only one layer has repeated</span></li></ol></div></div></figure>
 <h3>Worked example</h3>
 <p>This is a measurement from the lab: 100 lookups, 20 at the same time. The client tries up to four times. In the second line, a second layer tries everything three times.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -195,7 +196,7 @@
 <tr>
 <td>Claude</td>
 <td>The SDK</td>
-<td>3 (<a href="https://platform.claude.com/docs/en/api/errors#retries">two retries</a> after connection errors, timeouts, <code>408</code>, <code>409</code>, <code>429</code> and <code>5xx</code>)</td>
+<td>3 (<a href="https://platform.claude.com/docs/en/api/errors#retries">two retries</a> after connection errors, timeouts, <code class="k-warn">408</code>, <code class="k-warn">409</code>, <code class="k-warn">429</code> and <code class="k-bad">5xx</code>)</td>
 </tr>
 <tr>
 <td>Orders API</td>
@@ -232,8 +233,9 @@
 <li>Give inner limits smaller numbers. The tool loop has 60 seconds, one tool has 15, and one request to the Orders API has 5.</li>
 <li>Catch <code>TimeoutError</code> outside the block. Inside, it does not exist yet.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">The request arrives. Start the clock: 90 seconds</div><p></p></li><li class="do"><div class="box">Wait in the queue</div><p></p></li><li class="do"><div class="box">Work, with smaller inner limits</div><p></p></li><li class="ask"><div class="box">Ready in time?</div><ul><li><b>no</b><span class="box">Cancel the task and everything it runs</span><span class="box">Catch TimeoutError outside the block</span></li></ul><p>yes</p></li><li class="do"><div class="box">Send the answer</div></li></ol></figure>
 <h3>Worked example</h3>
-<p>Claude answers <code>429</code> three times, each time with <code>Retry-After: 1</code>. The deadline is 0.8 seconds for the test:</p>
+<p>Claude answers <code class="k-warn">429</code> three times, each time with <code>Retry-After: 1</code>. The deadline is 0.8 seconds for the test:</p>
 <figure class="code"><figcaption><span>What happens</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>0.0 s  request 1 to Claude: 429, retry-after 1
 0.0 s  the SDK sleeps
 0.8 s  the deadline cancels the sleeping SDK
@@ -245,7 +247,7 @@
     <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout_at</span><span class="p">(</span><span class="n">deadline</span><span class="p">):</span>
         <span class="n">piece</span> <span class="o">=</span> <span class="k">await</span> <span class="n">anext</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span>
     <span class="k">yield</span> <span class="n">piece</span></code></pre></figure>
-<p>If the time runs out in the middle of a stream, the <code>200</code> is already gone. The caller gets the <code>error</code> event from F5, with the code <code>timeout</code>.</p>
+<p>If the time runs out in the middle of a stream, the <code class="k-ok">200</code> is already gone. The caller gets the <code>error</code> event from F5, with the code <code>timeout</code>.</p>
 <h3>In production</h3>
 <ul>
 <li>Pass the remaining time on if the next system understands it. Google's book describes this as <a href="https://sre.google/sre-book/addressing-cascading-failures/">deadline propagation</a>. The Claude API has no such field, so we close the connection.</li>
@@ -253,7 +255,7 @@
 <li>Never catch <code>asyncio.CancelledError</code> and continue. The timeout asks only once, and your task would run on.</li>
 </ul>
 <h3>Check yourself</h3>
-<details><summary>The SDK has a timeout of 60 seconds and two retries. The deadline is 90 seconds. Can the third attempt ever run?</summary><div><p>Yes, if the first ones fail quickly, for example with <code>529</code>. If the first attempt hangs for 60 seconds, the second one gets less than 30, and there is no third. That is what you want.</p></div></details>
+<details><summary>The SDK has a timeout of 60 seconds and two retries. The deadline is 90 seconds. Can the third attempt ever run?</summary><div><p>Yes, if the first ones fail quickly, for example with <code class="k-bad">529</code>. If the first attempt hangs for 60 seconds, the second one gets less than 30, and there is no third. That is what you want.</p></div></details>
 <details><summary>Why is the deadline not simply set in the web page?</summary><div><p>The page can stop waiting, but it cannot stop your server. Without its own deadline, ResolveDesk would go on working and paying for somebody who has left.</p></div></details></section>
 <section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. Say no early</h2>
 <h3>The idea</h3>
@@ -261,7 +263,7 @@
 <p><strong>All at once</strong> hits the limits of the systems behind you. In the lab, 60 questions arrive together, and Claude allows 10 requests per second. The old app sends everything, and only 23 customers get an answer.</p>
 <p><strong>Waiting</strong> is good for a short peak. As a permanent answer, it is a trap. If ten requests arrive each second and five can be finished, the queue grows by five per second, forever. After three minutes, the first in the queue has waited for almost 90 seconds.</p>
 <p><strong>Refusing</strong> feels like failure. But a customer who hears "please try again in ten seconds" after 10 milliseconds is better off than one who hears the same after 90 seconds. And the place goes to somebody who can still be helped.</p>
-<p>So the gate has two numbers: places at work, and places to wait. Everybody else gets <a href="https://www.rfc-editor.org/rfc/rfc9110#section-15.6.4"><code>503</code> with <code>Retry-After</code></a> at once.</p>
+<p>So the gate has two numbers: places at work, and places to wait. Everybody else gets <a href="https://www.rfc-editor.org/rfc/rfc9110#section-15.6.4"><code class="k-bad">503</code> with <code>Retry-After</code></a> at once.</p>
 <p><strong>Think of a restaurant.</strong> There are 20 tables and a bench for 20 people. When the bench is full, the waiter says so at the door. A bad restaurant lets everybody in, and at midnight all of them are still hungry.</p>
 <h3>Step by step</h3>
 <ol>
@@ -310,7 +312,7 @@
 <section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Which limit was it?</h2>
 <h3>The idea</h3>
 <p>The Claude API limits speed with a <a href="https://platform.claude.com/docs/en/api/rate-limits#about-rate-limits">token bucket</a>. The bucket fills up all the time. It is not reset at the start of a minute. A limit of 60 requests per minute can also be enforced as one request per second, so a short burst can fail although the minute is almost empty.</p>
-<p>There are three buckets for each group of models: requests (RPM), input tokens (ITPM) and output tokens (OTPM). One empty bucket is enough for a <code>429</code>. But a <code>429</code> can also mean other things, and the right answer is different each time:</p>
+<p>There are three buckets for each group of models: requests (RPM), input tokens (ITPM) and output tokens (OTPM). One empty bucket is enough for a <code class="k-warn">429</code>. But a <code class="k-warn">429</code> can also mean other things, and the right answer is different each time:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -342,16 +344,17 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Two neighbours look similar.</strong> A <code>529</code> means that the API is <a href="https://platform.claude.com/docs/en/api/errors">overloaded by all its users</a>. It is not about you, and a higher limit does not help. And a spend limit that you have set yourself, lower than the cap of your tier, comes as a <a href="https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit"><code>400</code></a>, not as a <code>429</code>.</p>
+<p><strong>Two neighbours look similar.</strong> A <code class="k-bad">529</code> means that the API is <a href="https://platform.claude.com/docs/en/api/errors">overloaded by all its users</a>. It is not about you, and a higher limit does not help. And a spend limit that you have set yourself, lower than the cap of your tier, comes as a <a href="https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit"><code class="k-warn">400</code></a>, not as a <code class="k-warn">429</code>.</p>
 <p><strong>Think of a parking garage.</strong> "Full, wait for the next car to leave" is a rate limit. "Not so many through the gate at once" is the ramp limit. "Your parking card is empty" is the spend cap. Waiting in front of the gate cures only the first two.</p>
 <h3>Step by step</h3>
 <ol>
-<li>Let the SDK retry a short <code>429</code>. It reads <code>Retry-After</code> for you.</li>
+<li>Let the SDK retry a short <code class="k-warn">429</code>. It reads <code>Retry-After</code> for you.</li>
 <li>If <code>Retry-After</code> is longer than a person can wait, give up at once. Do not hold a place at the gate for it.</li>
 <li>Write the name of the limit into the log. "429" alone does not tell anybody what to change.</li>
 <li>For a spend cap, tell the caller <code>retry: false</code>, and wake up a person.</li>
 <li>Change what the name points to:</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box"><span class="k-warn">429</span> arrives</div><p></p></li><li class="ask"><div class="box">The monthly spend cap?</div><ul><li><b>yes</b><span class="box">retry: false, and wake up a person</span></li></ul><p>no</p></li><li class="ask"><div class="box">Is Retry-After short?</div><ul><li><b>no</b><span class="box">Give up at once</span><i>go to “Log which limit it was”</i></li></ul><p>yes</p></li><li class="do"><div class="box">The SDK waits and repeats</div><p></p></li><li class="do"><div class="box">Log which limit it was</div></li></ol></figure>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -389,8 +392,8 @@ claude failed error=EnforcedSpendLimitReachedError status=429 limit=spend reques
 <ul>
 <li><code>max_tokens</code> does not count towards OTPM. Only <a href="https://platform.claude.com/docs/en/api/rate-limits#rate-limits">generated tokens</a> do. Keep a generous limit, and make the answers shorter with the prompt.</li>
 <li>Limits belong to the <strong>organization</strong>, and models in the same row of the table share them. A test script of a colleague can use up your limit. You can set <a href="https://platform.claude.com/docs/en/api/rate-limits#setting-lower-limits-for-workspaces">lower limits for a workspace</a>, so that tests cannot starve production.</li>
-<li>Read the headers of successful answers too. If <code>remaining</code> is often close to 0, you know it before the first <code>429</code>.</li>
-<li>Falling back to another model after a <code>529</code> can be right. The other model has its own ramp limit, so do not move all traffic at once. The gateway in a later module does this.</li>
+<li>Read the headers of successful answers too. If <code>remaining</code> is often close to 0, you know it before the first <code class="k-warn">429</code>.</li>
+<li>Falling back to another model after a <code class="k-bad">529</code> can be right. The other model has its own ramp limit, so do not move all traffic at once. The gateway in a later module does this.</li>
 </ul>
 <h3>Check yourself</h3>
 <details><summary>You get 429 at 40 percent of your ITPM and RPM. What are two possible reasons?</summary><div><p>A burst, because the bucket is refilled continuously and does not wait for the end of the minute. Or the ramp limit, because your use has grown faster than allowed. Or OTPM, which the question did not mention. The error code and the headers decide.</p></div></details>
@@ -409,6 +412,7 @@ claude failed error=EnforcedSpendLimitReachedError status=429 limit=spend reques
 <li>If nothing is left, raise an exception that nobody repeats.</li>
 <li>Tell the caller that a person has to look: <code>needs_person</code>, and not <code>busy</code>. The same question would probably end the same way.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A request arrives. Create an Allowance(40)</div><p></p></li><li class="do"><div class="box">Code wants to call Claude or an API</div><p></p></li><li class="ask"><div class="box">Is something left?</div><ul><li><b>no</b><span class="box">Raise an error that nobody repeats</span><span class="box">Tell the caller: needs_person</span></li></ul><p>yes</p></li><li class="do"><div class="box">Take one, then send</div><p></p></li><li class="do"><div class="box">The request ends, and so does its allowance</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>The question names 12 orders, and the Orders API is down:</p>
 <figure class="code"><figcaption><span>Without a limit</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>agent stop=end_turn turns=2 calls=12 failed=12 unsure=0 cost=$0.010422
@@ -606,7 +610,7 @@ resolvedesk failed code=needs_person cause=OverAllowance</code></pre></figure>
     <span class="k">except</span> <span class="n">FAILURES</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># the 200 is gone, so the failure has to be an event</span>
         <span class="k">yield</span> <span class="n">problem_for</span><span class="p">(</span><span class="n">e</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span></code></pre></figure>
 <ul>
-<li><code>claude_stream</code> runs before the <code>200</code>. A full gate or a slow start still gets a real <code>503</code> or <code>504</code>.</li>
+<li><code>claude_stream</code> runs before the <code class="k-ok">200</code>. A full gate or a slow start still gets a real <code class="k-bad">503</code> or <code class="k-bad">504</code>.</li>
 <li><a href="https://docs.python.org/3/library/contextlib.html#contextlib.AsyncExitStack"><code>AsyncExitStack</code></a> keeps the place and the stream open after the timeout block is left. Both are closed when the last word has been sent, or when the reader leaves.</li>
 <li>In <code>until</code>, the <code>yield</code> is outside the block, as in lesson 2.</li>
 <li><strong>What breaks:</strong> give the place back as soon as the stream has started, and the gate counts only the first half second of each reply. Hundreds of streams could run at once.</li>
@@ -618,7 +622,7 @@ resolvedesk failed code=needs_person cause=OverAllowance</code></pre></figure>
         <span class="k">return</span> <span class="k">await</span> <span class="n">call_claude_async</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">messages</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
         <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></code></pre></figure>
-<p>A <code>400</code> stays a <code>400</code>, and a bug in your own code stays a bug. For a <code>529</code>, the SDK has already tried three times, so this makes nine attempts. After the third failure, the function returns <code>None</code>, and nobody sees the error.</p>
+<p>A <code class="k-warn">400</code> stays a <code class="k-warn">400</code>, and a bug in your own code stays a bug. For a <code class="k-bad">529</code>, the SDK has already tried three times, so this makes nine attempts. After the third failure, the function returns <code>None</code>, and nobody sees the error.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="k">await</span> <span class="n">call_claude_async</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">messages</span><span class="p">)</span>  <span class="c1"># the SDK repeats what can be repeated</span></code></pre></figure>
 <h3>A timeout taken for a deadline</h3>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">client</span> <span class="o">=</span> <span class="n">AsyncAnthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>  <span class="c1"># "never longer than 30 seconds"</span></code></pre></figure>
@@ -662,13 +666,13 @@ resolvedesk failed code=needs_person cause=OverAllowance</code></pre></figure>
 <section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
 <fieldset class="q" data-right="3"><legend>1. The SDK has <code>timeout=60</code> and <code>max_retries=2</code>. How long can one call take without a deadline?</legend><label><input type="radio" name="q1" value="0"> <span>At most 60 seconds</span></label><label><input type="radio" name="q1" value="1"> <span>At most 120 seconds</span></label><label><input type="radio" name="q1" value="2"> <span>Exactly 180 seconds</span></label><label><input type="radio" name="q1" value="3"> <span>More than 180 seconds</span></label><p class="why" hidden aria-live="polite"><strong></strong> There are three attempts with 60 seconds each, and the pauses between them. A long <code>Retry-After</code> adds more.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>2. Three layers try three times each. The last system is down. How many calls does it get for one click?</legend><label><input type="radio" name="q2" value="0"> <span>27</span></label><label><input type="radio" name="q2" value="1"> <span>9</span></label><label><input type="radio" name="q2" value="2"> <span>3</span></label><label><input type="radio" name="q2" value="3"> <span>1.43 on average</span></label><p class="why" hidden aria-live="polite"><strong></strong> In an outage, each attempt fails, so the attempts multiply: 3 × 3 × 3. The average of 1.43 is only right for independent failures at 30 percent.</p></fieldset>
-<fieldset class="q" data-right="2"><legend>3. Which <code>429</code> is never cured by waiting a few minutes?</legend><label><input type="radio" name="q3" value="0"> <span>An empty bucket for input tokens</span></label><label><input type="radio" name="q3" value="1"> <span>The ramp limit</span></label><label><input type="radio" name="q3" value="2"> <span>The monthly spend cap</span></label><label><input type="radio" name="q3" value="3"> <span>An empty bucket for requests</span></label><p class="why" hidden aria-live="polite"><strong></strong> It ends with the next month, or when somebody moves the organization to a higher tier.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>3. Which <code class="k-warn">429</code> is never cured by waiting a few minutes?</legend><label><input type="radio" name="q3" value="0"> <span>An empty bucket for input tokens</span></label><label><input type="radio" name="q3" value="1"> <span>The ramp limit</span></label><label><input type="radio" name="q3" value="2"> <span>The monthly spend cap</span></label><label><input type="radio" name="q3" value="3"> <span>An empty bucket for requests</span></label><p class="why" hidden aria-live="polite"><strong></strong> It ends with the next month, or when somebody moves the organization to a higher tier.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>4. The clock starts after a request has passed the gate. What is wrong with that?</legend><label><input type="radio" name="q4" value="0"> <span>The gate lets too many in</span></label><label><input type="radio" name="q4" value="1"> <span>The time in the queue is not limited</span></label><label><input type="radio" name="q4" value="2"> <span>The SDK stops retrying</span></label><label><input type="radio" name="q4" value="3"> <span>Nothing</span></label><p class="why" hidden aria-live="polite"><strong></strong> Customers can then wait for any time. In the lab, a limit of 10 seconds led to answers after 20.</p></fieldset>
-<fieldset class="q" data-right="0"><legend>5. All 20 places at work and all 20 places to wait are taken. What should the next request get?</legend><label><input type="radio" name="q5" value="0"> <span><code>503</code> with <code>Retry-After</code>, at once</span></label><label><input type="radio" name="q5" value="1"> <span>A place at the end of the queue</span></label><label><input type="radio" name="q5" value="2"> <span><code>504</code> after the deadline</span></label><label><input type="radio" name="q5" value="3"> <span><code>429</code> from Claude</span></label><p class="why" hidden aria-live="polite"><strong></strong> The answer costs nothing, the caller can come back, and everybody inside is served in time.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>5. All 20 places at work and all 20 places to wait are taken. What should the next request get?</legend><label><input type="radio" name="q5" value="0"> <span><code class="k-bad">503</code> with <code>Retry-After</code>, at once</span></label><label><input type="radio" name="q5" value="1"> <span>A place at the end of the queue</span></label><label><input type="radio" name="q5" value="2"> <span><code class="k-bad">504</code> after the deadline</span></label><label><input type="radio" name="q5" value="3"> <span><code class="k-warn">429</code> from Claude</span></label><p class="why" hidden aria-live="polite"><strong></strong> The answer costs nothing, the caller can come back, and everybody inside is served in time.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>6. Which tokens do not count towards the default input token limit?</legend><label><input type="radio" name="q6" value="0"> <span>Tokens of the system prompt</span></label><label><input type="radio" name="q6" value="1"> <span>Tokens written to the cache</span></label><label><input type="radio" name="q6" value="2"> <span>Tokens of tool results</span></label><label><input type="radio" name="q6" value="3"> <span>Tokens read from the cache</span></label><p class="why" hidden aria-live="polite"><strong></strong> By default, only uncached input and cache writes count. That is why caching raises your throughput as well as lowering the cost.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>7. Where do we count the calls of one request?</legend><label><input type="radio" name="q7" value="0"> <span>In the loop of the agent</span></label><label><input type="radio" name="q7" value="1"> <span>In a middleware and an event hook, directly before the network</span></label><label><input type="radio" name="q7" value="2"> <span>In the web page</span></label><label><input type="radio" name="q7" value="3"> <span>In the log, afterwards</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only there are all attempts visible, also the retries inside the SDK and inside <code>CRMClient</code>.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>8. A request is cancelled while it waits at the gate. What must happen?</legend><label><input type="radio" name="q8" value="0"> <span>The semaphore is released</span></label><label><input type="radio" name="q8" value="1"> <span>Nothing, it was never inside</span></label><label><input type="radio" name="q8" value="2"> <span>The counter of taken places goes down by one</span></label><label><input type="radio" name="q8" value="3"> <span>The app restarts</span></label><p class="why" hidden aria-live="polite"><strong></strong> It was counted when it lined up. It never got a place at work, so there is nothing to release in the semaphore.</p></fieldset>
-<fieldset class="q" data-right="1"><legend>9. You get <code>529</code>. What does it mean?</legend><label><input type="radio" name="q9" value="0"> <span>Your organization has used up its limit</span></label><label><input type="radio" name="q9" value="1"> <span>The API is overloaded by all its users</span></label><label><input type="radio" name="q9" value="2"> <span>Your request is too large</span></label><label><input type="radio" name="q9" value="3"> <span>Your key is wrong</span></label><p class="why" hidden aria-live="polite"><strong></strong> A higher limit does not help. Try again a little later, or use a fallback.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>9. You get <code class="k-bad">529</code>. What does it mean?</legend><label><input type="radio" name="q9" value="0"> <span>Your organization has used up its limit</span></label><label><input type="radio" name="q9" value="1"> <span>The API is overloaded by all its users</span></label><label><input type="radio" name="q9" value="2"> <span>Your request is too large</span></label><label><input type="radio" name="q9" value="3"> <span>Your key is wrong</span></label><p class="why" hidden aria-live="polite"><strong></strong> A higher limit does not help. Try again a little later, or use a fallback.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>10. Ten requests per second arrive, and five can be finished. The queue has no limit, and the deadline is 90 seconds. What happens after some minutes?</legend><label><input type="radio" name="q10" value="0"> <span>Half of the customers get an answer</span></label><label><input type="radio" name="q10" value="1"> <span>Every second answer is late</span></label><label><input type="radio" name="q10" value="2"> <span>All get an answer, but slowly</span></label><label><input type="radio" name="q10" value="3"> <span>Almost nobody gets an answer, although all places are busy</span></label><p class="why" hidden aria-live="polite"><strong></strong> Each request starts after almost 90 seconds of waiting and is cut off in the middle. In the diagram, this begins in the third minute.</p></fieldset>
 <p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
 <section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
@@ -678,11 +682,11 @@ resolvedesk failed code=needs_person cause=OverAllowance</code></pre></figure>
 <li>Failures in an outage are not independent. Look at the maximum, and not at the average.</li>
 <li>A timeout limits one attempt. A deadline limits the request.</li>
 <li>The deadline starts before the queue.</li>
-<li>Every queue has a limit. Full means <code>503</code> with <code>Retry-After</code>, at once.</li>
+<li>Every queue has a limit. Full means <code class="k-bad">503</code> with <code>Retry-After</code>, at once.</li>
 <li>A place is given back in every case, also after a cancelled wait.</li>
 <li>A stream keeps its place until the last word.</li>
 <li>Count calls where they leave the program, and stop at a number that you can name.</li>
-<li>Find out which limit a <code>429</code> is about before you change anything.</li>
+<li>Find out which limit a <code class="k-warn">429</code> is about before you change anything.</li>
 <li>Waiting does not cure a spend cap.</li>
 </ol>
 <h3>Decision table</h3>
@@ -695,44 +699,44 @@ resolvedesk failed code=needs_person cause=OverAllowance</code></pre></figure>
 </thead>
 <tbody>
 <tr>
-<td><code>429</code> with a short <code>Retry-After</code></td>
+<td><code class="k-warn">429</code> with a short <code>Retry-After</code></td>
 <td>The SDK waits and tries again</td>
 </tr>
 <tr>
-<td><code>429</code> with a long <code>Retry-After</code></td>
+<td><code class="k-warn">429</code> with a long <code>Retry-After</code></td>
 <td>Give up now, tell the caller <code>busy</code></td>
 </tr>
 <tr>
-<td><code>429</code>, <code>ramp_limit_exceeded</code></td>
+<td><code class="k-warn">429</code>, <code>ramp_limit_exceeded</code></td>
 <td>Hold the traffic, then raise it slowly</td>
 </tr>
 <tr>
-<td><code>429</code>, <code>enforced_spend_limit_reached</code></td>
+<td><code class="k-warn">429</code>, <code>enforced_spend_limit_reached</code></td>
 <td>Do not retry. Wake up a person</td>
 </tr>
 <tr>
-<td><code>400</code>, your own spend limit</td>
+<td><code class="k-warn">400</code>, your own spend limit</td>
 <td>The same: a person raises the limit</td>
 </tr>
 <tr>
-<td><code>529</code></td>
+<td><code class="k-bad">529</code></td>
 <td>The API is busy with everybody. Two more attempts, then later or another model</td>
 </tr>
 <tr>
-<td><code>400</code>, <code>401</code>, <code>404</code></td>
+<td><code class="k-warn">400</code>, <code class="k-warn">401</code>, <code class="k-warn">404</code></td>
 <td>Never repeat. Repair the request or the settings</td>
 </tr>
 <tr>
 <td>All places taken</td>
-<td><code>503</code> and <code>Retry-After: 10</code>, in milliseconds</td>
+<td><code class="k-bad">503</code> and <code>Retry-After: 10</code>, in milliseconds</td>
 </tr>
 <tr>
 <td>Deadline reached</td>
-<td><code>504</code>, or an <code>error</code> event if the stream has started</td>
+<td><code class="k-bad">504</code>, or an <code>error</code> event if the stream has started</td>
 </tr>
 <tr>
 <td>40 calls used</td>
-<td><code>502 needs_person</code>. Look at the log</td>
+<td><code class="k-bad">502 needs_person</code>. Look at the log</td>
 </tr>
 <tr>
 <td>ITPM is empty</td>

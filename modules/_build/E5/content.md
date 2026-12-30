@@ -57,6 +57,20 @@ A normal request holds a connection open until the answer is there. That is righ
 4. When the status is `ended`, you fetch the results. The file has one line for each request.
 5. The results stay available for 29 days after the batch was created.
 
+```mermaid
+sequenceDiagram
+  participant A as Your program
+  participant B as Batch API
+  A->>B: a list, each entry with custom_id and params
+  B-->>A: batch ID, in_progress
+  A->>B: retrieve the batch
+  B-->>A: in_progress
+  A->>B: retrieve it again, some time later
+  B-->>A: ended
+  A->>B: fetch the results
+  B-->>A: one line for each request
+```
+
 The limits are high: 100,000 requests or 256 MB in one batch. Batches have [rate limits of their own](https://platform.claude.com/docs/en/api/rate-limits), and that is what protects your live tickets.
 
 ### Worked example
@@ -119,6 +133,18 @@ Second, the way there. `POST /v1/messages/batches` is not idempotent. If you sen
 2. Hand in, with **retries turned off**. The SDK would otherwise repeat a failed POST by itself.
 3. Write the ID into the row.
 4. If the program finds a row without an ID when it starts, it asks the API for its latest batches. Is there an unknown one with the same number of requests? Then it is ours. If there is none after two minutes, nothing arrived, and the tickets are new again.
+
+```mermaid
+flowchart TD
+  A["Write a row: I am going to hand in 999 tickets"] --> B["Hand in, with retries turned off"]
+  B --> C{"Did a batch ID come back?"}
+  C -->|no, the connection broke| X["Ask the API for its latest batches"]
+  C -->|yes| D["Write the ID into the row"]
+  X --> E
+  D --> F["Wait for the results"]
+  E{"An unknown batch of the same size?"} -->|yes| D
+  E -->|none after two minutes| Y["The tickets are new again"]
+```
 
 ### Worked example
 
@@ -185,6 +211,24 @@ Login, rate limits, idempotency and the business rules stay in the Orders API. T
 4. The server checks the input, calls the REST API and answers with a result or with an error text.
 5. The client gives this to Claude as a `tool_result`, and the loop goes on.
 
+```mermaid
+sequenceDiagram
+  participant C as Claude
+  participant M as MCP client
+  participant S as MCP server
+  participant O as REST API
+  M->>S: tools/list
+  S-->>M: names, descriptions, input schemas
+  M->>C: request with these tools
+  C-->>M: tool_use
+  M->>S: tools/call
+  S->>S: check the input
+  S->>O: call the API
+  O-->>S: data
+  S-->>M: a result or an error text
+  M->>C: tool_result
+```
+
 There are two ways to connect. With **stdio**, the client starts the server as a program on the same computer. That suits a tool for one developer. With **Streamable HTTP**, the server runs somewhere and has an address. That suits a company, and it needs a login.
 
 In Python, the [MCP SDK](https://py.sdk.modelcontextprotocol.io/servers/tools/) builds the description from your function. The type hints become the schema. Older tutorials use a class `FastMCP`. In version 2 of the package, it is called `MCPServer`.
@@ -237,6 +281,21 @@ In I1, the customer came from the session of your app, and the model could not c
 4. The MCP server checks signature, issuer, audience and time. If something is wrong, the answer is 401.
 5. The tool takes the customer from the token. Its input has no field for a customer.
 6. For the REST API, the MCP server uses **its own login**.
+
+```mermaid
+sequenceDiagram
+  participant A as App
+  participant L as Login service
+  participant M as MCP server
+  participant O as Orders API
+  A->>L: this customer has logged in
+  L-->>A: signed token: sub, aud, scope, exp
+  A->>M: tools/call with the token
+  M->>M: check signature, issuer, audience and time
+  M->>O: GET, with the login of the MCP server
+  O-->>M: data
+  M-->>A: the result for the customer in sub
+```
 
 Point 6 surprises many people. Why not send the token of the customer on? The MCP rules [forbid it](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices). They call it token passthrough. The Orders API could then not tell who is really calling, its limits would count for the wrong program, and a token that was made for one service would open another one. For the same reason, our server [must refuse](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization) tokens that were made for the Orders API.
 
@@ -386,6 +445,15 @@ Ask in this order, and stop at the first yes:
 1. **Is it one request for each item, and has it time until tomorrow?** Batch. A batch has no loop. If the item needs tools in several steps, it is not a batch.
 2. **Does the agent work with files, code or a shell, over many steps?** Agent SDK, in a container.
 3. **Otherwise:** your own loop, or the tool runner of the normal SDK.
+
+```mermaid
+flowchart TD
+  A["A new task"] --> B{"One request for each item, and time until tomorrow?"}
+  B -->|no| C{"Files, code or a shell, over many steps?"}
+  B -->|yes| X["Batch"]
+  C -->|no| D["Your own loop, or the tool runner"]
+  C -->|yes| Y["Agent SDK, in a container"]
+```
 
 And separately for the tools:
 

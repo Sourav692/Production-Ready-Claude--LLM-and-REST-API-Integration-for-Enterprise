@@ -94,4 +94,3 @@ A shortened trace of one ticket, with Claude needing one second for each answer.
 | The worker is killed during attempt 1 | No | Yes | Yes | 3 | The webhook ends with `202`, and each attempt has a trace of its own |
 | Everything works | No | No | Yes | 3 | Three separate parts that nobody has connected |
 '''}
-TURNS = []

@@ -126,11 +126,3 @@ Five requests, one expired token, and a login server that allows three requests 
 
 The third row shows why the last step exists. When the login fails, the second look finds no token, so every waiting request tries again. (The real client also retries a few times inside each login. That is left out here.)''',
 }
-
-TURNS = [
- ("App", "creates a verifier, and sends the browser to the login page with the challenge and a random state"),
- ("Person", "logs in at the login server and agrees"),
- ("Login server", "sends the browser back to the app with a code and the same state"),
- ("App", "checks the state, then sends the code and the verifier straight to the login server"),
- ("Login server", "hashes the verifier, compares it with the challenge, and returns a token for this person"),
-]

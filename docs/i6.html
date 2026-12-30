@@ -202,6 +202,7 @@
 <li><strong>Run the loop</strong> with the fake as its client. The loop calls <code>client.messages.create()</code> and does not notice the difference.</li>
 <li><strong>Check what is fixed.</strong> The reason for stopping, the number of requests, the tools that ran, and the results that were sent back.</li>
 </ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Test</div><div class="life" style="grid-area: 2 / 2 / 12" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Our loop</div><div class="life" style="grid-area: 2 / 4 / 12" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Fake Claude</div><div class="life" style="grid-area: 2 / 6 / 12" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 6"><span class="for-readers">Test to Fake Claude: </span><span>script: wants get_order, then says Done.</span></li><li class="on" style="grid-row: 3; grid-column: 2 / 4"><span class="for-readers">Test to Our loop: </span><span>run the loop with the fake</span></li><li class="on" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Our loop to Fake Claude: </span><span>messages.create</span></li><li class="back answer" style="grid-row: 5; grid-column: 4 / 6"><span class="for-readers">Fake Claude to Our loop: </span><span>tool_use get_order</span></li><li class="own" style="grid-row: 6; grid-column: 3 / 5"><span class="for-readers">Our loop: </span><span>run the tool</span></li><li class="on" style="grid-row: 7; grid-column: 4 / 6"><span class="for-readers">Our loop to Fake Claude: </span><span>messages.create with the tool_result</span></li><li class="back answer" style="grid-row: 8; grid-column: 4 / 6"><span class="for-readers">Fake Claude to Our loop: </span><span>Done.</span></li><li class="back answer" style="grid-row: 9; grid-column: 2 / 4"><span class="for-readers">Our loop to Test: </span><span>the result</span></li><li class="own" style="grid-row: 10; grid-column: 1 / 3"><span class="for-readers">Test: </span><span>check requests, tools, results and the reason for stopping</span></li></ol></div></div></figure>
 <p>The fake returns real <code>Message</code> objects of the SDK. If you use simple dictionaries or your own class, the test passes with a shape that the SDK never gives you.</p>
 <p>A common trap: the Python SDK uses a library called <code>httpx2</code> for its requests. Test tools for <code>httpx</code> replace another library and do not catch these calls. With a fake client, you do not need to know that.</p>
 <h3>Worked example</h3>
@@ -221,7 +222,7 @@ MISSED  one turn too many</code></pre></figure>
 <p>"MISSED" means that somebody could make this mistake tomorrow, and all tests would stay green.</p>
 <h3>In production</h3>
 <ul>
-<li><strong>A fake believes everything.</strong> It accepts a request that the real API refuses with a <code>400</code>. That is why we also have the mock server, which knows the rules of the API, and the live tests.</li>
+<li><strong>A fake believes everything.</strong> It accepts a request that the real API refuses with a <code class="k-warn">400</code>. That is why we also have the mock server, which knows the rules of the API, and the live tests.</li>
 <li><strong>Test at the edges.</strong> "One turn too many" is found only if the test checks the exact number of requests.</li>
 <li><strong>Time is hard to test.</strong> "Both lookups took less than 0.2 seconds" fails on a slow computer. Our test lets each lookup wait for the other one. If they run one after the other, they never meet.</li>
 <li><strong>You do not need a mutation for every line.</strong> Use the method for rules that cost money or protect a customer.</li>
@@ -241,6 +242,7 @@ MISSED  one turn too many</code></pre></figure>
 <li><strong>More fields are fine.</strong> Vendors add fields all the time. The contract must stay green then. JSON Schema accepts them by default, so do not write <code>additionalProperties: false</code>.</li>
 <li><strong>A missing field or another type is an error.</strong> The message names the place, such as <code>$.records[0]</code>.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Get an answer from the API</div><p></p></li><li class="ask"><div class="box">At least one record?</div><ul><li><b>no</b><span class="box">Red. An empty page proves nothing</span></li></ul><p>yes</p></li><li class="ask"><div class="box">All fields that we read are there?</div><ul><li><b>no</b><span class="box">Red, with the place: $.records[0]</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Do they have the right type?</div><ul><li><b>no</b><span class="box">Red, with the place</span></li></ul><p>yes</p></li><li class="do"><div class="box">Green, even with new extra fields</div></li></ol></figure>
 <p>There is one more trap. An empty list has no wrong items, so every contract is fulfilled by a page without records. Ours asks for at least one with <code>minItems: 1</code>.</p>
 <h3>Worked example</h3>
 <p>The mock sends a case with a renamed field:</p>
@@ -292,7 +294,7 @@ MISSED  one turn too many</code></pre></figure>
 <tr>
 <td>Each attempt</td>
 <td>The SDK has <a href="https://platform.claude.com/docs/en/api/opentelemetry/spans">one span for the call, repeats included</a></td>
-<td><code>POST /v1/messages</code></td>
+<td><code class="k-verb">POST /v1/messages</code></td>
 </tr>
 <tr>
 <td>Our tools</td>
@@ -325,7 +327,7 @@ MISSED  one turn too many</code></pre></figure>
 <p>The outer span is ours and has prompt and price. The middle one comes from the SDK. The inner one is ours again and stands for one attempt. If Claude is overloaded, there are three of them, with pauses between.</p>
 <h3>In production</h3>
 <ul>
-<li><strong>A name must be a kind of work, not a single case.</strong> <code>GET /orders/{order_id}</code> is a good name. With the real ID in the name, you have a million names, and no monitoring tool can group them. The ID goes into an attribute.</li>
+<li><strong>A name must be a kind of work, not a single case.</strong> <code class="k-verb">GET /orders/{order_id}</code> is a good name. With the real ID in the name, you have a million names, and no monitoring tool can group them. The ID goes into an attribute.</li>
 <li><strong>Use standard names for facts.</strong> OpenTelemetry has <a href="https://github.com/open-telemetry/semantic-conventions-genai">conventions for calls to language models</a>, such as <code>gen_ai.usage.input_tokens</code>. Their status is still "Development", and names can change. There is no name for the cost, so ours is <code>resolvedesk.cost_usd</code>.</li>
 <li><strong>A trace is not a bill.</strong> Spans can get lost, for example when a program is killed. For the invoice, use the <a href="https://platform.claude.com/docs/en/manage-claude/opentelemetry">usage data in the Console</a>.</li>
 <li><strong>Register the provider first.</strong> Calls made before that have no span.</li>
@@ -417,7 +419,7 @@ MISSED  one turn too many</code></pre></figure>
    3.42    0.01            POST /orders/{order_id}/refunds  [worker] status=201
    3.42    1.00          ask refunds  [worker] prompt=b128d898adbf cost=$0.001554</code></pre></figure>
 <p>Read it from top to bottom. The webhook answered at once. The job waited 0.3 seconds in the queue. Four calls to Claude took almost all of the rest, and the two systems of our own less than 0.1 seconds.</p>
-<p>The pair <code>GET /orders/{order_id}</code> and <code>GET /v1/orders/{order_id}</code> is one request, seen from both ends. The worker measured 0.08 seconds and the Orders API 0.07. If the first number is large and the second is small, the time was lost on the way.</p>
+<p>The pair <code class="k-verb">GET /orders/{order_id}</code> and <code class="k-verb">GET /v1/orders/{order_id}</code> is one request, seen from both ends. The worker measured 0.08 seconds and the Orders API 0.07. If the first number is large and the second is small, the time was lost on the way.</p>
 <h3>In production</h3>
 <ul>
 <li><strong>Only the export changes.</strong> In the lab, each program writes its spans into a file. In production, they go to a collector with a <a href="https://opentelemetry.io/docs/languages/python/exporters/">batch processor and an OTLP exporter</a>. In our code, that is one function.</li>
@@ -470,7 +472,7 @@ MISSED  one turn too many</code></pre></figure>
 <ul>
 <li><code>len(claude.requests) == 3</code> finds "one turn too many". The reason alone would not: with four turns, it is also <code>max_turns</code>.</li>
 <li><code>asyncio.Barrier(2)</code> lets nobody pass until two have arrived. With lookups one after the other, the first one waits for a second that never starts. After one second, it fails.</li>
-<li>The results must come back in the order of the calls, with the right IDs. If one is missing, the real API answers with a <code>400</code>.</li>
+<li>The results must come back in the order of the calls, with the right IDs. If one is missing, the real API answers with a <code class="k-warn">400</code>.</li>
 </ul>
 <p><strong>What breaks if you change it:</strong> without <code>done == []</code> in the last test, a loop that runs the tool and then stops would pass. For <code>refund_order</code>, this would be real money.</p>
 <h3>Check an answer against a contract</h3>

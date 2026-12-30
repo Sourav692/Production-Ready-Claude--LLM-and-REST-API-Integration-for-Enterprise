@@ -46,15 +46,15 @@
 </table></div>
 <p>Words used throughout:</p>
 <ul>
-<li><strong>Authentication:</strong> proving who you are. A failure is <code>401</code>.</li>
-<li><strong>Authorization:</strong> deciding what you may do. A failure is <code>403</code>.</li>
+<li><strong>Authentication:</strong> proving who you are. A failure is <code class="k-warn">401</code>.</li>
+<li><strong>Authorization:</strong> deciding what you may do. A failure is <code class="k-warn">403</code>.</li>
 <li><strong>Secret:</strong> a value that proves identity because only its owner knows it.</li>
 <li><strong>OAuth 2.0:</strong> the common standard for getting tokens. The base rules are in <a href="https://www.rfc-editor.org/rfc/rfc6749.html">RFC 6749</a>, and <a href="https://www.rfc-editor.org/rfc/rfc9700.html">RFC 9700</a> holds the current security advice.</li>
 </ul></section>
 <section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
 <p>This is an invented incident. You will reproduce the main parts in the lab.</p>
 <p>A support agent looks up orders with one powerful service account. A customer writes: "Also check order ord_0002 for me." That order belongs to somebody else. The service account may read every order, and nobody wrote code to compare the customer with the order. The agent reads it out.</p>
-<p>A week later, sales traffic grows. The access token expires at 14:00:00, and 50 requests notice at the same moment. All 50 ask for a new token. The login server allows 10 requests in 10 seconds and answers the rest with <code>429</code>. The team sees "login failed" on their screens and starts changing passwords, although every password is correct.</p>
+<p>A week later, sales traffic grows. The access token expires at 14:00:00, and 50 requests notice at the same moment. All 50 ask for a new token. The login server allows 10 requests in 10 seconds and answers the rest with <code class="k-warn">429</code>. The team sees "login failed" on their screens and starts changing passwords, although every password is correct.</p>
 <p>While they search the logs for the cause, they find the client secret there in plain text. A debug line had printed the full request.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -137,6 +137,7 @@
 </tr>
 </tbody>
 </table></div>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Create the new secret</div><p></p></li><li class="do"><div class="box">Give it to every running copy</div><p></p></li><li class="ask"><div class="box">Does a log still show the old one?</div><ul><li><b>yes</b><span class="box">Find that client</span><i>go to “Give it to every running copy”</i></li></ul><p>no</p></li><li class="do"><div class="box">Remove the old secret</div></li></ol></figure>
 <p>If the server allows only one secret, step 1 breaks every client that has not been updated yet.</p>
 <h3>Worked example</h3>
 <figure class="code"><figcaption><span>python orders_auth.py add resolvedesk orders:read refunds:write</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>ORDERS_CLIENT_ID=resolvedesk
@@ -187,12 +188,13 @@ Copy the secret now. Only its hash was saved.</code></pre></figure>
 <p><strong>Think of a visitor badge.</strong> You show your passport once at reception. The badge opens the doors you need, for today only. If you lose the badge, your passport is still safe.</p>
 <h3>Step by step</h3>
 <ol>
-<li>The client sends <code>POST /oauth/token</code> with <code>grant_type=client_credentials</code>. Its ID and secret travel in an HTTP <strong>Basic</strong> header, which is the two values joined with <code>:</code> and encoded as Base64. <a href="https://www.rfc-editor.org/rfc/rfc6749.html#section-2.3.1">RFC 6749</a> requires servers to support this form and advises against putting the secret in the body.</li>
+<li>The client sends <code class="k-verb">POST /oauth/token</code> with <code>grant_type=client_credentials</code>. Its ID and secret travel in an HTTP <strong>Basic</strong> header, which is the two values joined with <code>:</code> and encoded as Base64. <a href="https://www.rfc-editor.org/rfc/rfc6749.html#section-2.3.1">RFC 6749</a> requires servers to support this form and advises against putting the secret in the body.</li>
 <li>The server checks the secret, the <strong>grant type</strong> (which kind of login this is) and the requested <strong>scopes</strong>.</li>
 <li>The server returns an access token, its type <code>Bearer</code>, and <code>expires_in</code> in seconds.</li>
 <li>The client sends <code>Authorization: Bearer &lt;token&gt;</code> with each API call.</li>
 <li>Before the token expires, the client repeats step 1. This flow normally has <a href="https://www.rfc-editor.org/rfc/rfc6749.html#section-4.4.3">no refresh token</a>, because the client can always log in again.</li>
 </ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Client</div><div class="life" style="grid-area: 2 / 2 / 9" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Login server</div><div class="life" style="grid-area: 2 / 4 / 9" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Orders API</div><div class="life" style="grid-area: 2 / 6 / 9" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Client to Login server: </span><span><span class="k-verb">POST</span> /oauth/token with ID, secret and scopes</span></li><li class="own" style="grid-row: 3; grid-column: 3 / 5"><span class="for-readers">Login server: </span><span>check secret, grant type and scopes</span></li><li class="back answer" style="grid-row: 4; grid-column: 2 / 4"><span class="for-readers">Login server to Client: </span><span>access token, Bearer, expires_in</span></li><li class="on" style="grid-row: 5; grid-column: 2 / 6"><span class="for-readers">Client to Orders API: </span><span><span class="k-verb">GET</span> /v1/orders with the token</span></li><li class="back answer" style="grid-row: 6; grid-column: 2 / 6"><span class="for-readers">Orders API to Client: </span><span><span class="k-ok">200</span>, the orders</span></li><li class="own" style="grid-row: 7; grid-column: 1 / 5"><span class="for-readers">Client: </span><span>before the token expires, the client asks for a new one</span></li></ol></div></div></figure>
 <p>A <strong>scope</strong> names one kind of permission. Ours are <code>orders:read</code> and <code>refunds:write</code>. A nightly report needs only the first. Then a bug in the report cannot refund anyone.</p>
 <h3>Worked example</h3>
 <p>The secret is shortened here. Note the form encoding: token endpoints take <code>application/x-www-form-urlencoded</code>, not JSON.</p>
@@ -213,22 +215,22 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
 <tbody>
 <tr>
 <td>Wrong secret or unknown client</td>
-<td><code>401</code></td>
+<td><code class="k-warn">401</code></td>
 <td><code>{"error":"invalid_client"}</code></td>
 </tr>
 <tr>
 <td>Asked for a scope it does not have</td>
-<td><code>400</code></td>
+<td><code class="k-warn">400</code></td>
 <td><code>{"error":"invalid_scope"}</code></td>
 </tr>
 <tr>
 <td>Used <code>grant_type=password</code></td>
-<td><code>400</code></td>
+<td><code class="k-warn">400</code></td>
 <td><code>{"error":"unsupported_grant_type"}</code></td>
 </tr>
 <tr>
 <td>More than 10 requests in 10 seconds</td>
-<td><code>429</code></td>
+<td><code class="k-warn">429</code></td>
 <td><code>{"error":"too_many_requests"}</code>, with <code>Retry-After</code></td>
 </tr>
 </tbody>
@@ -236,10 +238,10 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
 <p>An unknown client and a wrong secret get the same answer. A stranger learns nothing about which names exist.</p>
 <h3>In production</h3>
 <p>Token life is a trade-off. Short tokens limit the damage of a leak. They also mean more logins and a stronger dependence on the login server. We use 60 seconds so that you see many refreshes in one lab. Longer lives are usual: Claude's federation rules allow <a href="https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#federation-rules">60 seconds to 24 hours, with one hour as the default</a>.</p>
-<p>The token request is a <code>POST</code>. Is it safe to retry? Yes. A repeat makes one more token, which changes nothing that matters. This is F1's rule applied with thought: look at the effect, not only at the method.</p>
+<p>The token request is a <code class="k-verb">POST</code>. Is it safe to retry? Yes. A repeat makes one more token, which changes nothing that matters. This is F1's rule applied with thought: look at the effect, not only at the method.</p>
 <p>A stored client secret is still a long-lived secret. RFC 9700 <a href="https://www.rfc-editor.org/rfc/rfc9700.html#section-2.5">recommends</a> that clients prove themselves with a private key that never leaves them. The flow stays the same and only step 1 changes.</p>
 <h3>Check yourself</h3>
-<details><summary>The reporting job has only `orders:read` and sends a refund. Which status, and should the client get a new token?</summary><div><p><code>403</code>. The server knows who it is, and that identity may not do this. A new token would carry the same scopes, so asking for one is pointless.</p></div></details>
+<details><summary>The reporting job has only `orders:read` and sends a refund. Which status, and should the client get a new token?</summary><div><p><code class="k-warn">403</code>. The server knows who it is, and that identity may not do this. A new token would carry the same scopes, so asking for one is pointless.</p></div></details>
 <details><summary>Why does the token response carry `Cache-Control: no-store`?</summary><div><p>A proxy or a browser cache might otherwise keep the response, and the token inside it, on disk. The OAuth standard requires this header on responses that contain tokens.</p></div></details></section>
 <section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. What is inside a token, and what to check</h2>
 <h3>The idea</h3>
@@ -322,10 +324,10 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
 <li><strong>Fetch</strong>, with a few retries, because a repeated login does no harm.</li>
 <li><strong>If it fails, remember that for 5 seconds.</strong> Otherwise the 49 waiting tasks would each try in turn, against a server that is already in trouble.</li>
 </ol>
-<p>Two more habits keep a <code>401</code> away from the user:</p>
+<p>Two more habits keep a <code class="k-warn">401</code> away from the user:</p>
 <ul>
 <li><strong>Refresh early.</strong> We replace a 60-second token after 50 seconds. A token that is valid when you send it could otherwise expire on the way.</li>
-<li><strong>Repeat once after a <code>401</code>.</strong> A token can become invalid before its time, for example when the server changes its signing key. Get a new one and send the request again, <strong>once</strong>. This is safe even for a refund, because a <code>401</code> is given before any work starts. If the second answer is <code>401</code> too, the token was not the problem.</li>
+<li><strong>Repeat once after a <code class="k-warn">401</code>.</strong> A token can become invalid before its time, for example when the server changes its signing key. Get a new one and send the request again, <strong>once</strong>. This is safe even for a refund, because a <code class="k-warn">401</code> is given before any work starts. If the second answer is <code class="k-warn">401</code> too, the token was not the problem.</li>
 </ul>
 <h3>Try it: five requests, one expired token</h3>
 <p>The login server in this picture allows three requests at a time. Choose how the client behaves and step through it.</p>
@@ -354,19 +356,19 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
 <tbody>
 <tr>
 <td>No lock</td>
-<td>30 × <code>200</code>, 90 × <code>429</code></td>
-<td>29 fine, 20 login errors, 1 × <code>503</code></td>
+<td>30 × <code class="k-ok">200</code>, 90 × <code class="k-warn">429</code></td>
+<td>29 fine, 20 login errors, 1 × <code class="k-bad">503</code></td>
 <td>28 s</td>
 </tr>
 <tr>
 <td>Lock and second look</td>
-<td>1 × <code>200</code></td>
-<td>49 fine, 1 × <code>503</code></td>
+<td>1 × <code class="k-ok">200</code></td>
+<td>49 fine, 1 × <code class="k-bad">503</code></td>
 <td>8 s</td>
 </tr>
 </tbody>
 </table></div>
-<p>The one <code>503</code> in each row comes from F1's planned failures. <code>CRMClient</code> tries four times and then gives up. It has nothing to do with the login. Your numbers will vary a little.</p>
+<p>The one <code class="k-bad">503</code> in each row comes from F1's planned failures. <code>CRMClient</code> tries four times and then gives up. It has nothing to do with the login. Your numbers will vary a little.</p>
 <h3>In production</h3>
 <ul>
 <li><strong>One lock covers one process.</strong> Ten copies of your service hold ten tokens and make ten refreshes. That is normally fine. A shared cache in Redis would reduce it, and would also put a live token in one more place.</li>
@@ -389,7 +391,7 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
 <li>The login server sends the browser back to the app with a <strong>code</strong>, which works once and only for a short time.</li>
 <li>The app sends the code and the verifier to the token endpoint. The server hashes the verifier and compares.</li>
 </ol>
-<ol class="turns"><li><b>App</b> creates a verifier, and sends the browser to the login page with the challenge and a random state</li><li><b>Person</b> logs in at the login server and agrees</li><li><b>Login server</b> sends the browser back to the app with a code and the same state</li><li><b>App</b> checks the state, then sends the code and the verifier straight to the login server</li><li><b>Login server</b> hashes the verifier, compares it with the challenge, and returns a token for this person</li></ol>
+<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Person's browser</div><div class="life" style="grid-area: 2 / 2 / 9" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">App</div><div class="life" style="grid-area: 2 / 4 / 9" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Login server</div><div class="life" style="grid-area: 2 / 6 / 9" aria-hidden="true"></div><ol><li class="back" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">App to Person&#x27;s browser: </span><span>go to the login page, with challenge and state</span></li><li class="on" style="grid-row: 3; grid-column: 2 / 6"><span class="for-readers">Person&#x27;s browser to Login server: </span><span>log in and agree</span></li><li class="back answer" style="grid-row: 4; grid-column: 2 / 6"><span class="for-readers">Login server to Person&#x27;s browser: </span><span>go back to the app, with code and state</span></li><li class="on" style="grid-row: 5; grid-column: 2 / 4"><span class="for-readers">Person&#x27;s browser to App: </span><span>code and state</span></li><li class="on" style="grid-row: 6; grid-column: 4 / 6"><span class="for-readers">App to Login server: </span><span>code and verifier</span></li><li class="back answer" style="grid-row: 7; grid-column: 4 / 6"><span class="for-readers">Login server to App: </span><span>access token for this person</span></li></ol></div></div></figure>
 <p>The code travels through the browser, where other software may see it. Without the verifier, which never went through the browser, a stolen code is useless. The random <strong>state</strong> value lets the app check that the answer belongs to a login it started.</p>
 <p>PKCE began as protection for apps that cannot keep a secret, such as phone apps. RFC 9700 now <a href="https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1.1">requires it for those and recommends it for the rest</a>. The same document says that the older password grant <a href="https://www.rfc-editor.org/rfc/rfc9700.html#section-2.4">must not be used</a>.</p>
 <h3>Worked example</h3>
@@ -410,28 +412,28 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
 </thead>
 <tbody>
 <tr>
-<td><code>GET /v1/orders/ord_0001</code> (theirs)</td>
-<td><code>200</code></td>
-<td><code>200</code></td>
+<td><code class="k-verb">GET /v1/orders/ord_0001</code> (theirs)</td>
+<td><code class="k-ok">200</code></td>
+<td><code class="k-ok">200</code></td>
 </tr>
 <tr>
-<td><code>GET /v1/orders/ord_0002</code> (not theirs)</td>
-<td><code>200</code></td>
-<td><code>404</code></td>
+<td><code class="k-verb">GET /v1/orders/ord_0002</code> (not theirs)</td>
+<td><code class="k-ok">200</code></td>
+<td><code class="k-warn">404</code></td>
 </tr>
 <tr>
-<td><code>GET /v1/orders</code></td>
+<td><code class="k-verb">GET /v1/orders</code></td>
 <td>All 250 orders</td>
 <td>Their 13 orders</td>
 </tr>
 <tr>
-<td><code>GET /v1/orders?customer_id=cust_002</code></td>
+<td><code class="k-verb">GET /v1/orders?customer_id=cust_002</code></td>
 <td>That customer's orders</td>
-<td><code>403</code></td>
+<td><code class="k-warn">403</code></td>
 </tr>
 </tbody>
 </table></div>
-<p><code>ord_0002</code> gives <code>404</code> and not <code>403</code>. A <code>403</code> would confirm that the order exists.</p>
+<p><code>ord_0002</code> gives <code class="k-warn">404</code> and not <code class="k-warn">403</code>. A <code class="k-warn">403</code> would confirm that the order exists.</p>
 <h3>In production</h3>
 <p><strong>Whose identity should an agent use?</strong> For a user's data, use the user's token. If a trick in a message makes the model ask for another customer's order, the API refuses, whatever the model believes.</p>
 <p>Sometimes only a service account is available, for example for a nightly job or an old system. Then your own code must compare the user with the record <strong>on every call</strong>. The user's identity comes from your verified session. It never comes from the model, the message or a tool argument.</p>
@@ -698,7 +700,7 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
     <span class="k">return</span> <span class="n">row</span></code></pre></figure>
 <ul>
 <li><strong><code>own_list</code> changes the filter before the query runs.</strong> Reading everything and filtering afterwards would break the page size and would need care in every new route.</li>
-<li><strong>A person who asks for another customer gets <code>403</code>.</strong> Silently returning their own orders instead would answer a different question than the one they asked.</li>
+<li><strong>A person who asks for another customer gets <code class="k-warn">403</code>.</strong> Silently returning their own orders instead would answer a different question than the one they asked.</li>
 </ul>
 <p>The routes then ask for <code>caller: Reader</code> or <code>caller: Refunder</code> and call these two helpers. Nothing else from F1 changes.</p>
 <h3>The token cache</h3>
@@ -752,7 +754,7 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_token</span></code></pre></figure>
 <ul>
 <li><strong><code>_good</code> answers one question</strong>: may I use this token now? It is false when there is no token, when the token is old, and when it is the one the API has just refused.</li>
-<li><strong><code>rejected</code></strong> prevents a second stampede. Fifty requests get <code>401</code> with the same old token. The first one fetches a new token. The other 49 then find a token that differs from the one they complain about, and use it.</li>
+<li><strong><code>rejected</code></strong> prevents a second stampede. Fifty requests get <code class="k-warn">401</code> with the same old token. The first one fetches a new token. The other 49 then find a token that differs from the one they complain about, and use it.</li>
 </ul>
 <figure class="code"><figcaption><span>solution/token_client.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_fetch</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Asking twice only makes a second token, so a retry is safe."""</span>
@@ -793,7 +795,7 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
     <span class="k">raise</span> <span class="n">TokenError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Could not get a token: </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></code></pre></figure>
 <ul>
 <li><strong><code>problem</code> holds a status or an error name.</strong> The secret is never part of a message.</li>
-<li><strong>A <code>401</code> from the login is not retried.</strong> A wrong secret stays wrong, and repeated attempts can lock an account.</li>
+<li><strong>A <code class="k-warn">401</code> from the login is not retried.</strong> A wrong secret stays wrong, and repeated attempts can lock an account.</li>
 <li><strong><code>seconds / 2</code></strong> protects against very short tokens. With <code>expires_in: 8</code> and <code>early=10</code>, the token would otherwise count as old on arrival, and every request would log in.</li>
 </ul>
 <h3>Attaching the token</h3>
@@ -875,12 +877,12 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
 <div class="qa"><h3>8. You find an access token and a client secret in the application logs. What do you do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I treat both as leaked. First I limit the damage: I create a new client secret, roll it out and revoke the old one. The token expires on its own within minutes. If it lives longer, I revoke it or rotate the signing key. Then I check who could read those logs and whether the credentials were used from unusual places. Next I fix the cause, usually a line that logs whole requests or headers, and remove the values from the stored logs. Last, I add a test that runs the login with debug logging and fails if a secret appears.</p><h4>Likely follow-up</h4><p><strong>Why not only delete the log lines?</strong> Copies exist in backups, exports and other people&#x27;s searches. Deleting does not take back what somebody has read. Only revoking does.</p><h4>A weak answer</h4><p>&quot;I delete the logs and tell the team to be careful.&quot;</p><p>The secret still works, and nothing stops the same line from being written tomorrow.</p></div></details></div></section>
 <section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
 <p>Ten questions. Choose an answer to see the explanation.</p>
-<fieldset class="q" data-right="1"><legend>1. A valid token lacks the scope <code>refunds:write</code>. What should the API answer to a refund?</legend><label><input type="radio" name="q1" value="0"> <span><code>401</code></span></label><label><input type="radio" name="q1" value="1"> <span><code>403</code></span></label><label><input type="radio" name="q1" value="2"> <span><code>404</code></span></label><label><input type="radio" name="q1" value="3"> <span><code>429</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> The caller is known, and may not do this. A <code>401</code> would tell the client to get a new token, which would have the same scopes.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>1. A valid token lacks the scope <code>refunds:write</code>. What should the API answer to a refund?</legend><label><input type="radio" name="q1" value="0"> <span><code class="k-warn">401</code></span></label><label><input type="radio" name="q1" value="1"> <span><code class="k-warn">403</code></span></label><label><input type="radio" name="q1" value="2"> <span><code class="k-warn">404</code></span></label><label><input type="radio" name="q1" value="3"> <span><code class="k-warn">429</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> The caller is known, and may not do this. A <code class="k-warn">401</code> would tell the client to get a new token, which would have the same scopes.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>2. Which statement about a signed JWT is true?</legend><label><input type="radio" name="q2" value="0"> <span>Only the server can read its content</span></label><label><input type="radio" name="q2" value="1"> <span>Its content cannot be changed without breaking the signature</span></label><label><input type="radio" name="q2" value="2"> <span>It stays valid until the user logs out</span></label><label><input type="radio" name="q2" value="3"> <span>It must be stored in the database</span></label><p class="why" hidden aria-live="polite"><strong></strong> The signature shows changes. It does not hide anything, and without an extra lookup the token works until <code>exp</code>.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>3. Your API accepts a correctly signed, unexpired token with <code>aud: billing-api</code>. What is wrong?</legend><label><input type="radio" name="q3" value="0"> <span>Nothing, the signature is valid</span></label><label><input type="radio" name="q3" value="1"> <span>The token is too old</span></label><label><input type="radio" name="q3" value="2"> <span>A token meant for another system works on yours</span></label><label><input type="radio" name="q3" value="3"> <span>The scope is missing</span></label><p class="why" hidden aria-live="polite"><strong></strong> The audience names the API the token is for. Without that check, a leak in the billing system opens yours too.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>4. Fifty tasks wait for a lock, and each fetches a token once it gets the lock. How many logins?</legend><label><input type="radio" name="q4" value="0"> <span>1</span></label><label><input type="radio" name="q4" value="1"> <span>2</span></label><label><input type="radio" name="q4" value="2"> <span>10</span></label><label><input type="radio" name="q4" value="3"> <span>50</span></label><p class="why" hidden aria-live="polite"><strong></strong> The lock only puts them in a queue. Each one must look at the cache again after it gets the lock.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>5. Why take the algorithm from your own code and not from the token's header?</legend><label><input type="radio" name="q5" value="0"> <span>The sender controls the header</span></label><label><input type="radio" name="q5" value="1"> <span>The header is encrypted</span></label><label><input type="radio" name="q5" value="2"> <span>It is faster</span></label><label><input type="radio" name="q5" value="3"> <span>Headers have no algorithm field</span></label><p class="why" hidden aria-live="polite"><strong></strong> Whoever writes the token also writes its header. A header that says <code>none</code> would otherwise switch the check off.</p></fieldset>
-<fieldset class="q" data-right="2"><legend>6. A refund <code>POST</code> gets <code>401</code>. The client fetches a new token and sends the refund once more. Is this safe?</legend><label><input type="radio" name="q6" value="0"> <span>No, a <code>POST</code> must never be repeated</span></label><label><input type="radio" name="q6" value="1"> <span>Only on weekdays with low traffic</span></label><label><input type="radio" name="q6" value="2"> <span>Yes, a <code>401</code> is given before any work is done</span></label><label><input type="radio" name="q6" value="3"> <span>Only if the refund is small</span></label><p class="why" hidden aria-live="polite"><strong></strong> The API refused the request at the door, so no refund was made. That differs from a timeout, where the work may be done.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>6. A refund <code class="k-verb">POST</code> gets <code class="k-warn">401</code>. The client fetches a new token and sends the refund once more. Is this safe?</legend><label><input type="radio" name="q6" value="0"> <span>No, a <code class="k-verb">POST</code> must never be repeated</span></label><label><input type="radio" name="q6" value="1"> <span>Only on weekdays with low traffic</span></label><label><input type="radio" name="q6" value="2"> <span>Yes, a <code class="k-warn">401</code> is given before any work is done</span></label><label><input type="radio" name="q6" value="3"> <span>Only if the refund is small</span></label><p class="why" hidden aria-live="polite"><strong></strong> The API refused the request at the door, so no refund was made. That differs from a timeout, where the work may be done.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>7. Where may a client secret appear?</legend><label><input type="radio" name="q7" value="0"> <span>In the URL of the token request</span></label><label><input type="radio" name="q7" value="1"> <span>In the system prompt</span></label><label><input type="radio" name="q7" value="2"> <span>In a debug log, if the log is internal</span></label><label><input type="radio" name="q7" value="3"> <span>In a secret manager and in the <code>Authorization</code> header to the token endpoint</span></label><p class="why" hidden aria-live="polite"><strong></strong> URLs and logs are read by many systems and people, and a prompt can be repeated by the model.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>8. What makes a stolen authorization code useless under PKCE?</legend><label><input type="radio" name="q8" value="0"> <span>It is encrypted</span></label><label><input type="radio" name="q8" value="1"> <span>The thief lacks the verifier</span></label><label><input type="radio" name="q8" value="2"> <span>The code contains the thief's address</span></label><label><input type="radio" name="q8" value="3"> <span>The browser deletes it</span></label><p class="why" hidden aria-live="polite"><strong></strong> The server hashes the verifier it receives and compares it with the challenge from the start of the login.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>9. An agent works for customer A. The model calls a tool with <code>customer_id</code> set to B. What decides whose data is read?</legend><label><input type="radio" name="q9" value="0"> <span>The model's argument</span></label><label><input type="radio" name="q9" value="1"> <span>The last message in the chat</span></label><label><input type="radio" name="q9" value="2"> <span>The identity in the verified session or the user's token</span></label><label><input type="radio" name="q9" value="3"> <span>The system prompt</span></label><p class="why" hidden aria-live="polite"><strong></strong> The model's output is untrusted input. Identity comes from your login code only.</p></fieldset>
@@ -889,14 +891,14 @@ grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
 <section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
 <h3>Key rules</h3>
 <ol>
-<li><code>401</code> means "prove who you are". <code>403</code> means "I know you, and no".</li>
+<li><code class="k-warn">401</code> means "prove who you are". <code class="k-warn">403</code> means "I know you, and no".</li>
 <li>A secret or token works for whoever holds it. Keep both out of code, URLs, logs and prompts.</li>
 <li>Store only hashes of secrets. Allow two at once, so that you can rotate without downtime.</li>
 <li>Send the secret rarely and short-lived tokens often.</li>
 <li>Check the signature, <code>exp</code>, <code>iss</code> and <code>aud</code>. Fix the algorithm and require the claims.</li>
 <li>A JWT is readable by anyone. Signed does not mean secret.</li>
 <li>One refresh for all: quick look, lock, second look, fetch.</li>
-<li>Refresh early, and repeat once after a <code>401</code>.</li>
+<li>Refresh early, and repeat once after a <code class="k-warn">401</code>.</li>
 <li>Close everything by default and list what is open.</li>
 <li>For a user's data, use the user's token. Identity never comes from the model.</li>
 </ol>

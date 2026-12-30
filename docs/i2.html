@@ -103,16 +103,17 @@
 <li>The server paid, and the answer was lost on the way back.</li>
 </ol>
 <p>No setting in the client can tell them apart. A longer timeout makes silence rarer, but it cannot remove it.</p>
-<p>A <code>500</code> is no better. The server may have paid and then crashed while writing the answer. Stripe tells its users to <a href="https://docs.stripe.com/error-low-level">treat the result of a <code>500</code> as indeterminate</a>, which means: you do not know.</p>
+<p>A <code class="k-bad">500</code> is no better. The server may have paid and then crashed while writing the answer. Stripe tells its users to <a href="https://docs.stripe.com/error-low-level">treat the result of a <code class="k-bad">500</code> as indeterminate</a>, which means: you do not know.</p>
 <p><strong>Think of a letter with a cheque.</strong> You post it and hear nothing. Perhaps it was lost, perhaps it was cashed. Sending a second cheque is a gamble. Sending a letter that says "this is about cheque number 17, please cash it if you have not done so yet" is safe, however often you post it.</p>
 <h3>Step by step</h3>
 <ol>
 <li>Sort every result into three groups: done, refused, unknown.</li>
-<li>Done: <code>2xx</code>. Save the result.</li>
-<li>Refused: most <code>4xx</code>. The server understood and said no. Nothing was paid by this request.</li>
-<li>Unknown: a timeout, a broken connection, <code>5xx</code>. For our Orders API we also put <code>429</code> here, after the last attempt, because an earlier attempt may have worked.</li>
+<li>Done: <code class="k-ok">2xx</code>. Save the result.</li>
+<li>Refused: most <code class="k-warn">4xx</code>. The server understood and said no. Nothing was paid by this request.</li>
+<li>Unknown: a timeout, a broken connection, <code class="k-bad">5xx</code>. For our Orders API we also put <code class="k-warn">429</code> here, after the last attempt, because an earlier attempt may have worked.</li>
 <li>Never turn "unknown" into "failed" in a log, in a database, or in a sentence for the customer.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Send the refund</div><p></p></li><li class="ask"><div class="box">What came back?</div><ul><li><b><span class="k-ok">2xx</span></b><span class="box">Done. Save the result</span></li><li><b>most <span class="k-warn">4xx</span></b><span class="box">Refused. Nothing was paid by this request</span></li></ul><p>timeout, lost connection, <span class="k-bad">5xx</span>, last <span class="k-warn">429</span></p></li><li class="do"><div class="box">Unknown. It may be paid</div><p></p></li><li class="do"><div class="box">Say unknown, never failed</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>The client waits 5 seconds. The server pays at once and answers after 10.</p>
 <figure class="code"><figcaption><span>What the client sees</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>orders POST /orders/ord_0001/refunds attempt=1 failed=ReadTimeout giving up</code></pre></figure>
@@ -121,7 +122,7 @@
 <h3>In production</h3>
 <ul>
 <li><code>ConnectTimeout</code> and <code>ConnectError</code> are the friendlier errors: normally, no request was sent. Many teams still treat them like the others, because one rule is easier to keep correct than two.</li>
-<li>A proxy or load balancer can answer <code>502</code> or <code>504</code> for a server that has finished its work.</li>
+<li>A proxy or load balancer can answer <code class="k-bad">502</code> or <code class="k-bad">504</code> for a server that has finished its work.</li>
 <li>Count unknown outcomes as their own number. If they go up, a server is slow or a timeout is too short.</li>
 </ul>
 <h3>Check yourself</h3>
@@ -177,7 +178,7 @@ Idempotency-Key: 9f1c2b7e...
 <td>Ticket and order</td>
 <td>1</td>
 <td>1</td>
-<td>1, and <code>422</code> for the second</td>
+<td>1, and <code class="k-warn">422</code> for the second</td>
 </tr>
 </tbody>
 </table></div>
@@ -221,16 +222,17 @@ Idempotency-Key: 9f1c2b7e...
 <li>Start a transaction that lets only one writer in. In SQLite, that is <a href="https://www.sqlite.org/lang_transaction.html"><code>BEGIN IMMEDIATE</code></a>.</li>
 <li>Look for the key.</li>
 <li>Known key, same request: send the saved answer. Stop.</li>
-<li>Known key, different request: refuse with <code>422</code>. Stop.</li>
+<li>Known key, different request: refuse with <code class="k-warn">422</code>. Stop.</li>
 <li>New key: check the order, save the refund, save the key with the answer.</li>
 <li>Commit. Only now send the answer.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">BEGIN IMMEDIATE: one writer at a time</div><p></p></li><li class="ask"><div class="box">Is the key known?</div><ul><li><b>yes, same request</b><span class="box">Send the saved answer</span></li><li><b>yes, another request</b><span class="box">Refuse with <span class="k-warn">422</span></span></li></ul><p>no</p></li><li class="do"><div class="box">Check the order</div><p></p></li><li class="do"><div class="box">Save the refund, the key and the answer</div><p></p></li><li class="do"><div class="box">Commit</div><p></p></li><li class="do"><div class="box">Send the answer</div></li></ol></figure>
 <h3>Worked example</h3>
 <figure class="code"><figcaption><span>Four requests, one after the other</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>key k1, amount 510   -&gt;  201  ref_a1   (the order cost 510, nothing is left now)
 key k1, amount 510   -&gt;  201  ref_a1   Idempotent-Replayed: true
 key k1, amount 200   -&gt;  422  already used for a different request
 key k2, amount 510   -&gt;  409  Only 0 left to refund</code></pre></figure>
-<p>Look at the second line. The order has nothing left, and the answer is still <code>201</code>. This is why the key comes <strong>before</strong> the check of the amount. In the other order, a customer who was paid in full would cause the error "Only 0 left", and your program would report a failed refund that has worked.</p>
+<p>Look at the second line. The order has nothing left, and the answer is still <code class="k-ok">201</code>. This is why the key comes <strong>before</strong> the check of the amount. In the other order, a customer who was paid in full would cause the error "Only 0 left", and your program would report a failed refund that has worked.</p>
 <h3>Which status codes?</h3>
 <p>There is no finished standard for this header. An <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">IETF draft</a> (version 09, November 2026) suggests:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -244,17 +246,17 @@ key k2, amount 510   -&gt;  409  Only 0 left to refund</code></pre></figure>
 <tbody>
 <tr>
 <td>The key is required and missing</td>
-<td><code>400</code></td>
+<td><code class="k-warn">400</code></td>
 <td>Not required, because old programs still call without one</td>
 </tr>
 <tr>
 <td>Same key, different content</td>
-<td><code>422</code></td>
-<td><code>422</code></td>
+<td><code class="k-warn">422</code></td>
+<td><code class="k-warn">422</code></td>
 </tr>
 <tr>
 <td>Same key, and the first request is still running</td>
-<td><code>409</code></td>
+<td><code class="k-warn">409</code></td>
 <td>Waits for the first one, then sends its answer</td>
 </tr>
 </tbody>
@@ -263,7 +265,7 @@ key k2, amount 510   -&gt;  409  Only 0 left to refund</code></pre></figure>
 <h3>In production</h3>
 <ul>
 <li><strong>A key belongs to one caller.</strong> We save it together with the login. Otherwise one program could read the answers of another by guessing keys.</li>
-<li><strong>Remember successes. Think about the rest.</strong> We do not save a <code>409</code>, so a refund that was refused can work later. Stripe's v1 API saves the first result <a href="https://docs.stripe.com/api/idempotent_requests">including a <code>500</code></a>. Both are possible, and the client has to know which.</li>
+<li><strong>Remember successes. Think about the rest.</strong> We do not save a <code class="k-warn">409</code>, so a refund that was refused can work later. Stripe's v1 API saves the first result <a href="https://docs.stripe.com/api/idempotent_requests">including a <code class="k-bad">500</code></a>. Both are possible, and the client has to know which.</li>
 <li><strong>Keys have an end.</strong> Stripe may delete them after 24 hours. After that, the same key is a new payment. Keep yours longer than the longest time after which a ticket can be worked on again. Our lab never deletes any.</li>
 <li><strong>One transaction needs one database.</strong> If the payment is in another system, you cannot save both together. The challenge is about this case.</li>
 </ul>
@@ -272,18 +274,19 @@ key k2, amount 510   -&gt;  409  Only 0 left to refund</code></pre></figure>
 <details><summary>Why 422 for another amount, and not simply the old answer?</summary><div><p>The caller believes that 200 was paid. An old answer about 100 could be overlooked, and the two systems would disagree without anybody noticing. The error makes the contradiction visible.</p></div></details></section>
 <section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Repeat politely, and only what is safe</h2>
 <h3>The idea</h3>
-<p>Two questions come before each repeat. <strong>May I?</strong> A <code>GET</code> changes nothing and can be repeated. A <code>POST</code> can only be repeated with a key that the server honours. The HTTP standard says that a client <a href="https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2">should not automatically repeat</a> a request that is not idempotent, unless it knows that it is safe.</p>
+<p>Two questions come before each repeat. <strong>May I?</strong> A <code class="k-verb">GET</code> changes nothing and can be repeated. A <code class="k-verb">POST</code> can only be repeated with a key that the server honours. The HTTP standard says that a client <a href="https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2">should not automatically repeat</a> a request that is not idempotent, unless it knows that it is safe.</p>
 <p><strong>When?</strong> If a server is overloaded and a thousand clients all repeat after exactly one second, the next wave is as high as the first. So the waiting time grows (backoff), and it contains chance (jitter). In a <a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">simulation by AWS</a>, waiting without jitter was the clear loser.</p>
 <p><strong>Think of a busy phone line.</strong> If everybody who hears the busy tone calls again after ten seconds, it is busy again. If one calls after three seconds and another after nine, people get through.</p>
 <h3>Step by step</h3>
 <ol>
-<li>Clear no (<code>400</code>, <code>403</code>, <code>404</code>, <code>409</code>, <code>422</code>): stop. The same question gets the same answer.</li>
-<li>No key and not a <code>GET</code>: stop, even after a timeout.</li>
+<li>Clear no (<code class="k-warn">400</code>, <code class="k-warn">403</code>, <code class="k-warn">404</code>, <code class="k-warn">409</code>, <code class="k-warn">422</code>): stop. The same question gets the same answer.</li>
+<li>No key and not a <code class="k-verb">GET</code>: stop, even after a timeout.</li>
 <li>Otherwise wait for a random time between 0 and a limit. The limit doubles: 0.5, 1, 2, 4, then always 8 seconds.</li>
 <li>If the server sent <code>Retry-After</code>, wait at least that long, plus the random part.</li>
 <li>If that is more than 30 seconds, give up now. A program that sleeps for an hour helps nobody, and one that comes back too early makes things worse.</li>
 <li>After four attempts, give up and raise the last error.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">The request failed</div><p></p></li><li class="ask"><div class="box">A clear no?</div><ul><li><b>yes: <span class="k-warn">400</span>, <span class="k-warn">403</span>, <span class="k-warn">404</span>, <span class="k-warn">409</span>, <span class="k-warn">422</span></b><span class="box">Stop</span></li></ul><p>no</p></li><li class="ask"><div class="box">A <span class="k-verb">GET</span>, or a key?</div><ul><li><b>no</b><span class="box">Stop, even after a timeout</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Four attempts made?</div><ul><li><b>yes</b><span class="box">Raise the last error</span></li></ul><p>no</p></li><li class="ask"><div class="box">Wait longer than 30 seconds?</div><ul><li><b>yes</b><span class="box">Give up now</span></li></ul><p>no</p></li><li class="do"><div class="box">Wait for a random time, then repeat</div></li></ol></figure>
 <h3>Worked example</h3>
 <figure class="code"><figcaption><span>The answer is lost once</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>orders POST /orders/ord_0041/refunds attempt=1 failed=ReadTimeout again in 0.4 s
 ref_c7220ae01af4: INR 100 for ord_0041
@@ -297,7 +300,7 @@ refunded in total: INR 100</code></pre></figure>
 <li>One log line per attempt is worth its space. "It worked at the third attempt, each day at nine" is a warning that you want to see.</li>
 </ul>
 <h3>Check yourself</h3>
-<details><summary>You call a payment service that has no idempotency keys. It answers 503. May the client repeat?</summary><div><p>No. The service may have paid. Ask it first, for example with a <code>GET</code> for your own reference. If you cannot ask, a person has to look.</p></div></details>
+<details><summary>You call a payment service that has no idempotency keys. It answers 503. May the client repeat?</summary><div><p>No. The service may have paid. Ask it first, for example with a <code class="k-verb">GET</code> for your own reference. If you cannot ask, a person has to look.</p></div></details>
 <details><summary>Why does the random time start at 0 and not at half the limit?</summary><div><p>The purpose is to spread the clients over the whole time. AWS calls this full jitter, and in its simulation it needed the least work. The price is that a single client sometimes comes back at once.</p></div></details></section>
 <section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. A tool that writes</h2>
 <h3>The idea</h3>
@@ -315,6 +318,7 @@ refunded in total: INR 100</code></pre></figure>
 <li>After an unknown outcome, do not run the other calls of the turn. Each still gets its <code>tool_result</code>: "Not executed".</li>
 <li>Report unknown calls to the program around the agent. It must not close the ticket.</li>
 </ol>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Claude asks for several tools</div><p></p></li><li class="ask"><div class="box">Does one of them write?</div><ul><li><b>no</b><span class="box">Run them together</span></li></ul><p>yes</p></li><li class="do"><div class="box">Run them one by one, in order</div><p></p></li><li class="ask"><div class="box">How did the write end?</div><ul><li><b>done</b><span class="box">Go on with the next call</span></li><li><b>refused</b><span class="box">ToolError: nothing was paid, because</span></li></ul><p>unknown</p></li><li class="do"><div class="box">Neither worked nor failed. Skip the rest</div><p></p></li><li class="do"><div class="box">Report it. The ticket stays open</div></li></ol></figure>
 <h3>Worked example</h3>
 <figure class="code"><figcaption><span>A lost answer, and only one attempt allowed</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>  get_order {"order_id": "ord_0121"}: ok
   refund_order {"order_id": "ord_0121", "amount_inr": 100}: It is not known whether this worked. ...
@@ -501,7 +505,7 @@ I could not confirm the refund for order ord_0121. A colleague will check it.</c
 <li><code>earlier_answer</code> runs before <code>pay</code>. That is the order from lesson 3.</li>
 <li>An <code>HTTPException</code> from <code>pay</code> leads to <code>ROLLBACK</code>. Neither a refund nor a key is saved, so the same key can be used again later.</li>
 <li><code>except BaseException</code> also catches the end of the program. The transaction must not stay open.</li>
-<li><strong>What breaks:</strong> plain <code>BEGIN</code> lets two requests read at the same time. Both see "no such key". SQLite then stops one of them with "database is locked", and the caller gets a <code>500</code> where a replay was possible.</li>
+<li><strong>What breaks:</strong> plain <code>BEGIN</code> lets two requests read at the same time. Both see "no such key". SQLite then stops one of them with "database is locked", and the caller gets a <code class="k-bad">500</code> where a replay was possible.</li>
 </ul>
 <h3>What the loop knows</h3>
 <figure class="code"><figcaption><span>solution/agent.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">UNFINISHED</span> <span class="o">=</span> <span class="s2">"The run ended before this call was finished."</span>
@@ -597,7 +601,7 @@ I could not confirm the refund for order ord_0121. A colleague will check it.</c
     <span class="k">return</span> <span class="n">results</span></code></pre></figure>
 <ul>
 <li>A turn that only reads runs as in I1.</li>
-<li>The rest of the calls get <code>NOT_RUN</code>. If you left them out, the API would answer <code>400</code>, because each <code>tool_use</code> needs a result.</li>
+<li>The rest of the calls get <code>NOT_RUN</code>. If you left them out, the API would answer <code class="k-warn">400</code>, because each <code>tool_use</code> needs a result.</li>
 </ul>
 <h3>The refund tool</h3>
 <figure class="code"><figcaption><span>solution/refund_tools.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">SYSTEM</span> <span class="o">=</span> <span class="s2">"""You handle one support ticket of a customer of an online shop.</span>
@@ -653,8 +657,8 @@ I could not confirm the refund for order ord_0121. A colleague will check it.</c
     <span class="k">return</span> <span class="n">Tool</span><span class="p">(</span><span class="s2">"refund_order"</span><span class="p">,</span> <span class="n">REFUND_ORDER</span><span class="p">,</span> <span class="n">RefundOrder</span><span class="p">,</span> <span class="n">refund_order</span><span class="p">,</span> <span class="n">writes</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code></pre></figure>
 <ul>
 <li>There are three zones. Before the payment, each problem means "nothing was paid", and the text can say so. The payment itself can end in silence. After it, there is only the short result.</li>
-<li><code>raise</code> without a text sends <code>429</code>, <code>5xx</code> and timeouts to the loop, which answers with <code>UNKNOWN</code>.</li>
-<li>The <code>409</code> text does not repeat the numbers from the API. Claude can look them up.</li>
+<li><code>raise</code> without a text sends <code class="k-warn">429</code>, <code class="k-bad">5xx</code> and timeouts to the loop, which answers with <code>UNKNOWN</code>.</li>
+<li>The <code class="k-warn">409</code> text does not repeat the numbers from the API. Claude can look them up.</li>
 <li><strong>What breaks:</strong> put the check of the owner into the same <code>try</code> as the payment, and a failed lookup becomes "unknown". A colleague then searches for a refund that was never started.</li>
 </ul>
 <figure class="code"><figcaption><span>solution/refund_tools.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">resolve</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">AsyncAnthropic</span><span class="p">,</span> <span class="n">orders</span><span class="p">:</span> <span class="n">CRMClient</span><span class="p">,</span> <span class="n">customer_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">ticket</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
@@ -710,11 +714,11 @@ I could not confirm the refund for order ord_0121. A colleague will check it.</c
 <section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
 <fieldset class="q" data-right="2"><legend>1. A POST that creates a refund ends with <code>ReadTimeout</code>. What do you know?</legend><label><input type="radio" name="q1" value="0"> <span>The refund failed</span></label><label><input type="radio" name="q1" value="1"> <span>The refund was paid</span></label><label><input type="radio" name="q1" value="2"> <span>Nothing about the refund</span></label><label><input type="radio" name="q1" value="3"> <span>The server is down</span></label><p class="why" hidden aria-live="polite"><strong></strong> The client got no answer in time. The refund may be missing, still running, or paid.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>2. Which key is right for "one refund for each order in a ticket"?</legend><label><input type="radio" name="q2" value="0"> <span>A hash of tenant, ticket, action and order</span></label><label><input type="radio" name="q2" value="1"> <span><code>uuid4()</code> in the retry loop</span></label><label><input type="radio" name="q2" value="2"> <span>The <code>tool_use_id</code></span></label><label><input type="radio" name="q2" value="3"> <span>A hash of ticket and current time</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only these facts are the same in each attempt and in each later run.</p></fieldset>
-<fieldset class="q" data-right="3"><legend>3. Why is the amount not part of the key in this module?</legend><label><input type="radio" name="q3" value="0"> <span>Amounts are secret</span></label><label><input type="radio" name="q3" value="1"> <span>Numbers cannot be hashed</span></label><label><input type="radio" name="q3" value="2"> <span>It would make the key too long</span></label><label><input type="radio" name="q3" value="3"> <span>A second run with another amount would be a new refund</span></label><p class="why" hidden aria-live="polite"><strong></strong> Without it, the server finds a known key with different content and answers <code>422</code>.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>3. Why is the amount not part of the key in this module?</legend><label><input type="radio" name="q3" value="0"> <span>Amounts are secret</span></label><label><input type="radio" name="q3" value="1"> <span>Numbers cannot be hashed</span></label><label><input type="radio" name="q3" value="2"> <span>It would make the key too long</span></label><label><input type="radio" name="q3" value="3"> <span>A second run with another amount would be a new refund</span></label><p class="why" hidden aria-live="polite"><strong></strong> Without it, the server finds a known key with different content and answers <code class="k-warn">422</code>.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>4. The server saves the refund, commits, and then saves the key. What can go wrong?</legend><label><input type="radio" name="q4" value="0"> <span>Nothing, both are saved</span></label><label><input type="radio" name="q4" value="1"> <span>A crash between the two leaves a refund without a key, and the next request pays again</span></label><label><input type="radio" name="q4" value="2"> <span>The key is saved twice</span></label><label><input type="radio" name="q4" value="3"> <span>The client gets the wrong status</span></label><p class="why" hidden aria-live="polite"><strong></strong> Both have to be in one transaction. You produced this failure yourself in the section Break it on purpose.</p></fieldset>
-<fieldset class="q" data-right="0"><legend>5. An order was refunded in full. The same request comes again with the same key. What is the right answer?</legend><label><input type="radio" name="q5" value="0"> <span>The first answer again, <code>201</code></span></label><label><input type="radio" name="q5" value="1"> <span><code>409</code>, nothing is left</span></label><label><input type="radio" name="q5" value="2"> <span><code>404</code></span></label><label><input type="radio" name="q5" value="3"> <span><code>500</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> The key is checked before the business rules. A <code>409</code> would report a failure for a refund that worked.</p></fieldset>
-<fieldset class="q" data-right="2"><legend>6. Which request may the client repeat automatically after a <code>503</code>?</legend><label><input type="radio" name="q6" value="0"> <span>Any POST</span></label><label><input type="radio" name="q6" value="1"> <span>A POST without a key, but only once</span></label><label><input type="radio" name="q6" value="2"> <span>A POST with a key that the server honours</span></label><label><input type="radio" name="q6" value="3"> <span>None</span></label><p class="why" hidden aria-live="polite"><strong></strong> The key makes the repeat recognisable. Without it, a <code>503</code> can hide a payment that worked.</p></fieldset>
-<fieldset class="q" data-right="3"><legend>7. The server answers <code>429</code> with <code>Retry-After: 3600</code>. What does our client do?</legend><label><input type="radio" name="q7" value="0"> <span>It waits for one hour</span></label><label><input type="radio" name="q7" value="1"> <span>It ignores the header and repeats at once</span></label><label><input type="radio" name="q7" value="2"> <span>It repeats after 8 seconds</span></label><label><input type="radio" name="q7" value="3"> <span>It gives up now, and the ticket stays open</span></label><p class="why" hidden aria-live="polite"><strong></strong> More than 30 seconds is too long for a waiting program, and a repeat before the hour is over would be impolite and useless.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>5. An order was refunded in full. The same request comes again with the same key. What is the right answer?</legend><label><input type="radio" name="q5" value="0"> <span>The first answer again, <code class="k-ok">201</code></span></label><label><input type="radio" name="q5" value="1"> <span><code class="k-warn">409</code>, nothing is left</span></label><label><input type="radio" name="q5" value="2"> <span><code class="k-warn">404</code></span></label><label><input type="radio" name="q5" value="3"> <span><code class="k-bad">500</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> The key is checked before the business rules. A <code class="k-warn">409</code> would report a failure for a refund that worked.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>6. Which request may the client repeat automatically after a <code class="k-bad">503</code>?</legend><label><input type="radio" name="q6" value="0"> <span>Any POST</span></label><label><input type="radio" name="q6" value="1"> <span>A POST without a key, but only once</span></label><label><input type="radio" name="q6" value="2"> <span>A POST with a key that the server honours</span></label><label><input type="radio" name="q6" value="3"> <span>None</span></label><p class="why" hidden aria-live="polite"><strong></strong> The key makes the repeat recognisable. Without it, a <code class="k-bad">503</code> can hide a payment that worked.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>7. The server answers <code class="k-warn">429</code> with <code>Retry-After: 3600</code>. What does our client do?</legend><label><input type="radio" name="q7" value="0"> <span>It waits for one hour</span></label><label><input type="radio" name="q7" value="1"> <span>It ignores the header and repeats at once</span></label><label><input type="radio" name="q7" value="2"> <span>It repeats after 8 seconds</span></label><label><input type="radio" name="q7" value="3"> <span>It gives up now, and the ticket stays open</span></label><p class="why" hidden aria-live="polite"><strong></strong> More than 30 seconds is too long for a waiting program, and a repeat before the hour is over would be impolite and useless.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>8. Claude asks for three refunds in one turn. The first ends in a timeout. What happens to the others?</legend><label><input type="radio" name="q8" value="0"> <span>They run at the same time</span></label><label><input type="radio" name="q8" value="1"> <span>They are not run, and each gets a <code>tool_result</code> that says so</span></label><label><input type="radio" name="q8" value="2"> <span>They are left out of the next message</span></label><label><input type="radio" name="q8" value="3"> <span>They run after a pause</span></label><p class="why" hidden aria-live="polite"><strong></strong> While one outcome is unknown, no more money should move. Each <code>tool_use</code> still needs its result.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>9. What should Claude read after a refund with an unknown outcome?</legend><label><input type="radio" name="q9" value="0"> <span>"The refund failed"</span></label><label><input type="radio" name="q9" value="1"> <span>The text of the exception</span></label><label><input type="radio" name="q9" value="2"> <span>"It is not known whether this worked", and what to tell the customer</span></label><label><input type="radio" name="q9" value="3"> <span>Nothing</span></label><p class="why" hidden aria-live="polite"><strong></strong> "Failed" leads to a second request by the customer. In the lab, this one sentence caused a double refund.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>10. A bank has no idempotency keys. Your table says <code>pending</code>, and the bank shows no payment. What now?</legend><label><input type="radio" name="q10" value="0"> <span>Do not send again. Ask later, or call a person</span></label><label><input type="radio" name="q10" value="1"> <span>Send again, because the bank shows nothing</span></label><label><input type="radio" name="q10" value="2"> <span>Mark it as refused</span></label><label><input type="radio" name="q10" value="3"> <span>Delete the row and start again</span></label><p class="why" hidden aria-live="polite"><strong></strong> The first request may still be on its way. "Not visible" is no proof that it was not paid.</p></fieldset>
@@ -727,8 +731,8 @@ I could not confirm the refund for order ord_0121. A colleague will check it.</c
 <li>Nothing random, no time and no <code>tool_use_id</code> in the key. The amount is compared, not hashed into it.</li>
 <li>The server saves the key and the payment in one transaction.</li>
 <li>The key is checked before all business rules.</li>
-<li>Same key and same request: the first answer again. Same key and other content: <code>422</code>.</li>
-<li>Repeat a <code>GET</code>, or a <code>POST</code> with a key that the server honours. Nothing else.</li>
+<li>Same key and same request: the first answer again. Same key and other content: <code class="k-warn">422</code>.</li>
+<li>Repeat a <code class="k-verb">GET</code>, or a <code class="k-verb">POST</code> with a key that the server honours. Nothing else.</li>
 <li>Wait longer each time, with a random part, and respect <code>Retry-After</code>.</li>
 <li>Tools that write run one after the other, and stop after an unknown outcome.</li>
 <li>Identity, ticket, owner and limit come from code. Claude proposes within these borders.</li>
@@ -743,27 +747,27 @@ I could not confirm the refund for order ord_0121. A colleague will check it.</c
 </thead>
 <tbody>
 <tr>
-<td><code>201</code>, new or replayed</td>
+<td><code class="k-ok">201</code>, new or replayed</td>
 <td>Done. Save the refund ID</td>
 </tr>
 <tr>
-<td><code>400</code>, <code>403</code>, <code>404</code>, <code>409</code>, <code>422</code></td>
+<td><code class="k-warn">400</code>, <code class="k-warn">403</code>, <code class="k-warn">404</code>, <code class="k-warn">409</code>, <code class="k-warn">422</code></td>
 <td>Refused. Do not repeat. Tell Claude that nothing was paid</td>
 </tr>
 <tr>
-<td>Timeout, broken connection, <code>5xx</code>, with a key</td>
+<td>Timeout, broken connection, <code class="k-bad">5xx</code>, with a key</td>
 <td>Repeat with the same key</td>
 </tr>
 <tr>
 <td>The same, without a key</td>
-<td>Do not repeat. Ask with <code>GET</code>, or call a person</td>
+<td>Do not repeat. Ask with <code class="k-verb">GET</code>, or call a person</td>
 </tr>
 <tr>
-<td><code>429</code> with <code>Retry-After</code> up to 30</td>
+<td><code class="k-warn">429</code> with <code>Retry-After</code> up to 30</td>
 <td>Wait that long plus jitter, then repeat</td>
 </tr>
 <tr>
-<td><code>429</code> with a longer time</td>
+<td><code class="k-warn">429</code> with a longer time</td>
 <td>Give up for now. Leave the ticket open</td>
 </tr>
 <tr>

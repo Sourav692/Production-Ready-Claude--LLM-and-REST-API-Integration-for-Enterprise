@@ -354,6 +354,18 @@ One `429` is different. When your organisation has reached its [spend limit](htt
 
 Is it safe to repeat a `POST` here? In F1 you learned to repeat only safe requests. This one changes nothing in your systems. A repeat costs money and does no other harm. That changes in module I1, when an answer can trigger a refund. The call to Claude may be repeated. The refund may not, unless it has an idempotency key.
 
+```mermaid
+flowchart TD
+  A["Call Claude"] --> B{"Did it work?"}
+  B -->|no| C{"Can a repeat help?"}
+  B -->|yes| W["Use the answer"]
+  C -->|yes: 429, 5xx, no answer| D{"Attempts left?"}
+  C -->|no: 400, 401, 403, 404| X["Our fault. A person looks"]
+  D -->|no, three attempts are over| E["Tell the user: try again in a minute"]
+  D -->|yes| Y["The SDK waits and repeats"]
+  Y --> B
+```
+
 ### Worked example
 
 Two overloaded replies, then a good one:

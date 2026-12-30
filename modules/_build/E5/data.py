@@ -99,5 +99,3 @@ The MCP server of this example offers `get_order` and `refund_order`, and `allow
 | Write a new file | refused | **runs** | **runs** | no such tool | no such tool |
 
 With `disallowed_tools=["mcp__orders__refund_order"]`, `refund_order` disappears from the request in every column. With an empty `allowed_tools`, `get_order` runs only in the two `bypassPermissions` columns.'''}
-
-TURNS = []

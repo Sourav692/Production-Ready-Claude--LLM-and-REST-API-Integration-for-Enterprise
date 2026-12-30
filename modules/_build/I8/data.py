@@ -95,5 +95,3 @@ What happens if one rule is missing. Yesterday's file is already loaded, and tod
 | Our import dies in the middle | One transaction | Two rows and the note "seen", for ever | 2 of 4 wrong, "as of today" |
 | Yesterday's file arrives after today's | An old file never replaces newer rows | Two old states | 2 of 4 wrong, "as of today" |
 | Any of these | None | All rows, or the state of yesterday | All right for their date |'''}
-
-TURNS = []

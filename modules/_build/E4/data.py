@@ -94,5 +94,3 @@ The set has 60 English, 20 Hindi and 20 Hinglish tickets, and a number of Bengal
 | v2 | 3, 12 or 60 | 3, 11 or 55 | 94% to 96% | released, right | released, right |
 | v3 | 3 | 2, 21% to 94% | 90% | **released, a mistake** | blocked because of Hinglish |
 | v3 | 12 or 60 | 6 or 30 | 87% or 76% | blocked | blocked |'''}
-
-TURNS = []

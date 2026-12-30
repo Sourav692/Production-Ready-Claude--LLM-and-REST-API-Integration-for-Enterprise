@@ -130,10 +130,3 @@ Total refunded for every combination (the second attempt always gets through):
 
 Offset asks for "rows 4 to 6 of whatever the list is now". The cursor asks for "the three after order 8". The cursor does not see order 11 either, because 11 sorts above the place it has already passed.''',
 }
-
-TURNS = [
- ("Agent A", "reads order ord_0004 and gets <code>open</code> with ETag <code>\"d2ae\"</code>"),
- ("Agent B", "reads the same order and gets the same ETag"),
- ("Agent A", "sends <code>PATCH</code> to <code>shipped</code> with <code>If-Match: \"d2ae\"</code> and gets <code>200</code> with a new ETag <code>\"78f4\"</code>"),
- ("Agent B", "sends <code>PATCH</code> to <code>cancelled</code> with <code>If-Match: \"d2ae\"</code> and gets <code>412</code>: read it again"),
-]

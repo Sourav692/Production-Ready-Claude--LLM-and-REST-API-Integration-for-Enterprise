@@ -62,6 +62,15 @@ Rotation in detail:
 | 3. Check in the logs that nobody uses the old one | Works | Works |
 | 4. Remove the old secret | Refused | Works |
 
+```mermaid
+flowchart TD
+  A["Create the new secret"] --> B["Give it to every running copy"]
+  B --> C{"Does a log still show the old one?"}
+  C -->|no| D["Remove the old secret"]
+  C -->|yes| X["Find that client"]
+  X --> B
+```
+
 If the server allows only one secret, step 1 breaks every client that has not been updated yet.
 
 ### Worked example
@@ -114,6 +123,19 @@ When both sides are programs and no person is involved, this is the **client cre
 3. The server returns an access token, its type `Bearer`, and `expires_in` in seconds.
 4. The client sends `Authorization: Bearer <token>` with each API call.
 5. Before the token expires, the client repeats step 1. This flow normally has [no refresh token](https://www.rfc-editor.org/rfc/rfc6749.html#section-4.4.3), because the client can always log in again.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant L as Login server
+  participant A as Orders API
+  C->>L: POST /oauth/token with ID, secret and scopes
+  L->>L: check secret, grant type and scopes
+  L-->>C: access token, Bearer, expires_in
+  C->>A: GET /v1/orders with the token
+  A-->>C: 200, the orders
+  Note over C,L: before the token expires, the client asks for a new one
+```
 
 A **scope** names one kind of permission. Ours are `orders:read` and `refunds:write`. A nightly report needs only the first. Then a bug in the report cannot refund anyone.
 

@@ -6,7 +6,8 @@
 @import url("./base.css");
 :root {
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
-  --color-good: var(--color-success); --color-rule-2: var(--color-muted); --color-sheet: var(--color-paper-2); --container: 1280px;
+  --code-name: var(--color-accent); --code-verb: oklch(46% 0.17 335); --code-warn: oklch(47% 0.1 65); --code-bad: oklch(47% 0.18 27); --font-diagram: var(--font-body);
+  --color-good: oklch(44% 0.12 150); --color-rule-2: var(--color-muted); --color-sheet: var(--color-paper-2); --container: 1280px;
 }
 body { font-size: 1.0625rem; line-height: 1.6; }
 b, strong { font-weight: 600; }
@@ -85,7 +86,7 @@ article details { margin-top: var(--space-xs); background: var(--color-paper-2);
 article .rows { list-style: none; margin: var(--space-xs) 0 0; padding: 0; } article .rows li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-xs); margin: 0 0 var(--space-3xs); min-height: 34px; padding: 0 var(--space-sm); font-size: 0.9375rem; line-height: 1.25; }
 .rows li.read { background: var(--color-paper); } .rows li.twice, .rows li.missed { background: var(--color-mark); color: var(--color-mark-ink); }
 
-.lab-field { padding-block: var(--space-3xl); } .lab-field .container { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xl) var(--gap-columns); } .lab-field p { margin-top: var(--space-md); } .lab-field h2 + p { margin-top: var(--space-lg); }
+.lab-field :not(pre) > code { background: none; color: inherit; } .lab-field { padding-block: var(--space-3xl); } .lab-field .container { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xl) var(--gap-columns); } .lab-field p { margin-top: var(--space-md); } .lab-field h2 + p { margin-top: var(--space-lg); }
 .lab-field ol, .lab-field ul { margin: var(--space-md) 0 var(--space-xl); padding-left: 1.3em; } .lab-field li + li { margin-top: var(--space-xs); } .url { font-size: 0.9375rem; overflow-wrap: anywhere; }
 .near { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); padding-top: var(--space-2xl); } .near a { text-decoration: none; } .near a + a, .near span + a { text-align: end; } .near a span { display: block; color: var(--color-muted); } .near b { font: 700 var(--text-xl)/1.2 var(--font-display); letter-spacing: -0.02em; } .near a:hover b { color: var(--color-mark); text-decoration: underline; }
 
