@@ -543,10 +543,23 @@ This is the complete lab solution in the order it appears in `orders_api.py`. Re
 
 ### Version 1
 
+Version 1 and version 2 are two contracts of the same API, `/v1` and `/v2`. One server runs both at the same time. They differ in how they show money:
+
+| | Version 1 | Version 2 |
+|---|---|---|
+| Read one order | `GET /v1/orders/ord_0001` | `GET /v2/orders/ord_0001` |
+| `amount` | `510` | `{"value":510,"currency":"INR"}` |
+| Refund route | Yes | Not yet |
+| Planned end | 31 December 2027 | None |
+
+Version 1 still works, but the server announces that it will be switched off. New clients should start on version 2, and existing clients should move to it.
+
 @@code solution/orders_api.py#v1
 
 - **`response_model`** is an allow-list for output. If someone adds an `internal_notes` column later, it will not leak into the response.
-- **`v1_is_ending`** is attached to the two read routes, which have a v2 replacement. The refund route has none yet, and telling clients to leave with nowhere to go would be wrong. The mock keeps v1 running for the whole course.
+- **`v1_is_ending`** adds the announcement to every successful v1 read, as two headers. `Deprecation` holds a Unix timestamp, here 1 January 2027: from then on, v1 is discouraged. `Sunset` says when v1 is expected to stop.
+- **The headers are only a notice.** No code switches v1 off on that date. Someone has to remove the routes. The mock keeps v1 running for the whole course.
+- **The refund route does not get the headers.** It has no v2 replacement yet, and telling clients to leave with nowhere to go would be wrong. Clients of v2 still send refunds to `/v1/orders/{order_id}/refunds`.
 
 ### Refunds
 
@@ -559,9 +572,11 @@ This is the complete lab solution in the order it appears in `orders_api.py`. Re
 
 ### Version 2
 
+This is the version to use now, and it has no planned end. It exists because `"amount": 510` does not say which currency it means. Turning the number into an object would break every client that calculates with `amount`, so the new shape gets its own address and old clients keep working on `/v1`.
+
 @@code solution/orders_api.py#v2
 
-`to_v2` is the only new logic. Reading, filtering and paging are shared with v1.
+`to_v2` is the only new logic. It wraps each amount in `Money`. Reading, filtering and paging are shared with v1.
 
 ### A client that survives
 

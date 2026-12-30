@@ -958,6 +958,39 @@ x-request-id: ticket-42
 <li><strong><code>decode_cursor</code></strong> treats the cursor as hostile input. Bad Base64, bad JSON and wrong types all become <code class="k-warn">422</code>. Without this they would be a <code class="k-bad">500</code>, which tells clients to retry a request that can never work.</li>
 </ul>
 <h3>Version 1</h3>
+<p>Version 1 and version 2 are two contracts of the same API, <code>/v1</code> and <code>/v2</code>. One server runs both at the same time. They differ in how they show money:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Version 1</th>
+<th>Version 2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Read one order</td>
+<td><code class="k-verb">GET /v1/orders/ord_0001</code></td>
+<td><code class="k-verb">GET /v2/orders/ord_0001</code></td>
+</tr>
+<tr>
+<td><code>amount</code></td>
+<td><code class="k-bad">510</code></td>
+<td><code>{"value":510,"currency":"INR"}</code></td>
+</tr>
+<tr>
+<td>Refund route</td>
+<td>Yes</td>
+<td>Not yet</td>
+</tr>
+<tr>
+<td>Planned end</td>
+<td>31 December 2027</td>
+<td>None</td>
+</tr>
+</tbody>
+</table></div>
+<p>Version 1 still works, but the server announces that it will be switched off. New clients should start on version 2, and existing clients should move to it.</p>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">OrderV1</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
     <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">customer_id</span><span class="p">:</span> <span class="nb">str</span>
@@ -994,7 +1027,9 @@ x-request-id: ticket-42
     <span class="k">return</span> <span class="n">to_v1</span><span class="p">(</span><span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">))</span></code></pre></figure>
 <ul>
 <li><strong><code>response_model</code></strong> is an allow-list for output. If someone adds an <code>internal_notes</code> column later, it will not leak into the response.</li>
-<li><strong><code>v1_is_ending</code></strong> is attached to the two read routes, which have a v2 replacement. The refund route has none yet, and telling clients to leave with nowhere to go would be wrong. The mock keeps v1 running for the whole course.</li>
+<li><strong><code>v1_is_ending</code></strong> adds the announcement to every successful v1 read, as two headers. <code>Deprecation</code> holds a Unix timestamp, here 1 January 2027: from then on, v1 is discouraged. <code>Sunset</code> says when v1 is expected to stop.</li>
+<li><strong>The headers are only a notice.</strong> No code switches v1 off on that date. Someone has to remove the routes. The mock keeps v1 running for the whole course.</li>
+<li><strong>The refund route does not get the headers.</strong> It has no v2 replacement yet, and telling clients to leave with nowhere to go would be wrong. Clients of v2 still send refunds to <code>/v1/orders/{order_id}/refunds</code>.</li>
 </ul>
 <h3>Refunds</h3>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">RefundIn</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
@@ -1036,6 +1071,7 @@ x-request-id: ticket-42
 <li><strong>It is not idempotent.</strong> The docstring says so, because the next developer will otherwise assume it is.</li>
 </ul>
 <h3>Version 2</h3>
+<p>This is the version to use now, and it has no planned end. It exists because <code>"amount": 510</code> does not say which currency it means. Turning the number into an object would break every client that calculates with <code>amount</code>, so the new shape gets its own address and old clients keep working on <code>/v1</code>.</p>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Money</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
     <span class="n">value</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span>
@@ -1071,7 +1107,7 @@ x-request-id: ticket-42
 <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v2/orders/</span><span class="si">{order_id}</span><span class="s2">"</span><span class="p">,</span> <span class="n">response_model</span><span class="o">=</span><span class="n">OrderV2</span><span class="p">)</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_order_v2</span><span class="p">(</span><span class="n">order_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">db</span><span class="p">:</span> <span class="n">Db</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">to_v2</span><span class="p">(</span><span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">))</span></code></pre></figure>
-<p><code>to_v2</code> is the only new logic. Reading, filtering and paging are shared with v1.</p>
+<p><code>to_v2</code> is the only new logic. It wraps each amount in <code>Money</code>. Reading, filtering and paging are shared with v1.</p>
 <h3>A client that survives</h3>
 <figure class="code"><figcaption><span>solution/read_all.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="sd">"""Read every order, page by page, from an API that fails and stalls.</span>
 
