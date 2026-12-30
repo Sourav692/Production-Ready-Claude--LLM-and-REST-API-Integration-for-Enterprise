@@ -180,7 +180,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Cost</strong></td>
-<td>Nothing. The lab runs against mocks. All shops, people and orders are invented.</td>
+<td>Nothing. The lab runs against mocks. One optional step calls the real API. All shops, people and orders are invented.</td>
 </tr>
 <tr>
 <td><strong>ResolveDesk milestone</strong></td>
@@ -1102,6 +1102,21 @@ second_shop    11 calls  $0.017146</code></pre></figure>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">pip install -r requirements.txt</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">python leaks.py</span></code></pre></figure>
 <p>It needs no key, because the test starts its own mocks. The file is for <a href="https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions">GitHub Actions</a>. We have run <code>leaks.py</code>, but not the workflow on GitHub.</p>
+<h3>Step 7. Optional: the real API</h3>
+<p>This step costs money. Each question cost $0.004 in our run. Set a spend limit in the <a href="https://platform.claude.com">Claude Console</a> first. The Orders API must run, and this terminal needs the logins of both shops from step 3. The program reads your key from the file <code>.env</code>, as in F3.</p>
+<div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">unset</span><span class="w"> </span>ANTHROPIC_BASE_URL<span class="w"> </span>ANTHROPIC_API_KEY
+python<span class="w"> </span>order_tools.py<span class="w"> </span>cust_001<span class="w"> </span><span class="s2">"How much was ord_0001?"</span>
+<span class="nv">TENANT</span><span class="o">=</span>second_shop<span class="w"> </span>python<span class="w"> </span>order_tools.py<span class="w"> </span>cust_001<span class="w"> </span><span class="s2">"How much was ord_0001?"</span>
+python<span class="w"> </span>spend.py</code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">Remove-Item</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_BASE_URL</span><span class="p">,</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_API_KEY</span> <span class="n">-ErrorAction</span> <span class="n">SilentlyContinue</span>
+<span class="n">python</span> <span class="n">order_tools</span><span class="p">.</span><span class="n">py</span> <span class="n">cust_001</span> <span class="s2">"How much was ord_0001?"</span>
+<span class="nv">$env:TENANT</span><span class="p">=</span><span class="s2">"second_shop"</span><span class="p">;</span> <span class="n">python</span> <span class="n">order_tools</span><span class="p">.</span><span class="n">py</span> <span class="n">cust_001</span> <span class="s2">"How much was ord_0001?"</span>
+<span class="nb">Remove-Item</span> <span class="n">Env</span><span class="p">:</span><span class="n">TENANT</span>
+<span class="n">python</span> <span class="n">spend</span><span class="p">.</span><span class="n">py</span></code></pre></figure></div>
+<figure class="code"><figcaption><span>From our run on 30 December 2026. Your answer will differ</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Order ord_0001 was ₹510. It was ordered on 20 November 2026 (UTC), has been shipped, and nothing has been refunded on it.
+Order ord_0001 was ₹7,010. It has been delivered, and nothing has been refunded on it.
+demo_shop    claude-sonnet-5-6       2 calls  $0.003925
+second_shop  claude-sonnet-5-6       2 calls  $0.004145</code></pre></figure>
+<p>The order ID is the same, but each shop sees its own order. We left out the lines of the tools. The second shop pays 10% more for each token, because its requests carry <code>inference_geo="us"</code>. Afterwards, set the two lab variables again.</p>
 <label class="mark"><input type="checkbox" data-save="sec-lab" data-section="lab"> <span>I have finished this section</span></label></section>
 <section id="break" aria-labelledby="break-h"><h2 id="break-h">Break it on purpose</h2>
 <p>Undo each change afterwards. All commands run in the lab terminal.</p>

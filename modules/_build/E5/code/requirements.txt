@@ -11,5 +11,6 @@ Pillow==13.0.0
 PyJWT==2.15.1
 pypdf==7.4.2
 pytest==9.2.0
+python-dotenv==1.2.5
 python-multipart==0.0.37
 uvicorn==0.58.0

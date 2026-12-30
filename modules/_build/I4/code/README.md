@@ -82,7 +82,7 @@ In Windows PowerShell, write each setting on its own line, for example `$env:RES
 | `JOBS_DB` | `jobs.db` | The queue |
 | `LEASE_SECONDS` | `120` | How long a worker owns a job. The work gets 75 percent of it |
 | `RETRY_SECONDS` | `60` | The first wait after a failure. It doubles each time |
-| `ANTHROPIC_API_KEY` | none | Your credential |
+| `ANTHROPIC_API_KEY` | none | Your key, from the file `.env` |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Where the SDK sends requests |
 | `ORDERS_CLIENT_ID`, `ORDERS_CLIENT_SECRET` | none, required | The login at the Orders API |
 | `ORDERS_FAIL_RATE`, `ORDERS_SLOW_RATE` | `0.2`, `0.05` | Share of requests that fail or take 10 seconds |
@@ -91,4 +91,15 @@ In Windows PowerShell, write each setting on its own line, for example `$env:RES
 | `RESOLVEDESK_URL` | `http://127.0.0.1:9003` | Where `shop.py` finds the app |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 
-This code was tested only against the mocks, never against the real API or a real sender of webhooks.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Do this in the terminals of the app and the worker. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    python -m uvicorn app:app --port 9003   # in the terminal of the app
+    python worker.py                        # in the terminal of the worker
+    python shop.py send ticket_802 "The box of ord_0001 was damaged. Please refund INR 100."   # in the terminal of the shop
+
+Step 7 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
+
+Everything else was tested only against the mocks, never with a real sender of webhooks.

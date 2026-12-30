@@ -247,7 +247,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 <ul>
 <li>Python 3.11 or newer</li>
 <li>About 1 GB of free disk space (the Agent SDK in E5 alone needs more than 300 MB)</li>
-<li>No API key for the labs. You need your own login or an OpenRouter key only for the optional runs in <a href="#mock-first-then-real-claude">Mock first, then real Claude</a>.</li>
+<li>No API key for the labs. You need your own Claude API key only for the optional runs in <a href="#mock-first-then-real-claude">Mock first, then real Claude</a>.</li>
 </ul>
 <p><strong>Get the course:</strong></p>
 <figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>git clone https://github.com/sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise.git
@@ -346,8 +346,8 @@ python -m pytest -q tests --target solution    # the finished solution
 </section><section id="mock-first-then-real-claude"><h2>Mock first, then real Claude</h2>
 <p>Do every lab on the mock first. It is free, and it gives the output that the lesson shows. Then run the finished program once with the real Claude, to see what a mock cannot show you.</p>
 <div class="lab" id="mode"><p><strong>Try it:</strong> switch between the three ways to reach Claude, and see what changes.</p>
-<div class="buttons" role="group" aria-label="Which Claude"><button type="button" class="btn" data-mode="mock">Mock</button><button type="button" class="btn" data-mode="real">Real Claude</button><button type="button" class="btn" data-mode="router">OpenRouter</button></div><div class="flow" id="flow" aria-live="polite"></div></div>
-<p><strong>Nobody has run this code with the real API or with OpenRouter for this course.</strong> Expect different numbers and perhaps a surprise. Use only invented data.</p>
+<div class="buttons" role="group" aria-label="Which Claude"><button type="button" class="btn" data-mode="mock">Mock</button><button type="button" class="btn" data-mode="real">Real Claude</button></div><div class="flow" id="flow" aria-live="polite"></div></div>
+<p><strong>The optional steps of F3, I4, I5, I7, I8, E1, E3 and E5 were run once with the real API,</strong> on 30 December 2026, for about $0.10 in total. The others were not. Expect different numbers and perhaps a surprise. Use only invented data.</p>
 <h3 id="what-only-real-claude-can-show-you">What only real Claude can show you</h3>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -401,65 +401,16 @@ python -m pytest -q tests --target solution    # the finished solution
 <ol>
 <li>Set a spend limit in the <a href="https://platform.claude.com">Claude Console</a>.</li>
 <li>Open a <strong>new terminal</strong> in the lab's <code>solution/</code> folder, or in <code>starter/</code> when you have finished. Activate the environment.</li>
-<li>Remove the two lab settings and sign in. You sign in only once:</li>
+<li>Create a key in the Console. Copy <code>.env.example</code> to <code>.env</code>, in the folder of this repository or in the folder that holds your labs, such as <code>~/course</code>. Put your key there. The programs find the file in their own folder or in any folder above it. Git ignores <code>.env</code> in this repository. Never commit it anywhere else.</li>
+<li>Remove the two lab settings, because a value in the terminal wins over the file:</li>
 </ol>
 <figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 </code></pre></figure>
 <p>In Windows PowerShell:</p>
 <figure class="code"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 </code></pre></figure>
 <p>To go back to the mock, close this terminal, or set the two lab settings again.</p>
-<h3 id="use-openrouter-in-the-place-of-the-claude-api">Use OpenRouter in the place of the Claude API</h3>
-<p><a href="openrouter/openrouter.py"><code>openrouter/openrouter.py</code></a> is a small bridge. It runs where the mock would run, sends each request to <a href="https://openrouter.ai">OpenRouter</a>, and translates the names of the models. The code of the lessons does not change, so prices, limits and the gateway keep working.</p>
-<ol>
-<li>Create a key at OpenRouter and <strong>give it a credit limit</strong>.</li>
-<li>Open a terminal, activate the environment of any lab from F3 on, and start the bridge from the folder of this repository. It asks for your key and hides what you type:</li>
-</ol>
-<figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python openrouter/openrouter.py
-</code></pre></figure>
-<ol start="3">
-<li>In the terminal of the lab, change only the address. The key stays the fake one, because the bridge has the real one:</li>
-</ol>
-<figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>export ANTHROPIC_BASE_URL=http://127.0.0.1:9006
-export ANTHROPIC_API_KEY=not-a-real-key
-python first_call.py --effort low
-</code></pre></figure>
-<p>In Windows PowerShell:</p>
-<figure class="code"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>$env:ANTHROPIC_BASE_URL=&quot;http://127.0.0.1:9006&quot;
-$env:ANTHROPIC_API_KEY=&quot;not-a-real-key&quot;
-python first_call.py --effort low
-</code></pre></figure>
-<ul>
-<li><strong>The seven runs below work the same way,</strong> with these two settings.</li>
-<li><strong>The whole system (I6 and E6):</strong> leave the bridge running and use <code>python run_all.py --openrouter</code>.</li>
-<li><strong>To go back to the mock,</strong> stop the bridge and set the address to <code>http://127.0.0.1:9002</code> again.</li>
-<li><strong>No typing each time:</strong> set <code>OPENROUTER_API_KEY</code> in the terminal of the bridge, or copy <code>openrouter/.env.example</code> to <code>openrouter/.env</code> and put the key there. Git ignores that file.</li>
-</ul>
-<p>These parts need the mock or the Claude API, because OpenRouter does not have the same feature:</p>
-<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
-<thead>
-<tr>
-<th>Part</th>
-<th>Why</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>F3 <code>budget.py</code>, I5 <code>context_budget.py</code> and <code>long_chat.py</code></td>
-<td>OpenRouter cannot count tokens before a request</td>
-</tr>
-<tr>
-<td>E5 <code>batch.py</code></td>
-<td>Its batches work in another way</td>
-</tr>
-<tr>
-<td>From E3 on, the shop <code>second_shop</code></td>
-<td>It demands the US as the place of processing. The bridge refuses, because it cannot promise that</td>
-</tr>
-</tbody>
-</table></div>
+<p>Every lab from F3 on has an optional step with the commands for real Claude, except I6 and E6, which use <code>run_all.py --real</code>.</p>
 <h3 id="the-seven-runs-that-are-worth-the-money">The seven runs that are worth the money</h3>
 <p>If you only do three, choose F3, I1 and E4. The costs are estimates, not measured bills.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -526,10 +477,9 @@ python first_call.py --effort low
 <figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python run_all.py --real
 </code></pre></figure>
 <ul>
-<li><strong>It checks your login first,</strong> with a free request, and stops if that fails.</li>
-<li><strong>Without <code>--real</code>, it always uses the mock,</strong> even if your terminal has a real key.</li>
+<li><strong>It checks your key first,</strong> with a free request, and stops if that fails.</li>
+<li><strong>Without <code>--real</code>, it always uses the mock,</strong> even if a real key is in your terminal or in <code>.env</code>.</li>
 <li><strong>Send single tickets</strong> with <code>shop.py</code>. Never run <code>ramp.py</code> against it, because it sends many tickets at once.</li>
-<li><strong>With OpenRouter,</strong> use <code>--openrouter</code> in the place of <code>--real</code>.</li>
 </ul>
 <h3 id="what-stays-on-the-mock">What stays on the mock</h3>
 <ul>
@@ -538,7 +488,7 @@ python first_call.py --effort low
 <li><strong><code>leaks.py</code>, <code>rehearse.py</code> and <code>compare.py</code>:</strong> they set the address of a mock themselves.</li>
 </ul>
 </section><section id="keys-and-settings"><h2>Keys and settings</h2>
-<p>The programs read every key from <strong>environment variables</strong>. You type them in the terminal, and they are gone when you close it. Nearly all of them are invented for the labs, so there is nothing to buy.</p>
+<p>The programs read every key from <strong>environment variables</strong>. You type them in the terminal, and they are gone when you close it. Only the real Claude key comes from a file, <code>.env</code>. Nearly all of them are invented for the labs, so there is nothing to buy.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -555,13 +505,8 @@ python first_call.py --effort low
 </tr>
 <tr>
 <td>Claude, real</td>
-<td>None after <code>ant auth login</code>, or <code>ANTHROPIC_API_KEY</code></td>
-<td><a href="#switch-to-real-claude">Your own login</a></td>
-</tr>
-<tr>
-<td>Claude, through OpenRouter</td>
-<td>The same two, with <code>http://127.0.0.1:9006</code> and <code>not-a-real-key</code></td>
-<td><a href="#use-openrouter-in-the-place-of-the-claude-api">The bridge</a> asks for the real key</td>
+<td><code>ANTHROPIC_API_KEY</code>, in the file <code>.env</code></td>
+<td><a href="#switch-to-real-claude">Your own key</a></td>
 </tr>
 <tr>
 <td>Orders API (from F2)</td>
@@ -593,7 +538,6 @@ python first_call.py --effort low
 <ul>
 <li><strong>Each terminal is separate.</strong> Set the variables again in a new one.</li>
 <li><strong><code>run_all.py</code> in I6 and E6</strong> sets the lab keys for its own programs. Your second terminal still needs the ones that it shows or that the lesson names.</li>
-<li><strong>An OpenRouter key opens only OpenRouter.</strong> It does not work for any other row.</li>
 </ul>
 <p><strong>A real company system</strong> is optional, from I7 on, and nobody has tried it for this course. Leave <code>ENTERPRISE_URL</code> unset, because the mock wins when it is set. Then set three variables for one system:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -945,11 +889,11 @@ python first_call.py --effort low
 Claude_API_Integration_Course_English.md/.html The syllabus: a short version of every module
 Claude_API_Course_Code.zip                     The starting state of your resolvedesk project
 modules/Level &lt;N&gt; - &lt;Level&gt;/&lt;ID&gt;- &lt;Title&gt;/      The 20 modules: HTML, Markdown and code
-openrouter/                                    Optional: a bridge to OpenRouter, with its tests
+.env.example                                   Copy it to .env for your own Claude API key
 modules/_build/                                Sources that generate the modules. Learners can ignore it
 Master_Prompt.md, .claude/, .agents/           Instructions used to write the course with an AI assistant
 </code></pre></figure>
-<p><code>modules/Level 1 - Fundamental/F1- HTTP and REST Foundation/F1_code/</code> is an unpacked copy of the F1 ZIP. Work in your own copy, so that <code>git pull</code> stays clean.</p>
+<p>To keep the labs inside this repository, unzip them into a folder named <code>labs/</code>. Git ignores it, so <code>git pull</code> stays clean.</p>
 </section><section id="troubleshooting"><h2>Troubleshooting</h2>
 <ul>
 <li><strong>Tests fail right after setup:</strong> this is expected in <code>starter/</code>. Compare the numbers with the lab's <code>README.md</code>.</li>
@@ -989,10 +933,6 @@ Master_Prompt.md, .claude/, .agents/           Instructions used to write the co
 <td>9005</td>
 <td>Mock of Ollama (E1)</td>
 </tr>
-<tr>
-<td>9006</td>
-<td>Bridge to OpenRouter (optional)</td>
-</tr>
 </tbody>
 </table></div>
 <ul>
@@ -1002,8 +942,8 @@ Master_Prompt.md, .claude/, .agents/           Instructions used to write the co
 </section><section id="what-was-tested-and-what-was-not"><h2>What was tested, and what was not</h2>
 <ul>
 <li><strong>Tested:</strong> the test suites of all 20 modules, against both <code>starter/</code> and <code>solution/</code>, on Linux with Python 3.13 in December 2026. The results match the numbers in each lab's <code>README.md</code>.</li>
-<li><strong>Not tested:</strong> the real Claude API, and real Salesforce, ServiceNow, Jira, SAP, SOAP or Ollama systems. The labs use mocks of them. <code>run_all.py --real</code> was tested with a local stand-in for the API, not with real answers.</li>
-<li><strong>OpenRouter:</strong> the bridge was tested with a local stand-in. The names, prices and missing features were compared with the public information of OpenRouter on 30 December 2026. No request was paid for.</li>
+<li><strong>Tested once with the real Claude API:</strong> the optional steps of F3, I4, I5, I7, I8, E1, E3 and E5. The other modules never were.</li>
+<li><strong>Not tested:</strong> real Salesforce, ServiceNow, Jira, SAP, SOAP or Ollama systems. The labs use mocks of them. <code>run_all.py --real</code> was tested with a local stand-in for the API, not with real answers.</li>
 <li><strong>May change:</strong> model names, prices and limits are from December 2026. Check the <a href="https://platform.claude.com/docs">official documentation</a> before you rely on them.</li>
 <li><strong>Do not reuse:</strong> all keys in the labs are public examples. All people, shops and orders are invented.</li>
 </ul></section>
@@ -1037,8 +977,7 @@ function go(i){at=i;const t=T[i];$$("#track button").forEach((b,j)=>{b.classList
   $("#back").disabled=!i;$("#next").textContent=i===T.length-1?"Start again":"Next step";}
 $$("#track button").forEach((b,i)=>b.onclick=()=>go(i));$("#back").onclick=()=>go(at-1);$("#next").onclick=()=>go((at+1)%T.length);go(0);
 const FLOW={mock:[["Your terminal","ANTHROPIC_BASE_URL points to port 9002."],["Claude is a mock","Free. Fixed rules, the same answers each time, and outages on command.",1],["Company systems","The Orders API and the others run on your computer."]],
-router:[["Your terminal","ANTHROPIC_BASE_URL points to port 9006. The key is still the fake one."],["The bridge asks OpenRouter","Billed by OpenRouter. The bridge holds your key and translates the names of the models.",1],["Company systems","No change. They still run on your computer."]],
-real:[["Your terminal","ANTHROPIC_BASE_URL is not set, and you are signed in."],["Claude is real","Billed. New wording each time, real token counts and real speed.",1],["Company systems","No change. They still run on your computer."]]};
+real:[["Your terminal","ANTHROPIC_BASE_URL is not set, and your key is in the file .env."],["Claude is real","Billed. New wording each time, real token counts and real speed.",1],["Company systems","No change. They still run on your computer."]]};
 const mode=k=>{$$("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===k));$("#flow").innerHTML=FLOW[k].map(([h,p,x])=>`<div${x?' class="hot"':""}><h3>${h}</h3><p>${p}</p></div>`).join("")};
 $$("[data-mode]").forEach(b=>b.onclick=()=>mode(b.dataset.mode));mode("mock");
 $$("[data-save]").forEach(b=>{b.checked=!!s.box[b.dataset.save];b.onchange=()=>{s.box[b.dataset.save]=b.checked;save()}});

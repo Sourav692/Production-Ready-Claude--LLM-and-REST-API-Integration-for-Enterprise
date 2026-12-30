@@ -910,7 +910,7 @@ python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> <
 <figure class="code"><figcaption><span>Expected last line</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>42 passed, 1 skipped</code></pre></figure>
 <p>The skipped file belongs to the challenge.</p>
 <h3>Step 7. Optional: your real limits</h3>
-<p>This step sends one short request to the real Claude API and costs a small fraction of a cent. Use a new terminal in <code>starter</code>, without <code>ANTHROPIC_BASE_URL</code>, and with your own credentials:</p>
+<p>This step sends one short request to the real Claude API and costs a small fraction of a cent. Use a new terminal in <code>starter</code>, without <code>ANTHROPIC_BASE_URL</code> and <code>ANTHROPIC_API_KEY</code>. The program reads your key from the file <code>.env</code>, as in F3:</p>
 <div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">source</span><span class="w"> </span>../.venv/bin/activate
 python<span class="w"> </span>limits_now.py</code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">..\.</span><span class="n">venv</span><span class="p">\</span><span class="n">Scripts</span><span class="p">\</span><span class="n">Activate</span><span class="p">.</span><span class="n">ps1</span>
 <span class="n">python</span> <span class="n">limits_now</span><span class="p">.</span><span class="n">py</span></code></pre></figure></div>

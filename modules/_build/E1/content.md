@@ -7,7 +7,7 @@ Until now, every program of ResolveDesk calls Claude directly, with one fixed mo
 | **You will be able to** | Say which failures another model can solve. Build a circuit breaker with a single test request. Fall back to a second model without hiding it. Reserve money before a call. Add a second provider with a different API, but only for customers who have agreed. Explain in an interview whether to build or buy a gateway. |
 | **Before you start** | Modules F1 to F6 and I1 to I8. You need structured output (F4), the agent loop (I1), errors and retries (I2), the queue and the worker (I4) and traces (I6). |
 | **Time** | About 5.5 hours: 1.5 hours for the lessons, 2 hours for the lab, 30 minutes for the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz. |
-| **Cost** | Nothing. The lab runs against mocks. You need no GPU and no real Ollama. |
+| **Cost** | Nothing. The lab runs against mocks. One optional step calls the real API. You need no GPU and no real Ollama. |
 | **ResolveDesk milestone** | The app and the worker keep answering while a model is down. The trace shows which model has answered. Each tenant has a daily limit. |
 
 Words used throughout:
@@ -784,6 +784,34 @@ ollama pull gemma4:e2b
 $env:OLLAMA_URL="http://127.0.0.1:11434"
 python drill.py
 @@end
+
+### Step 8. Optional: the real API
+
+This step costs money. One ticket cost $0.0022 in our run. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The program reads your key from the file `.env`, as in F3. If Sonnet fails, the gateway asks Opus, which costs twice as much.
+
+@@shell
+unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+python triage.py "Order ord_0001 was charged twice."
+python spend.py
+@@windows
+Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+python triage.py "Order ord_0001 was charged twice."
+python spend.py
+@@end
+
+```text title="From our run on 30 December 2026. Your answer will differ"
+sending to https://api.anthropic.com
+{
+  "category": "billing",
+  "priority": 2,
+  "order_id": "ord_0001",
+  "summary": "The customer reports being charged twice for an order.",
+  "needs_human": false
+}
+demo_shop    claude-sonnet-5-6       1 calls  $0.002230
+```
+
+We left out the line of the log. If you did the lab with the same `spend.db`, your ledger also contains the calls to the mock. You cannot order an outage from the real API, so `drill.py` belongs to the mock. Afterwards, set the two lab variables again.
 
 ## Break it on purpose {#break}
 

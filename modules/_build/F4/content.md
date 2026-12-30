@@ -705,16 +705,14 @@ The three judgement errors look like every other answer. The mock makes these mi
 
 This step costs money. Twenty tickets with two attempts each cost about $2 at the very most, if the SDK does not have to repeat a request. Expect a small part of that. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The author has never run this code against the real API, so read the results with care.
 
-First write five tickets of your own at the end of `tickets.jsonl`. Choose cases you find hard, and decide on the labels **before** you see the answer. Never use real customer data. Then:
+First write five tickets of your own at the end of `tickets.jsonl`. Choose cases you find hard, and decide on the labels **before** you see the answer. Never use real customer data. The programs read your key from the file `.env`, as in F3. Then:
 
 @@shell
 unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python triage.py
 python run_tickets.py
 @@windows
 Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python triage.py
 python run_tickets.py
 @@end

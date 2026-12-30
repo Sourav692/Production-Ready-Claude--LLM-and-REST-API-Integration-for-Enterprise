@@ -87,16 +87,15 @@ If port 9002 is taken, use another number, and change `ANTHROPIC_BASE_URL` to ma
 
 ## Run against the real Claude API (optional, billed)
 
-Unset `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY` first, then:
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Unset `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`, then:
 
-    ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
     python refund_tools.py cust_001 ticket_801 "The box of ord_0181 was damaged. I would like INR 100 back." --log
 
 The refund still goes to the mock Orders API on your computer.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none | Your credential, if you do not sign in with `ant` |
+| `ANTHROPIC_API_KEY` | none | Your key, from the file `.env` |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Where the SDK sends requests |
 | `ORDERS_CLIENT_ID`, `ORDERS_CLIENT_SECRET` | none, required | The login at the Orders API |
 | `ORDERS_URL` | `http://127.0.0.1:9001` | The Orders API, for `refund_job.py` only |

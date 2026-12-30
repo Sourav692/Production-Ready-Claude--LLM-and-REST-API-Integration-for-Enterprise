@@ -57,4 +57,14 @@ In Windows PowerShell, write each setting like this: `$env:OLLAMA_URL="http://12
 | `OLLAMA_MODEL` | `gemma4:e2b` | The local model. Names that end in `cloud` are refused |
 
 All names, orders and tickets are invented.
-This code was tested only against the mocks, never against the real Claude API or a real Ollama.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    python triage.py "Order ord_0001 was charged twice."
+    python spend.py
+
+Step 8 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
+
+The fallback was tested only against the mocks, never with a real Ollama.

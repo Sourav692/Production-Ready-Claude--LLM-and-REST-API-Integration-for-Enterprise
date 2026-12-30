@@ -69,14 +69,13 @@ the quality of Claude.
 
 ## Run against the real API (optional, billed)
 
-Unset both variables first, then:
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Unset both variables, then:
 
-    ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
     python triage.py
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none | Your credential, if you do not sign in with `ant` |
+| `ANTHROPIC_API_KEY` | none | Your key, from the file `.env` |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Where the SDK sends requests |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 

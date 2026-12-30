@@ -720,17 +720,15 @@ python cost_report.py app.log 10
 
 ### Step 8. Optional: the real API
 
-This step costs money. `shrink.py` makes 40 calls, up to 80 with repairs. On Sonnet 5.6 that is roughly $0.15 to $0.40, depending on how much Claude thinks. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The author has never run this code against the real API.
+This step costs money. `shrink.py` makes 40 calls, up to 80 with repairs. On Sonnet 5.6 that is roughly $0.15 to $0.40, depending on how much Claude thinks. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The author has never run this code against the real API. The programs read your key from the file `.env`, as in F3.
 
 In the client terminal:
 
 @@shell
 unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python shrink.py
 @@windows
 Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python shrink.py
 @@end
 

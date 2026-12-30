@@ -7,7 +7,7 @@ Until now, ResolveDesk has asked one system: the Orders API, which our own compa
 | **You will be able to** | Write one adapter for each system and give all of them the same result. Keep values out of the query. Notice a filter that did not work. Read all pages from systems that count differently. Stay inside a quota that belongs to the whole company. Create an order in SAP without creating it twice. |
 | **Before you start** | Modules F1 to F6 and I1 to I6. You need tokens (F2), tools and the agent loop (I1), retries and idempotency (I2), and contracts and spans (I6). |
 | **Time** | About 5.5 hours: 1.5 hours for the lessons, 2.5 hours for the lab, 45 minutes for the challenge, 45 minutes for the interview questions and quiz. |
-| **Cost** | Nothing. The lab runs against mocks. You can connect one real test system if you like. |
+| **Cost** | Nothing. The lab runs against mocks. One optional step calls the real API. You can connect one real test system if you like. |
 | **ResolveDesk milestone** | One tool, `find_cases(system)`, reads four systems for the customer who is logged in. A fifth system needs no change in the agent. |
 
 Words used throughout:
@@ -816,6 +816,29 @@ $env:RUN_LIVE="1"; python -m pytest -q test_live.py -k servicenow
 @@end
 
 The last command holds the contract from I6 against the real system. Write down each difference from the mock. We have not run this part, so your list is new information.
+
+### Step 7. Optional: the real API
+
+This step costs money. The question cost $0.01 in our run. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The enterprise systems stay mocks, so leave `ENTERPRISE_URL` set. The program reads your key from the file `.env`, as in F3.
+
+@@shell
+unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+python case_tools.py cust_001 "What is still open for me?"
+@@windows
+Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+python case_tools.py cust_001 "What is still open for me?"
+@@end
+
+```text title="From our run on 30 December 2026. Your answer will differ"
+  find_cases {"system": "salesforce"}: ok
+  find_cases {"system": "servicenow"}: ok
+  find_cases {"system": "jira"}: ok
+  find_cases {"system": "sap"}: ok
+  find_cases {"system": "helpdesk"}: ok
+  turns: 2, tool calls: 5, cost: $0.0101
+```
+
+Claude asked all systems in one turn and then listed 14 open cases. Compare its list with the output of `python enterprise.py` for each system: is a case missing, and has it invented one? Afterwards, set the two lab variables again.
 
 ## Break it on purpose {#break}
 

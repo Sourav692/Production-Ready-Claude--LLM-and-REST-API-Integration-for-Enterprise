@@ -58,4 +58,13 @@ The worker (`worker.py`) also needs the Orders API, the app and the shop. The pr
 
 The logins of the mock, such as `warehouse-user` with `lab-only`, stand in a public file and protect nothing.
 All names, orders and payments are invented.
-This code was tested only against the mocks, never against a real SOAP service, bank, SFTP server or Claude.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Leave `ENTERPRISE_URL` set. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    python legacy_tools.py cust_001 "Is SKU-1 in stock, and has my payment for ord_0001 arrived?"
+
+Step 8 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
+
+The SOAP service, the bank and the SFTP server were always mocks.

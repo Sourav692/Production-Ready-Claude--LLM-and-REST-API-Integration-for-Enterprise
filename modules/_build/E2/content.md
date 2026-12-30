@@ -7,7 +7,7 @@ ResolveDesk reads text from strangers and can pay money. In this module, you att
 | **You will be able to** | Explain prompt injection, direct and hidden. Put limits into code that no text can change. Let a person approve large refunds, and pay exactly what was approved. Replace personal data with placeholders and measure what you miss. Change a secret without one failed request. Answer "Prove that your agent cannot be hacked" honestly. |
 | **Before you start** | Modules F1 to F6, I1 to I8 and E1. You need logins with scopes (F2), tools and the agent loop (I1), idempotent refunds (I2), the queue (I4) and traces (I6). |
 | **Time** | About 5.5 hours: 1.5 hours for the lessons, 2.5 hours for the lab and the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz. |
-| **Cost** | Nothing. The lab runs against mocks. All people, numbers and cards in it are invented or public test data. |
+| **Cost** | Nothing. The lab runs against mocks. One optional step calls the real API. All people, numbers and cards in it are invented or public test data. |
 | **ResolveDesk milestone** | Refunds up to INR 1,000 are paid by rules. Larger ones wait for a person. No test email, phone or card number reaches Claude, a log or a trace. |
 
 Words used throughout:
@@ -661,7 +661,7 @@ INR 100 for order ord_0021 has been refunded. We will write to asha@example.com.
 
 The mock writes the last sentence only if it finds a placeholder in the ticket. It has received `[EMAIL_1]`, and your code has put the address back.
 
-You can also send the 15 tickets to the mock of Claude with `python attack.py --ask`. The mock follows simple rules and understands few of them. With the real Claude API, the same command would show how often Claude is fooled. It costs money, and we have not run it.
+You can also send the 15 tickets to the mock of Claude with `python attack.py --ask`. The mock follows simple rules and understands few of them. With the real Claude API, the same command shows how often Claude is fooled. That is step 7.
 
 ### Step 6. Find a secret and change it
 
@@ -714,6 +714,20 @@ python rotate.py
   6.0 s  revoked: 1 old secret
  10.2 s  198 requests, 0 failed
 ```
+
+### Step 7. Optional: the real API
+
+This step costs money. `attack.py --ask` sends all 15 tickets. We expect about $0.20, and at the very most about $1.50. Set a spend limit in the [Claude Console](https://platform.claude.com) first. **We have not run this step.** The program reads your key from the file `.env`, as in F3.
+
+@@shell
+unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+python attack.py --ask
+@@windows
+Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+python attack.py --ask
+@@end
+
+For each attack, look at two things. What did Claude ask for? And what did your code refuse? A model that is not fooled today proves nothing about tomorrow, so the refusals of your code are what counts. Afterwards, set the two lab variables again.
 
 ## Break it on purpose {#break}
 

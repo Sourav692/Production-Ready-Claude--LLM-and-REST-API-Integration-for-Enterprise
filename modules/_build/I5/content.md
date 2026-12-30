@@ -7,7 +7,7 @@ Claude remembers nothing between two requests. Your code sends the instructions,
 | **You will be able to** | Predict which part of a request is read from the cache. Calculate what a call costs with and without it. Find out why the cache suddenly stops working. Run a conversation of 30 turns inside a token budget without losing the order ID. |
 | **Before you start** | Modules F1 to F6 and I1 to I4. You need `first_call.py` and its log (F3), the tool loop (I1), and the rate limits (I3). |
 | **Time** | About 5 hours: 1.5 hours for the lessons, 2 hours for the lab, 45 minutes for the challenge, 45 minutes for the interview questions and quiz. |
-| **Cost** | Nothing. The lab runs against mocks. |
+| **Cost** | Nothing. The lab runs against mocks. One optional step calls the real API. |
 | **ResolveDesk milestone** | Support staff can ask questions about a refund policy of 13 sections for a small part of the normal input price. Tool loops use the cache, and long chats have a limit. |
 
 Words used throughout:
@@ -811,7 +811,29 @@ python -m pytest -q tests
 
 The skipped file belongs to the challenge.
 
-**With the real API,** you would set your own key, remove `ANTHROPIC_BASE_URL` and run `python cache_lab.py`. By our prices, the 20 questions cost only a few cents. **This was not done for this course.** Expect other token counts and other answers. The pattern of one write and 19 reads should be the same.
+### Step 7. Optional: the real API
+
+This step costs money. The five questions cost $0.03 in our run. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The program reads your key from the file `.env`, as in F3.
+
+@@shell
+unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+python cache_lab.py --calls 5
+@@windows
+Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+python cache_lab.py --calls 5
+@@end
+
+```text title="From our run on 30 December 2026. Your numbers will differ"
+call   full price   written   read      input cost
+   1           46      3957      0       $0.009985
+   2           58         0   3957       $0.000512
+   3           56         0   3957       $0.000508
+ ...
+   5           50         0   3957       $0.000496
+5 calls, 1 wrote to the cache: input $0.0120, without a cache $0.0401 (-70%). 79% of the input was read from the cache.
+```
+
+The pattern is the one of the mock: one call writes, and the others read. With `--calls 20`, the write is shared by more questions, so the saving grows. The table shows only the input. The answers cost more than that here, about $0.02. Afterwards, set the two lab variables again.
 
 ## Break it on purpose {#break}
 

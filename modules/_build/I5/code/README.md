@@ -62,7 +62,7 @@ In Windows PowerShell, write each setting on its own line, for example `$env:MOC
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none | Your credential |
+| `ANTHROPIC_API_KEY` | none | Your key, from the file `.env` |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Where the SDK sends requests |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 | `MOCK_DELAY` | `0` | Seconds before each answer of the mock of Claude |
@@ -71,4 +71,13 @@ In Windows PowerShell, write each setting on its own line, for example `$env:MOC
 | `ORDERS_FAIL_RATE`, `ORDERS_SLOW_RATE` | `0.2`, `0.05` | Share of requests that fail or take 10 seconds |
 
 The mock counts one token for four characters. The real API counts in another way, and your numbers will differ there.
-This code was tested only against the mocks, never against the real API.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    python cache_lab.py --calls 5
+
+Step 7 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
+
+The other programs were tested only against the mocks.

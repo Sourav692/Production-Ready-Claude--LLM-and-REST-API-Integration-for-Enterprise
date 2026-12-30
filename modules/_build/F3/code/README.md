@@ -63,15 +63,14 @@ Events: any status from 400 to 599, `slow`, `html`, `empty`, `spend_limit`, `ref
 
 ## Run against the real API (optional, billed)
 
-Unset both variables first, then:
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Unset both variables, then:
 
-    ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
     python first_call.py --effort low
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | none | Your credential, if you do not sign in with `ant` |
+| `ANTHROPIC_API_KEY` | none | Your key, from the file `.env` |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Where the SDK sends requests |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 
-This code was tested only against the mock, never against the real API.
+`first_call.py` and `chat.py` were run once against the real API on 30 December 2026. Everything else was tested only against the mock.

@@ -180,7 +180,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Cost</strong></td>
-<td>Nothing. The lab runs against mocks. The Agent SDK is a download of about 100 MB and needs more than 300 MB on the disk, because it contains the Claude Code program.</td>
+<td>Nothing. The lab runs against mocks. One optional step calls the real API. The Agent SDK is a download of about 100 MB and needs more than 300 MB on the disk, because it contains the Claude Code program.</td>
 </tr>
 <tr>
 <td><strong>ResolveDesk milestone</strong></td>
@@ -1083,6 +1083,28 @@ own loop, MCP server            2    5.3 KB        2     $0.004968       0.0
 Agent SDK, MCP server           2    9.0 KB        2     $0.005845       1.4</code></pre></figure>
 <p>The SDK says three turns and our loop says two, for the same two requests. It counts differently. Set <code>max_turns</code> with that in mind.</p>
 <p>Now write your own comparison into a file <code>comparison.md</code>, with at most one page: a table with effort, control, cost, security and what you would miss, and then three lines with your choice for the customer chat. The solutions contain an example.</p>
+<h3>Step 7. Optional: the real API</h3>
+<p>This step costs money. Everything here cost $0.015 in our run. Set a spend limit in the <a href="https://platform.claude.com">Claude Console</a> first. Leave <code>serve_lab.py</code> running, because the order tools come from there. The program reads your key from the file <code>.env</code>, as in F3. Move <code>batch.db</code> away first, if you have one. Its batches exist only on the mock:</p>
+<div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">unset</span><span class="w"> </span>ANTHROPIC_BASE_URL<span class="w"> </span>ANTHROPIC_API_KEY
+mv<span class="w"> </span>batch.db<span class="w"> </span>batch-mock.db
+python<span class="w"> </span>mcp_tools.py<span class="w"> </span><span class="s2">"Where is ord_0001?"</span>
+python<span class="w"> </span>agent_sdk_demo.py<span class="w"> </span><span class="s2">"Where is ord_0001?"</span>
+python<span class="w"> </span>make_old_tickets.py
+head<span class="w"> </span>-3<span class="w"> </span>old_tickets.jsonl<span class="w"> </span>&gt;<span class="w"> </span>three.jsonl
+python<span class="w"> </span>batch.py<span class="w"> </span>send<span class="w"> </span>three.jsonl
+python<span class="w"> </span>batch.py<span class="w"> </span>collect</code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">Remove-Item</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_BASE_URL</span><span class="p">,</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_API_KEY</span> <span class="n">-ErrorAction</span> <span class="n">SilentlyContinue</span>
+<span class="nb">Rename-Item</span> <span class="n">batch</span><span class="p">.</span><span class="n">db</span> <span class="n">batch-mock</span><span class="p">.</span><span class="n">db</span>
+<span class="n">python</span> <span class="n">mcp_tools</span><span class="p">.</span><span class="n">py</span> <span class="s2">"Where is ord_0001?"</span>
+<span class="n">python</span> <span class="n">agent_sdk_demo</span><span class="p">.</span><span class="n">py</span> <span class="s2">"Where is ord_0001?"</span>
+<span class="n">python</span> <span class="n">make_old_tickets</span><span class="p">.</span><span class="n">py</span>
+<span class="nb">Get-Content</span> <span class="n">old_tickets</span><span class="p">.</span><span class="n">jsonl</span> <span class="n">-TotalCount</span> <span class="n">3</span> <span class="n">-Encoding</span> <span class="n">utf8</span> <span class="p">|</span> <span class="nb">Set-Content</span> <span class="n">three</span><span class="p">.</span><span class="n">jsonl</span> <span class="n">-Encoding</span> <span class="n">utf8</span>
+<span class="n">python</span> <span class="n">batch</span><span class="p">.</span><span class="n">py</span> <span class="n">send</span> <span class="n">three</span><span class="p">.</span><span class="n">jsonl</span>
+<span class="n">python</span> <span class="n">batch</span><span class="p">.</span><span class="n">py</span> <span class="n">collect</span></code></pre></figure></div>
+<p>Repeat the last command until no ticket is <code>sent</code>. Our batch was ready in less than two minutes. The <a href="https://platform.claude.com/docs/en/build-with-claude/batch-processing">documentation</a> allows up to 24 hours.</p>
+<figure class="code"><figcaption><span>The costs of our run on 30 December 2026. Yours will differ</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>own loop, MCP server     $0.0041
+Agent SDK, MCP server    $0.0057
+batch of two tickets     $0.0029, at the normal price $0.0057</code></pre></figure>
+<p>The order is the same as with the mock: the Agent SDK costs more for the same question, and the batch costs half. Afterwards, set the two lab variables again.</p>
 <label class="mark"><input type="checkbox" data-save="sec-lab" data-section="lab"> <span>I have finished this section</span></label></section>
 <section id="break" aria-labelledby="break-h"><h2 id="break-h">Break it on purpose</h2>
 <p>Undo each change afterwards. The server terminal must be running. All commands run in the lab terminal.</p>
@@ -3372,7 +3394,7 @@ python<span class="w"> </span>orders_mcp.py</code></pre></figure><figure class="
 <p>The lab terminal does not notice the difference, because address and key are the same:</p>
 <div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python<span class="w"> </span>mcp_tools.py<span class="w"> </span><span class="s2">"Where is ord_0001?"</span></code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">python</span> <span class="n">mcp_tools</span><span class="p">.</span><span class="n">py</span> <span class="s2">"Where is ord_0001?"</span></code></pre></figure></div>
 <figure class="code"><figcaption><span>Expected last line</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Order ord_0001 is shipped and cost INR 510.</code></pre></figure>
-<p>For the real night, a timer such as cron starts <code>batch.py send</code> in the evening and <code>batch.py collect</code> every 15 minutes. Before the first real batch, send ten tickets with a real key and compare the bill in the Console with <code>spend.py</code>. This was not done for this course.</p>
+<p>For the real night, a timer such as cron starts <code>batch.py send</code> in the evening and <code>batch.py collect</code> every 15 minutes. Before the first real batch, send ten tickets with a real key and compare the bill in the Console with <code>spend.py</code>. We have sent three, as in step 7 of the lab, and have not compared the bill.</p>
 <h3>Done when</h3>
 <ul class="checks"><li><label><input type="checkbox" data-save="done-0"> <span>1,000 old tickets have labels, and python spend.py shows about half the normal price</span></label></li><li><label><input type="checkbox" data-save="done-1"> <span>Expired tickets and tickets with a wrong request are in different states, and only the first ones go again on their own</span></label></li><li><label><input type="checkbox" data-save="done-2"> <span>A lost answer leads to one batch, not to two</span></label></li><li><label><input type="checkbox" data-save="done-3"> <span>The results are matched by custom_id, and a test mixes up their order</span></label></li><li><label><input type="checkbox" data-save="done-4"> <span>Tickets of second_shop are refused before anything is sent</span></label></li><li><label><input type="checkbox" data-save="done-5"> <span>The input of the MCP tools has no field for a customer</span></label></li><li><label><input type="checkbox" data-save="done-6"> <span>A token for the Orders API does not open the MCP server</span></label></li><li><label><input type="checkbox" data-save="done-7"> <span>Your own loop and the Agent SDK use the same MCP server</span></label></li><li><label><input type="checkbox" data-save="done-8"> <span>python snoop.py locked does not show the content of the file</span></label></li><li><label><input type="checkbox" data-save="done-9"> <span>With a wrong token, the SDK agent stops and does not answer</span></label></li><li><label><input type="checkbox" data-save="done-10"> <span>You can say in three lines why you chose your way for the customer chat</span></label></li><li><label><input type="checkbox" data-save="done-11"> <span>python -m pytest -q passes inside resolvedesk</span></label></li></ul>
 <p><strong>Next:</strong> E6 is about load, failure and defending the design. You will push ResolveDesk until something breaks, and then explain your decisions to a critical reviewer.</p>
