@@ -618,6 +618,8 @@ python run_all.py
 
 If port 9002 is taken, set `MOCK_PORT` to another one. The script also uses 9001 and 9003.
 
+**Optional, with the real Claude:** `python run_all.py --real` leaves out the mock and uses your own login. Each ticket costs money, so set a spend limit in the [Claude Console](https://platform.claude.com) first. The Orders API stays local, and the settings that begin with `MOCK_` do nothing. Nobody has run this with the real API for this course.
+
 In the lab terminal, send a ticket. The two secrets belong to this lab and protect nothing:
 
 @@shell

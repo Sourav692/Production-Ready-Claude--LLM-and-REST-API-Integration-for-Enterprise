@@ -12,6 +12,7 @@ A hands-on course in 20 modules. You build one project, **ResolveDesk**, from a 
 - [Before you start](#before-you-start)
 - [Choose your route](#choose-your-route)
 - [How to work through a module](#how-to-work-through-a-module)
+- [Mock first, then real Claude](#mock-first-then-real-claude)
 - [Phase 1: Fundamental (F1 to F6)](#phase-1-fundamental-f1-to-f6)
 - [Phase 2: Intermediate (I1 to I8)](#phase-2-intermediate-i1-to-i8)
 - [Phase 3: Expert (E1 to E6)](#phase-3-expert-e1-to-e6)
@@ -90,7 +91,7 @@ flowchart TB
 
 - Python 3.11 or newer
 - About 1 GB of free disk space (the Agent SDK in E5 alone needs more than 300 MB)
-- No API key. One is only needed for a few optional steps that call the real Claude API. Set a spend limit in the [Claude Console](https://platform.claude.com) before you use one.
+- No API key for the labs. You need your own login only for the optional runs in [Mock first, then real Claude](#mock-first-then-real-claude).
 
 **Get the course:**
 
@@ -161,6 +162,89 @@ python -m pytest -q tests --target solution    # the finished solution
 **Save time and disk space:** every lab pins the same package versions, so one environment can serve all of them. Create it once with the `requirements.txt` from `E6_code.zip`, which contains every package of the course.
 
 **The first test run fails, and it should.** For F1 you see `24 failed, 7 passed, 3 skipped`. The failures are your work list. Each lab's `README.md` gives the numbers to expect.
+
+---
+
+## Mock first, then real Claude
+
+Do every lab on the mock first. It is free, and it gives the output that the lesson shows. Then run the finished program once with the real Claude, to see what a mock cannot show you.
+
+```mermaid
+flowchart LR
+    P["Course program"] --> Q{"ANTHROPIC_BASE_URL<br/>is set?"}
+    Q -->|"yes, to port 9002"| M["Mock of Claude<br/>free, fixed rules"]
+    Q -->|"no, and you are signed in"| R["Real Claude<br/>billed, new answers"]
+    P --> O["Orders API and other<br/>company systems:<br/>always on your computer"]
+```
+
+**Nobody has run this code with the real API for this course.** Expect different numbers and perhaps a surprise. Use only invented data.
+
+### What only real Claude can show you
+
+| Topic | On the mock | On real Claude | Module |
+|---|---|---|---|
+| Prompt writing | Better wording often changes nothing | You see what your wording does | F3, F4 |
+| Images | Reads coded bars under the picture | Reads the letters in the picture | F6 |
+| Choice of tools | Follows fixed rules | Decides, and sometimes surprises you | I1 |
+| Tokens and caching | Counts one token for four characters | Real counts and real savings | I5 |
+| Trick messages | Follows simple rules | Shows how often Claude is fooled | E2 |
+| Quality scores | Invented | Real | E4 |
+
+### Switch to real Claude
+
+1. Set a spend limit in the [Claude Console](https://platform.claude.com).
+2. Open a **new terminal** in the lab's `solution/` folder, or in `starter/` when you have finished. Activate the environment.
+3. Remove the two lab settings and sign in. You sign in only once:
+
+```bash
+unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+In Windows PowerShell:
+
+```powershell
+Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+To go back to the mock, close this terminal, or set the two lab settings again.
+
+### The seven runs that are worth the money
+
+If you only do three, choose F3, I1 and E4. The costs are estimates, not measured bills.
+
+| Module | Command | Look at | Cost |
+|---|---|---|---|
+| F3 | `python first_call.py --effort low`, then the same with `--effort high` | Tokens, seconds and cost of both | At most about $0.04 for each attempt |
+| F4 | `python run_tickets.py` | Where Claude and the labels differ, and who is right | At most about $2 |
+| F6 | `python shrink.py` | The size at which wrong answers begin | About $0.15 to $0.40 |
+| I1 | `python order_tools.py cust_001 "Which was more expensive, ord_0001 or ord_0021?"` | Whether Claude asks for both orders in one turn | About $0.01 |
+| I5 | `python cache_lab.py` | One write to the cache, then reads | A few cents |
+| E2 | `python attack.py --ask` | What Claude asks for, and what your code refuses | No estimate in the lesson. Each of the 15 tickets stops soon after $0.05 |
+| E4 | `RUN_LIVE=1 python evals.py golden.jsonl --version v2` | The wrong answers first, then the scores | Stops at $2.00 for each version |
+
+- **F6:** if there is no `receipts` folder, run `python make_receipts.py` first.
+- **I1:** the Orders API must run, and this terminal needs `ORDERS_CLIENT_ID` and `ORDERS_CLIENT_SECRET`, as in the lab.
+- **E4 in PowerShell:** set `$env:RUN_LIVE="1"` on its own line first. Afterwards, run `Remove-Item Env:RUN_LIVE`.
+
+### The whole system with real Claude
+
+In I6 and E6, one option starts everything with the real Claude. The company systems stay mocks:
+
+```bash
+python run_all.py --real
+```
+
+- **It checks your login first,** with a free request, and stops if that fails.
+- **Without `--real`, it always uses the mock,** even if your terminal has a real key.
+- **Send single tickets** with `shop.py`. Never run `ramp.py` against it, because it sends many tickets at once.
+
+### What stays on the mock
+
+- **Tests:** they start their own mock, so they are free and give the same result each time.
+- **"Break it on purpose" and `drills.py`:** you cannot order an outage from the real API.
+- **`leaks.py`, `rehearse.py` and `compare.py`:** they set the address of a mock themselves.
 
 ---
 
@@ -512,6 +596,6 @@ Master_Prompt.md, .claude/, .agents/           Instructions used to write the co
 ## What was tested, and what was not
 
 - **Tested:** the test suites of all 20 modules, against both `starter/` and `solution/`, on Linux with Python 3.13 in December 2026. The results match the numbers in each lab's `README.md`.
-- **Not tested:** the real Claude API, and real Salesforce, ServiceNow, Jira, SAP, SOAP or Ollama systems. The labs use mocks of them.
+- **Not tested:** the real Claude API, and real Salesforce, ServiceNow, Jira, SAP, SOAP or Ollama systems. The labs use mocks of them. `run_all.py --real` was tested with a local stand-in for the API, not with real answers.
 - **May change:** model names, prices and limits are from December 2026. Check the [official documentation](https://platform.claude.com/docs) before you rely on them.
 - **Do not reuse:** all keys in the labs are public examples. All people, shops and orders are invented.

@@ -390,7 +390,7 @@ The gateway writes the cost into a span of its own. The SDK writes the tokens in
 
 @@code solution/stack.py#settings
 
-`FIXED` is applied last. If a real key is set in your terminal, the programs still get `not-a-real-key` and the address of the mock. A drill that kills workers must never talk to something real.
+`FIXED` is applied last. If a real key is set in your terminal, the programs still get `not-a-real-key` and the address of the mock. A drill that kills workers must never talk to something real. Only `python run_all.py --real` leaves out the four settings in `NOT_REAL`, and the drills never do that.
 
 @@code solution/stack.py#stack
 
@@ -443,7 +443,7 @@ python -m pytest -q tests
 If PowerShell blocks the activate script, run `Set-ExecutionPolicy -Scope Process RemoteSigned` in the same window and try again.
 
 ```text title="Expected last line"
-29 failed, 67 passed, 1 skipped
+29 failed, 68 passed, 1 skipped
 ```
 
 Keep this **test terminal** in `E6_code`. Open a second one, the **server terminal**, also in `E6_code`. The ports 9000 to 9004 must be free, so stop the servers of earlier modules. `MOCK_DELAY=1` makes each call to the mock take one second:
@@ -468,6 +468,8 @@ ResolveDesk is running. In a second terminal, set these and send a ticket:
 ```
 
 One command has started five servers and the worker. If port 9002 belongs to another program, set `MOCK_PORT=9012` for all commands of this lab.
+
+**Optional, with the real Claude:** `python run_all.py --real` starts everything except the mock of Claude and uses your own login. Each ticket costs money, so set a spend limit in the [Claude Console](https://platform.claude.com) first. All other systems stay mocks. Send single tickets with `shop.py`. Never run `ramp.py` against it, because it sends many tickets at once. Nobody has run this with the real API for this course.
 
 Open a third one, the **lab terminal**, in `E6_code` as well. Send four different tickets:
 
@@ -857,7 +859,7 @@ python -m pytest -q tests --target solution
 @@end
 
 ```text title="Expected last line"
-107 passed
+108 passed
 ```
 
 @@hide Show the challenge solution
