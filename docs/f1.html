@@ -344,7 +344,48 @@ x-request-id: ticket-42
 <p>Keep internal details out of error bodies. A stack trace helps an attacker more than a client. Our API returns <code>Internal error</code> with a request ID, and the full trace goes to the log under the same ID. If you need a standard shape for error bodies, <a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457</a> defines one. The lab keeps FastAPI's own <code>detail</code> field.</p>
 <h3>Check yourself</h3>
 <details><summary>An API answers `401`. Your code gets a fresh token, tries again and receives `401` again. What next?</summary><div><p>Stop and report it. The new token was refused too, which points to a wrong credential, audience or clock. Looping on it can lock the account or overload the login server.</p></div></details>
-<details><summary>Why does `503` on a `GET` get a retry when `503` on a refund `POST` does not?</summary><div><p>Both may succeed later, which answers question 1. Question 2 separates them. Repeating the <code>GET</code> cannot change anything. Repeating the <code>POST</code> might pay again, because a <code>503</code> does not prove that no work was done.</p></div></details></section>
+<details><summary>Why does `503` on a `GET` get a retry when `503` on a refund `POST` does not?</summary><div><p>Go through the first two questions from this lesson.</p>
+<p><strong>Can the same request succeed later?</strong> Yes, for both. <code>503</code> means the server is unavailable right now, and it may recover.</p>
+<p><strong>Is it safe to repeat?</strong> Here the two differ:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th><code>GET /v1/orders/ord_0101</code></th>
+<th><code>POST</code> a ₹500 refund</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What it does</td>
+<td>Reads the order</td>
+<td>Moves money</td>
+</tr>
+<tr>
+<td>Sent twice</td>
+<td>The same order is read twice, and nothing changes</td>
+<td>Possibly two refunds, ₹1,000 in total</td>
+</tr>
+<tr>
+<td>Retry after <code>503</code>?</td>
+<td>Yes</td>
+<td>Not without a check or a key</td>
+</tr>
+</tbody>
+</table></div>
+<p>The risk with the <code>POST</code> is that a <code>503</code> does not prove that no work was done. This can happen:</p>
+<ol>
+<li>Your client sends the ₹500 refund.</li>
+<li>The server saves the refund.</li>
+<li>Something breaks before the success reply gets out.</li>
+<li>Your client receives <code>503</code>.</li>
+</ol>
+<p>If the server had failed before step 2, your client would receive the same <code>503</code>. It cannot tell the two cases apart, and a blind retry might pay the customer again.</p>
+<p>There are two safe ways to continue:</p>
+<ul>
+<li><strong>Check first.</strong> <code>GET</code> the order and look at <code>refunded</code>. Send the refund again only if the first one did not go through.</li>
+<li><strong>Use an idempotency key.</strong> Send the same key with every attempt, and the server can recognise the repeat. This needs a server that supports keys. The lab API ignores them until you add support in I2.</li>
+</ul></div></details></section>
 <section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Reading a list that keeps changing</h2>
 <h3>The idea</h3>
 <p>A list of 2 million orders cannot travel in one response, so APIs send <strong>pages</strong>. The hard part is remembering your place while other people add and remove rows.</p>

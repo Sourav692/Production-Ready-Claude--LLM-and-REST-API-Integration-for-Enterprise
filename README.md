@@ -2,6 +2,8 @@
 
 A hands-on course in 20 modules. You build one project, **ResolveDesk**, from a first HTTP endpoint to a multi-tenant AI support system that you can load test, break on purpose and defend in an interview.
 
+**[Read the theory on the course website](https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/)**: all 20 modules with interactive diagrams and quizzes. Each one links to its lab in this repository.
+
 > Prefer a page with an interactive course map and saved progress? Clone the repository and open [`README.html`](README.html) in your browser.
 
 ## Contents

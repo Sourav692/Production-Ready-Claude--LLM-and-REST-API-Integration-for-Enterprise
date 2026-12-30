@@ -239,7 +239,31 @@ Stop and report it. The new token was refused too, which points to a wrong crede
 @@end
 
 @@hide Why does `503` on a `GET` get a retry when `503` on a refund `POST` does not?
-Both may succeed later, which answers question 1. Question 2 separates them. Repeating the `GET` cannot change anything. Repeating the `POST` might pay again, because a `503` does not prove that no work was done.
+Go through the first two questions from this lesson.
+
+**Can the same request succeed later?** Yes, for both. `503` means the server is unavailable right now, and it may recover.
+
+**Is it safe to repeat?** Here the two differ:
+
+| | `GET /v1/orders/ord_0101` | `POST` a ₹500 refund |
+|---|---|---|
+| What it does | Reads the order | Moves money |
+| Sent twice | The same order is read twice, and nothing changes | Possibly two refunds, ₹1,000 in total |
+| Retry after `503`? | Yes | Not without a check or a key |
+
+The risk with the `POST` is that a `503` does not prove that no work was done. This can happen:
+
+1. Your client sends the ₹500 refund.
+2. The server saves the refund.
+3. Something breaks before the success reply gets out.
+4. Your client receives `503`.
+
+If the server had failed before step 2, your client would receive the same `503`. It cannot tell the two cases apart, and a blind retry might pay the customer again.
+
+There are two safe ways to continue:
+
+- **Check first.** `GET` the order and look at `refunded`. Send the refund again only if the first one did not go through.
+- **Use an idempotency key.** Send the same key with every attempt, and the server can recognise the repeat. This needs a server that supports keys. The lab API ignores them until you add support in I2.
 @@end
 
 ## Lesson 4. Reading a list that keeps changing {#lesson-4}
