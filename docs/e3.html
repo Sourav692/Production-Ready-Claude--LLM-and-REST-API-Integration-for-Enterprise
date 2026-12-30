@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E3. Multi-tenancy, audit and data residency | ResolveDesk</title>
+<meta name="description" content="Serve many customers with one system, keep each one&#x27;s data apart, and prove afterwards what happened.">
+<meta property="og:title" content="E3. Multi-tenancy, audit and data residency | ResolveDesk">
+<meta property="og:description" content="Serve many customers with one system, keep each one&#x27;s data apart, and prove afterwards what happened.">
+<link rel="canonical" href="https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/e3.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%23d9261c' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Radio+Canada+Big:wght@400;700&family=Radio+Canada:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<nav aria-label="Site"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">GitHub</a></nav></header>
+<main id="main">
+<div class="intro container"><div><h1>E3. Multi-tenancy, audit and data residency</h1><p class="lead">Serve many customers with one system, keep each one&#x27;s data apart, and prove afterwards what happened.</p></div>
+<p class="without">Without it, a toy shop’s customer gets a pharmacy’s order.</p></div>
+<div class="container"><figure class="map" data-map="level-3" data-step="2"><figcaption>E3 in level 3, expert</figcaption></figure></div>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. The login says who is asking</a></li><li><a href="#lesson-2">Lesson 2. Every store needs the tenant</a></li><li><a href="#lesson-3">Lesson 3. The second wall</a></li><li><a href="#lesson-4">Lesson 4. An audit log</a></li><li><a href="#lesson-5">Lesson 5. Where is the data, and how long?</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<p>Until now, ResolveDesk has worked for one shop. A second one existed only as a setting. In this module, both shops use the same running app at the same time. They have customers, orders and tickets with the same IDs, and neither may ever see the data of the other. You also build a log that proves later what happened to a refund, and you find out where the data of a shop may go.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<tbody>
+<tr>
+<td><strong>You will be able to</strong></td>
+<td>Take the tenant from the login and from nothing else. Keep caches, files, queues and costs apart. Explain row-level security and its traps. Rebuild the history of one refund from an audit log, and notice changes in it. Choose models by the rules for residency and retention. Answer "The data must stay in the country" without promising too much.</td>
+</tr>
+<tr>
+<td><strong>Before you start</strong></td>
+<td>Modules F1 to F6, I1 to I8, E1 and E2. You need the webhook and the queue (I4), logins with scopes (F2), the gateway with its ledger (E1) and the approvals (E2).</td>
+</tr>
+<tr>
+<td><strong>Time</strong></td>
+<td>About 5.5 hours: 1.5 hours for the lessons, 2.5 hours for the lab and the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz.</td>
+</tr>
+<tr>
+<td><strong>ResolveDesk milestone</strong></td>
+<td>Two shops use one app and one worker. A test tries ten doors between them on every push. One command shows the full history of a refund, and one query the cost of each shop for a month.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Words used throughout:</p>
+<ul>
+<li><strong>Tenant:</strong> one customer of our system, with their own data. Here, each tenant is a shop.</li>
+<li><strong>Multi-tenancy:</strong> several tenants use the same running system.</li>
+<li><strong>Row-level security (RLS):</strong> a rule in the database that decides for every query which rows are visible.</li>
+<li><strong>Audit log:</strong> a list of what happened, made as evidence. Entries are only added.</li>
+<li><strong>Append-only:</strong> nothing can be changed or deleted, only added at the end.</li>
+<li><strong>Data residency:</strong> the rule in which country or region data is stored or processed.</li>
+<li><strong>Retention:</strong> how long somebody keeps the data.</li>
+<li><strong>Zero data retention (ZDR):</strong> the provider does not store prompts and answers after the response.</li>
+</ul></section>
+<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p>This is an invented incident. You will reproduce its parts in the lab.</p>
+<p>A company runs one support system for 40 shops. To save money, it keeps answers for some minutes. The key of a saved answer is the question.</p>
+<p>On Monday, a customer of a toy shop asks: "How much was ord_0001?" They get the amount and the status of an order from a pharmacy. The two shops number their orders in the same way. The team clears the cache and closes the case.</p>
+<p>A week later, the pharmacy asks for a list of everybody who has seen its data. The log lines contain no shop. Nobody can answer.</p>
+<p>The same pharmacy disputes a refund of INR 2,500. The team finds the payment, but not who approved it. The status in the database says <code>paid</code>, and it has overwritten what was there before.</p>
+<p>Then the lawyer of the pharmacy asks where the prompts are stored and for how long. It turns out that during an outage, the system switched to a model whose provider keeps prompts for 30 days. The contract says zero.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Missing idea</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nobody checked which shop was asking</td>
+<td>The tenant comes from the login</td>
+<td>1</td>
+</tr>
+<tr>
+<td>The second shop got a saved answer of the first</td>
+<td>Every store has the tenant in its key</td>
+<td>2</td>
+</tr>
+<tr>
+<td>One forgotten condition would have been enough, too</td>
+<td>A second wall in the database</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Nobody knows who approved the refund</td>
+<td>An audit log</td>
+<td>4</td>
+</tr>
+<tr>
+<td>The fallback model broke the contract</td>
+<td>Residency and retention belong to the tenant</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. The login says who is asking</h2>
+<h3>The idea</h3>
+<p>Every piece of data belongs to one tenant. For each request, there is one question to answer first: for whom are we working now? The answer must come from something that the caller cannot invent.</p>
+<p><strong>Think of the luggage desk of a hotel.</strong> You show your numbered ticket and get the suitcase with that number. If you only say "I am from room 12", you get nothing, even if you say it politely.</p>
+<h3>Step by step</h3>
+<p>ResolveDesk has two entrances, and each has its own proof:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Entrance</th>
+<th>Proof</th>
+<th>How we find the shop</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The API, for example <code>/v1/ask</code></td>
+<td>A key in the header <code>Authorization</code></td>
+<td>Each shop has its own key. We look up whose it is</td>
+</tr>
+<tr>
+<td>The webhook for tickets</td>
+<td>A signature</td>
+<td>Each shop has its own secret. The shop is the one whose secret fits</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li>Find the shop before you do anything else.</li>
+<li>Write it down once, in an object that the rest of the code receives.</li>
+<li>Ignore every other place that names a shop: the body, headers, the ticket, the answer of the model.</li>
+<li>If the proof fits nobody, answer <code>401</code>. Do not fall back to a "standard shop".</li>
+<li>If a shop asks for something that belongs to another one, answer <code>404</code>, exactly as if it had never existed.</li>
+</ol>
+<p>Point 5 deserves a reason. The answer <code>403 Forbidden</code> would say: "This job exists, but it is not yours." The caller has then learned something about another shop.</p>
+<h3>Worked example</h3>
+<p>second_shop sends a request with its own key and claims to be demo_shop in three places:</p>
+<figure class="code"><figcaption><span>The request</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>POST /v1/ask
+Authorization: Bearer key-of-second-shop
+X-Tenant: demo_shop
+
+{"customer_id": "cust_001", "question": "What did ord_0001 cost?", "tenant": "demo_shop"}</code></pre></figure>
+<figure class="code"><figcaption><span>The answer</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Order ord_0001 is delivered and cost INR 7010.</code></pre></figure>
+<p>INR 7,010 is the amount of second_shop. At demo_shop, the order with this ID cost INR 510. The header and the field changed nothing, because no line of our code reads them.</p>
+<h3>In production</h3>
+<p><strong>Users with a login page.</strong> Many systems have people instead of API keys. The tenant then stands in the token that the login service has signed, often as an organization ID. The rule is the same: check the signature first, then believe the field.</p>
+<p><strong>The model never chooses.</strong> A tool with the parameter <code>tenant</code> would let a ticket pick the shop. In E2, the customer ID was fixed before the model started. The shop is fixed even earlier.</p>
+<p><strong>Tell Anthropic apart what you tell apart.</strong> If many end customers work through your API account, a restriction for one of them can hit all. Anthropic offers <a href="https://platform.claude.com/docs/en/manage-claude/user-profiles/how-user-profiles-work">user profiles</a> for this: one profile for each end customer. You can also use <a href="https://platform.claude.com/docs/en/manage-claude/workspaces">one workspace for each customer</a>, with its own keys and limits. An organization can have 1,000 workspaces by default. ResolveDesk uses neither yet.</p>
+<h3>Check yourself</h3>
+<details><summary>The body also contains the name of the shop. Would you refuse the request if it differs from the key?</summary><div><p>You can. It shows a mistake in the program of the caller early. But the check is a service for the caller, not a protection. The data comes from the shop of the key in both cases.</p></div></details>
+<details><summary>Why does our app refuse to start if two shops have the same key?</summary><div><p>The key would no longer say which shop is calling, and the first match would win. This would be a leak from the first request on. A program that does not start is noticed at once, and nobody has lost data.</p></div></details></section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. Every store needs the tenant</h2>
+<h3>The idea</h3>
+<p>The login is checked, and the database query has the right condition. Data can still mix, because a system stores things in many more places. Each one has a key: a file name, an ID, a cache key. If the tenant is missing there, two tenants share the entry.</p>
+<p><strong>Think of pigeonholes for post in a house with two families called Rao.</strong> One hole with the label "Rao" is wrong, even if the postman is very careful. The label needs the floor.</p>
+<h3>Step by step</h3>
+<p>Go through your system and write down every place that remembers something:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Place</th>
+<th>What goes wrong without the shop</th>
+<th>In ResolveDesk now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Saved answers</td>
+<td>The second shop reads the answer of the first</td>
+<td>The shop is the first part of the key</td>
+</tr>
+<tr>
+<td>Queue and refunds</td>
+<td>The same event ID counts as "already here", and the ticket is lost</td>
+<td>One file for each shop</td>
+</tr>
+<tr>
+<td>Daily limit of a customer</td>
+<td><code>cust_001</code> of one shop uses up the limit of the other</td>
+<td>Same file</td>
+</tr>
+<tr>
+<td>Idempotency key for refunds</td>
+<td>A shared bank would pay only the first shop</td>
+<td>The shop is part of the key</td>
+</tr>
+<tr>
+<td>Ledger of costs</td>
+<td>Nobody knows who pays</td>
+<td>A column <code>tenant</code></td>
+</tr>
+<tr>
+<td>Login for the Orders API</td>
+<td>One login opens both shops</td>
+<td>One login for each shop</td>
+</tr>
+<tr>
+<td>Logs and traces</td>
+<td>After a leak, you cannot find who was affected</td>
+<td>The shop in each summary line and at the root of each trace</td>
+</tr>
+<tr>
+<td>Search index for texts</td>
+<td>The search finds documents of others</td>
+<td>We have none</td>
+</tr>
+</tbody>
+</table></div>
+<p>The last row is common in other AI systems. A vector index stores texts as lists of numbers and finds similar ones. Give each tenant its own area, often called a namespace. A filter after the search is worse: the ten best hits may all belong to others, and your tenant gets nothing. And one forgotten filter is a leak.</p>
+<p><strong>What may be shared?</strong> Things without data of a tenant. Our circuit breakers from E1 are shared on purpose. If Claude Sonnet is down, it is down for all shops, and the second one should not have to find out alone.</p>
+<h3>Worked example</h3>
+<p>Both shops ask the same question within 30 seconds:</p>
+<figure class="code"><figcaption><span>Key: the question</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>demo_shop    "How expensive was ord_0001?"   nothing saved   INR 510
+second_shop  "How expensive was ord_0001?"   found           INR 510    a leak</code></pre></figure>
+<figure class="code"><figcaption><span>Key: shop, customer, model, question</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>demo_shop    "How expensive was ord_0001?"   nothing saved   INR 510
+second_shop  "How expensive was ord_0001?"   nothing saved   INR 7010</code></pre></figure>
+<p>The customer belongs in the key, too. <code>cust_002</code> of the same shop must not read what <code>cust_001</code> has asked. The <a href="https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html">OWASP guide on multi-tenant security</a> also asks you to check the rights before you read a saved value. In our app, the key of the shop is checked before the function starts.</p>
+<h3>In production</h3>
+<p><strong>The prompt cache is something else.</strong> It keeps the processed beginning of a prompt, not an answer. According to <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing">the documentation</a>, organizations never share it. On the Claude API, each workspace also has its own. Our shops use one workspace, and both send the same system prompt. The second shop pays less for it, and no data moves.</p>
+<p><strong>The noisy neighbour.</strong> Data can be separate, and one shop can still make the others wait. The limit of dollars for each shop comes from E1. The worker takes one job of each shop in turn, so 10,000 tickets of one shop do not block the others. The challenge adds a limit for the places at the door.</p>
+<p><strong>Leaving.</strong> One day, a tenant ends the contract and wants its data deleted. With one file for each shop, you delete a file. In a shared table, you need the tenant in every row, and you have to remember the backups.</p>
+<h3>Check yourself</h3>
+<details><summary>Why do we not save an answer if a lookup of the order has failed?</summary><div><p>Claude then writes something like "I could not check your order". This is true for a moment. Saved for 30 seconds, it would also go to customers who ask when the Orders API works again.</p></div></details>
+<details><summary>A colleague wants to share the saved answers of all shops for general questions such as &quot;How do I reset my password?&quot;. Is that possible?</summary><div><p>Yes, if the answer really does not depend on the shop, the customer or their data. That is hard to know when a model writes the answer with tools. A safe way is a separate list of texts that a person has written for all shops. Keep it apart from the answers for one customer.</p></div></details></section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. The second wall</h2>
+<h3>The idea</h3>
+<p>Lesson 1 and 2 depend on careful code. A project has hundreds of queries, and one day somebody forgets a condition. Nothing crashes, and no test turns red. So you want a place that no query can walk around. The database is that place.</p>
+<p><strong>Think of a bank vault with two doors.</strong> The guard at the first door checks your pass. The second door opens only the room that belongs to it. If the guard has a bad day, the wrong person stands in the wrong corridor and still cannot open the box.</p>
+<h3>Step by step</h3>
+<p>There are two common ways to build the wall:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th>One database for all</th>
+<th>One database for each tenant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Often called</td>
+<td>Pool</td>
+<td>Silo</td>
+</tr>
+<tr>
+<td>Separation</td>
+<td>Each row has a tenant, and the database checks it</td>
+<td>Other data is not in this database</td>
+</tr>
+<tr>
+<td>A new tenant</td>
+<td>One new row</td>
+<td>A new database, with its login and its backup</td>
+</tr>
+<tr>
+<td>Change a table</td>
+<td>Once</td>
+<td>Once for each tenant</td>
+</tr>
+<tr>
+<td>Restore or delete one tenant</td>
+<td>Difficult</td>
+<td>Easy</td>
+</tr>
+<tr>
+<td>Fits</td>
+<td>Thousands of small tenants</td>
+<td>Few large ones with strict rules</td>
+</tr>
+</tbody>
+</table></div>
+<p>ResolveDesk uses the right-hand way with SQLite: <code>jobs.db</code> for the first shop and <code>jobs.second_shop.db</code> for the second. SQLite has no users and no row-level security.</p>
+<p>In a shared PostgreSQL database, the wall is called <a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html">row-level security</a>:</p>
+<figure class="code"><figcaption><span>The core of rls.sql</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="n">ENABLE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span>
+<span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">FORCE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span>
+<span class="k">CREATE</span><span class="w"> </span><span class="n">POLICY</span><span class="w"> </span><span class="n">one_shop</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">orders</span>
+<span class="w">  </span><span class="k">USING</span><span class="w"> </span><span class="p">(</span><span class="n">tenant</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">current_setting</span><span class="p">(</span><span class="s1">'app.tenant'</span><span class="p">,</span><span class="w"> </span><span class="k">true</span><span class="p">));</span></code></pre></figure>
+<p>For each request, the program opens a transaction and names the shop: <code>SELECT set_config('app.tenant', 'second_shop', true)</code>. The last <code>true</code> limits it to this transaction.</p>
+<h3>Worked example</h3>
+<p>Here is a query that forgets the shop, <code>SELECT * FROM orders WHERE id = 'ord_0001'</code>. Try the four settings together:</p>
+<style>
+#walls-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#walls-lab .rows { max-height: none; }
+#walls-lab .rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#walls-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#walls-lab li.head { color: var(--color-muted); }
+#walls-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="walls-lab">
+  <div class="controls">
+    <label>What does second_shop send? <select data-k="request"><option value="plain">A question about its own ord_0001</option><option value="same">The question that demo_shop asked 10 seconds ago</option><option value="lie">A request with "tenant": "demo_shop" in the body</option><option value="bug">A question that reaches a query without the shop</option></select></label>
+    <label>Where does the app take the shop from? <select data-k="source"><option value="body">The body of the request</option><option value="key">The key of the caller</option></select></label>
+    <label>What is the key of a saved answer? <select data-k="cache"><option value="question">The question</option><option value="all">Shop, customer, model and question</option></select></label>
+    <label>Row-level security in the database? <select data-k="wall"><option value="off">Off</option><option value="on">On, with the shop that the app has found</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>Both shops have an order ord_0001. It cost INR 510 at demo_shop and INR 7,010 at second_shop. The caller is always second_shop, with its own valid key.</p>
+</div>
+
+<p>Three things to find in it:</p>
+<ul>
+<li>With the shop taken from the body, row-level security does not help against a lie. The database believes the shop that the app names.</li>
+<li>A saved answer never reaches the database. The second wall cannot protect it.</li>
+<li>The query without a condition is harmless only if the second wall is on.</li>
+</ul>
+<p>We ran the file <code>rls.sql</code> on PostgreSQL 16. The part with the forgotten condition:</p>
+<figure class="code"><figcaption><span>Output, shortened</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>No shop is set: no rows
+(0 rows)
+
+A query that forgets the shop
+  tenant   |    id    | amount_inr
+ demo_shop | ord_0001 |        510
+(1 row)
+
+Writing for another shop: 0 rows are found, and a new row is refused
+UPDATE 0
+ERROR:  new row violates row-level security policy for table "orders"</code></pre></figure>
+<h3>In production</h3>
+<p>The <a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html">documentation</a> names the traps:</p>
+<ul>
+<li><strong>Superusers and roles with <code>BYPASSRLS</code> always pass.</strong> Many projects start with the superuser <code>postgres</code>. Then the wall exists and stops nobody. Give the program its own role.</li>
+<li><strong>The owner of the table passes, too,</strong> unless you add <code>FORCE ROW LEVEL SECURITY</code>.</li>
+<li><strong>No policy means no rows.</strong> That is a good failure. You notice it at once.</li>
+</ul>
+<p><strong>Connection pools.</strong> A program keeps some open connections and uses them for one request after the other. If the shop is set for the whole connection, the next request inherits it. That is why we set it for one transaction.</p>
+<p><strong>Test the wall alone.</strong> Run one test that leaves the condition out on purpose. Otherwise you see only that the first wall works.</p>
+<h3>Check yourself</h3>
+<details><summary>Why does the primary key of the table contain the tenant?</summary><div><p>Both shops have an <code>ord_0001</code>. With the ID alone, the second shop could not save its order. The error message would also tell it that this ID exists somewhere else.</p></div></details>
+<details><summary>All queries run through one library that adds the tenant. Do you still need row-level security?</summary><div><p>The library is a good first wall, and it prevents most mistakes. But people also write reports, repair data by hand and start a second service. These ways do not use the library. How much you need the second wall depends on what a leak would cost.</p></div></details></section>
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. An audit log</h2>
+<h3>The idea</h3>
+<p>The table <code>refunds</code> shows the state now. When a refund goes from <code>pending</code> to <code>approved</code> to <code>paid</code>, each step overwrites the one before. Months later, somebody asks: "Why was this paid?" For that, you need a second record that keeps every step and loses none.</p>
+<p><strong>Think of a paper cash book.</strong> Each line is written with a pen. A mistake is not erased. You write a new line that corrects it, and both stay visible.</p>
+<h3>Step by step</h3>
+<p>Five questions belong in the log of an AI agent:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>In our log</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who asked?</td>
+<td><code>customer:cust_001</code>, with the ID of the event</td>
+</tr>
+<tr>
+<td>What did the agent propose?</td>
+<td>Order and amount, plus the model and the version of the prompt</td>
+</tr>
+<tr>
+<td>Who decided?</td>
+<td><code>rules</code>, or <code>person:NAME</code></td>
+</tr>
+<tr>
+<td>What happened?</td>
+<td><code>refund.paid</code> or <code>refund.failed</code>, with the ID of the bank</td>
+</tr>
+<tr>
+<td>When, and for which ticket?</td>
+<td>A time in UTC, and the ticket in every entry</td>
+</tr>
+</tbody>
+</table></div>
+<p>The model and the prompt version are special to AI systems. The same ticket can lead to another proposal next month, because you have changed the prompt or the model. The version is the short hash from I6. It leads you to the text in your git history.</p>
+<ol>
+<li>Write the entry <strong>in the same transaction</strong> as the change.</li>
+<li>Refuse <code>UPDATE</code> and <code>DELETE</code> in the database. SQLite can do this with <a href="https://www.sqlite.org/lang_createtrigger.html">a trigger that raises an error</a>.</li>
+<li>Put a hash into each entry, made from this entry and the hash before it. This is a <strong>hash chain</strong>.</li>
+<li>Save IDs and numbers. Leave out the words of the customer and of the model.</li>
+</ol>
+<h3>Worked example</h3>
+<p>This is the whole story of one refund, from the audit log alone:</p>
+<figure class="code"><figcaption><span>python audit.py apr_f9da208eb954</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>2026-12-29T16:24:38  customer:cust_001  ticket.accepted  event_id=evt_ticket_911
+2026-12-29T16:24:38  agent              refund.proposed  amount_inr=2500 model=claude-sonnet-5-6 order=ord_0241 prompt=refunds@e243d251f51e refund=apr_f9da208eb954
+2026-12-29T16:24:38  rules              refund.pending   refund=apr_f9da208eb954
+2026-12-29T16:24:41  person:meera       refund.approved  refund=apr_f9da208eb954
+2026-12-29T16:24:41  system             refund.paid      paid_as=ref_6b50bc664989 refund=apr_f9da208eb954</code></pre></figure>
+<p>You can read it to a customer on the phone. No other table was needed.</p>
+<h3>In production</h3>
+<p><strong>What the chain can and cannot do.</strong> If someone changes entry 3, its hash no longer fits. If someone deletes entry 3, entry 4 no longer fits. Two cases stay invisible: the newest entries are deleted, or someone computes the whole chain again. So copy the last hash regularly to a place where the same person cannot write. The <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP guide on logging</a> asks for both: a way to detect tampering, and a copy on read-only media as soon as possible.</p>
+<p><strong>Delete and keep at the same time.</strong> A person can ask you to delete their data, and a law can ask you to keep records of payments. The <a href="https://gdpr-info.eu/art-17-gdpr/">GDPR has exceptions</a> for legal obligations. This is a question for your legal team. The technical part is yours: keep texts and evidence apart. We delete results of jobs after 30 days and keep the audit log. <code>cust_001</code> is still personal data, because we can find the person behind it.</p>
+<p><strong>An audit log is no debug log.</strong> Traces may be sampled, and log files are deleted after some weeks. If the audit entry cannot be written, the refund must not happen either.</p>
+<h3>Check yourself</h3>
+<details><summary>Why do we write the entry in the same transaction and not in a separate service?</summary><div><p>Between two systems, a crash can always happen. Then money has moved without an entry, or there is an entry without a payment. In one transaction, both are saved or neither is. You can copy the finished entries to another system afterwards.</p></div></details>
+<details><summary>A colleague has approved the wrong refund. Can they correct the entry?</summary><div><p>No. The approval did happen. They can add a new entry that explains the mistake. The story then shows both, and that is the truth.</p></div></details></section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. Where is the data, and how long?</h2>
+<h3>The idea</h3>
+<p>"Our data must stay in the country" sounds like one requirement. It is at least three questions: where is the data <strong>processed</strong>, where is it <strong>stored</strong>, and <strong>how long</strong>? The answer can differ for each part of your system, and the strictest customer often has another contract than the first one. So these rules belong to the tenant, next to its name.</p>
+<p><strong>Think of a letter to a translator abroad.</strong> The letter crosses a border even if the translator burns it in the evening. "Not kept" and "not sent abroad" are two different promises.</p>
+<h3>Step by step</h3>
+<p>First draw where the data goes. This is ResolveDesk:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>What it sees</th>
+<th>Place</th>
+<th>How long</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>App and worker</td>
+<td>Ticket, answer</td>
+<td>Our server</td>
+<td>While they work</td>
+</tr>
+<tr>
+<td><code>jobs.db</code></td>
+<td>Ticket, result</td>
+<td>Our disk</td>
+<td>30 days after the end</td>
+</tr>
+<tr>
+<td>Backups of it</td>
+<td>The same</td>
+<td>Often forgotten</td>
+<td>Often forgotten</td>
+</tr>
+<tr>
+<td>Audit log</td>
+<td>IDs, amounts</td>
+<td>Our disk</td>
+<td>As long as the contract says</td>
+</tr>
+<tr>
+<td>Traces and logs</td>
+<td>IDs, times, no texts</td>
+<td>Our disk, or a service for logs</td>
+<td>Often forgotten</td>
+</tr>
+<tr>
+<td>Claude API</td>
+<td>Ticket without emails, phones and cards</td>
+<td>See below</td>
+<td>See below</td>
+</tr>
+<tr>
+<td>Ollama</td>
+<td>The same</td>
+<td>Our machine</td>
+<td>Not stored by us</td>
+</tr>
+</tbody>
+</table></div>
+<p>Then check the options of the provider. For the Claude API, as of December 2026:</p>
+<ul>
+<li><strong>Processing:</strong> the parameter <a href="https://platform.claude.com/docs/en/manage-claude/data-residency"><code>inference_geo</code></a> is <code>"global"</code> (the default) or <code>"us"</code>. It works with Claude 4.6 and later. With <code>"us"</code>, all tokens cost 1.1 times as much. The answer says in <code>usage.inference_geo</code> where it ran.</li>
+<li><strong>Storage:</strong> this is a setting of the workspace, the <em>workspace geo</em>. Only <code>"us"</code> is available, and you cannot change it later.</li>
+<li><strong>Retention:</strong> by default, the API <a href="https://platform.claude.com/docs/en/manage-claude/api-and-data-retention">does not keep the content</a> of conversations. Some models are different. For Claude Opus 5.6, the Fable 5 models and the Mythos 5 models, Anthropic keeps it for 30 days, unless your organization qualifies for zero retention with them. Without that, an organization with zero retention gets an error <code>400</code>.</li>
+</ul>
+<p>So a customer who demands processing in India or in the EU cannot use these settings. The cloud platforms that offer Claude have regions of their own, with their own rules. Or you use a model on your own machine.</p>
+<h3>Worked example</h3>
+<p>second_shop has a strict contract:</p>
+<figure class="code"><figcaption><span>tenants.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">Tenant</span><span class="p">(</span><span class="s2">"second_shop"</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"ollama"</span><span class="p">}),</span> <span class="mf">5.00</span><span class="p">,</span> <span class="n">geo</span><span class="o">=</span><span class="s2">"us"</span><span class="p">,</span> <span class="n">zero_retention</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code></pre></figure>
+<p>Sonnet is down. In E1, the gateway asked Opus next. For this shop, it no longer may:</p>
+<figure class="code"><figcaption><span>The log of the gateway</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>gateway found no model tenant=second_shop because=['claude-sonnet-5-6: 529', 'claude-opus-5-6: keeps data for 30 days', 'ollama/gemma4:e2b: no tools']</code></pre></figure>
+<p>A question about an order needs tools, and our local model has none. The customer reads "The assistant is busy". For a triage, the local model would answer. demo_shop has no such rule and gets its answer from Opus.</p>
+<p>This is the price of the contract, and the sales team should know it before they sign.</p>
+<h3>In production</h3>
+<p><strong>Ask early.</strong> A retention rule can remove your best model. A residency rule can remove the provider. Both are cheap to learn in the first meeting and expensive after six months.</p>
+<p><strong>Check features, too.</strong> The <a href="https://platform.claude.com/docs/en/manage-claude/api-and-data-retention">retention page</a> lists each feature. Prompt caching works with zero retention. Code execution does not.</p>
+<p><strong>Set the workspace as a second wall.</strong> A workspace can have a list of allowed values for <code>inference_geo</code>. A request that forgets the parameter then cannot run elsewhere. And our gateway compares <code>usage.inference_geo</code> with the contract after each answer, and writes an error if they differ.</p>
+<p><strong>Do not say "compliant".</strong> You can say: "Prompts are processed in the US and not kept by the provider. Tickets are on our server for 30 days." Whether that fulfils a law is decided by the legal team.</p>
+<h3>Check yourself</h3>
+<details><summary>A shop demands that nothing is stored outside its country. You set inference_geo to &quot;us&quot; for a shop in the US. Are you done?</summary><div><p>No. You have settled one step, the processing by Claude. Backups, traces, the service for error messages and the laptop of a colleague with a copy of the database are still open. The table of the data flow is the list that you have to go through.</p></div></details>
+<details><summary>Why is the rule in the gateway and not in each function that calls Claude?</summary><div><p>Triage, support, receipts and the reply all call Claude, and a fallback can change the model in the middle. The gateway is the only place that knows the final model for each request. One check there covers all callers, also those that somebody writes next year.</p></div></details></section>
+<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<p><code>tenants.py</code> knows the shops. <code>app.py</code> and <code>worker.py</code> find out which one they work for. <code>audit.py</code> keeps the evidence, and <code>leaks.py</code> tries to break the walls.</p>
+<h3>The shops and their contracts</h3>
+<figure class="code"><figcaption><span>solution/tenants.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">FIRST</span> <span class="o">=</span> <span class="s2">"demo_shop"</span>  <span class="c1"># was here before all others, so its settings and files have no name in front</span>
+
+<span class="c1"># For these models, Anthropic keeps prompts and answers for 30 days. Checked on 29 December 2026</span>
+<span class="n">KEPT_30_DAYS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"claude-opus-5-6"</span><span class="p">,</span> <span class="s2">"claude-fable-5-2"</span><span class="p">,</span> <span class="s2">"claude-fable-5-1"</span><span class="p">,</span> <span class="s2">"claude-fable-5"</span><span class="p">,</span>
+                <span class="s2">"claude-mythos-5-2"</span><span class="p">,</span> <span class="s2">"claude-mythos-5-1"</span><span class="p">,</span> <span class="s2">"claude-mythos-5"</span><span class="p">}</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Tenant</span><span class="p">:</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">approved</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>  <span class="c1"># the companies and machines that may see this tenant's data. It is in the contract</span>
+    <span class="n">dollars_a_day</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">geo</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"global"</span>  <span class="c1"># where Claude may work on the data: "global" or "us". There is no other choice today</span>
+    <span class="n">zero_retention</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># the contract says that the provider keeps nothing</span>
+    <span class="n">own_systems</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># our logins for Salesforce, Jira, SAP, the warehouse and the bank belong to this shop</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">refuses</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Why this shop does not allow the model, or None."""</span>
+        <span class="k">if</span> <span class="p">(</span><span class="s2">"ollama"</span> <span class="k">if</span> <span class="n">model</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"ollama/"</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"claude"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">approved</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"not approved"</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">zero_retention</span> <span class="ow">and</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">KEPT_30_DAYS</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"keeps data for 30 days"</span>
+
+
+<span class="n">TENANTS</span> <span class="o">=</span> <span class="p">{</span><span class="n">tenant</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">tenant</span> <span class="k">for</span> <span class="n">tenant</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="n">Tenant</span><span class="p">(</span><span class="n">FIRST</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"claude"</span><span class="p">}),</span> <span class="mf">5.00</span><span class="p">,</span> <span class="n">own_systems</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+    <span class="n">Tenant</span><span class="p">(</span><span class="s2">"second_shop"</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"ollama"</span><span class="p">}),</span> <span class="mf">5.00</span><span class="p">,</span> <span class="n">geo</span><span class="o">=</span><span class="s2">"us"</span><span class="p">,</span> <span class="n">zero_retention</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+<span class="p">)}</span></code></pre></figure>
+<p><code>refuses</code> returns the reason, not only <code>False</code>. It appears in the log when no model is left, and it saves you an hour of searching.</p>
+<p><code>own_systems</code> is there because our logins for Salesforce, Jira, SAP and the bank belong to demo_shop. <code>cust_001</code> of second_shop is another person. With the same tools, the agent would read the cases of a stranger.</p>
+<h3>Settings and files for each shop</h3>
+<figure class="code"><figcaption><span>solution/tenants.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">setting</span><span class="p">(</span><span class="n">tenant</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""second_shop reads SECOND_SHOP_ORDERS_CLIENT_ID. If it is missing, we stop. We never take the one of another shop."""</span>
+    <span class="n">full</span> <span class="o">=</span> <span class="n">name</span> <span class="k">if</span> <span class="n">tenant</span> <span class="o">==</span> <span class="n">FIRST</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tenant</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="n">full</span><span class="p">,</span> <span class="n">default</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">full</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">served</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""All shops with this setting, and its value. A shop without it is not served. The first shop needs it."""</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="n">tenant</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">tenant</span> <span class="ow">in</span> <span class="n">TENANTS</span> <span class="k">if</span> <span class="p">(</span><span class="n">value</span> <span class="o">:=</span> <span class="n">setting</span><span class="p">(</span><span class="n">tenant</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">tenant</span> <span class="o">==</span> <span class="n">FIRST</span> <span class="k">else</span> <span class="s2">""</span><span class="p">))}</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="n">part</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">value</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="n">part</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">parts</span><span class="p">))</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"The same </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is there twice, so it does not say which shop it is"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">file_of</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">tenant</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""jobs.db for the first shop, jobs.second_shop.db for the second. The name comes from TENANTS, never from outside."""</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">base</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">base</span> <span class="k">if</span> <span class="n">tenant</span> <span class="o">==</span> <span class="n">FIRST</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">TENANTS</span><span class="p">[</span><span class="n">tenant</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="si">}{</span><span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span></code></pre></figure>
+<p><strong>What breaks if you change it:</strong> if <code>setting</code> used the value without the prefix when the right one is missing, second_shop would log in to the Orders API as demo_shop. Nothing would crash, and every answer would be a leak. A missing setting has to stop the program.</p>
+<p>The file name comes from the table <code>TENANTS</code>, not from the text that somebody sends. A name such as <code>../demo_shop</code> raises a <code>KeyError</code>.</p>
+<h3>Which shop is it?</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">keys_in</span><span class="p">(</span><span class="n">setting</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bytes</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""One key, or "new,old" while the callers change over. An empty part is no key."""</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">setting</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">b</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="n">key</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">shop_of_key</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">bearer</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">HTTPAuthorizationCredentials</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+                                                    <span class="n">Depends</span><span class="p">(</span><span class="n">HTTPBearer</span><span class="p">(</span><span class="n">auto_error</span><span class="o">=</span><span class="kc">False</span><span class="p">))])</span> <span class="o">-&gt;</span> <span class="n">Tenant</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The key says which shop is calling. Nothing else in the request has a say in it."""</span>
+    <span class="n">given</span> <span class="o">=</span> <span class="n">bearer</span><span class="o">.</span><span class="n">credentials</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="k">if</span> <span class="n">bearer</span> <span class="k">else</span> <span class="sa">b</span><span class="s2">""</span>
+    <span class="n">matches</span> <span class="o">=</span> <span class="p">[(</span><span class="n">shop</span><span class="p">,</span> <span class="n">place</span><span class="p">)</span> <span class="k">for</span> <span class="n">shop</span><span class="p">,</span> <span class="n">setting</span> <span class="ow">in</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">keys</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>  <span class="c1"># compares with all keys of all shops</span>
+               <span class="k">for</span> <span class="n">place</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">keys_in</span><span class="p">(</span><span class="n">setting</span><span class="p">))</span> <span class="k">if</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">given</span><span class="p">,</span> <span class="n">key</span><span class="p">)]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">matches</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">401</span><span class="p">,</span> <span class="s2">"Key required"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"WWW-Authenticate"</span><span class="p">:</span> <span class="s2">"Bearer"</span><span class="p">})</span>
+    <span class="n">shop</span><span class="p">,</span> <span class="n">place</span> <span class="o">=</span> <span class="n">matches</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">place</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"resolvedesk old key in use shop=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">shop</span><span class="p">)</span>  <span class="c1"># no such line for a day: the old key can go</span>
+    <span class="n">note</span><span class="p">({</span><span class="s2">"resolvedesk.tenant"</span><span class="p">:</span> <span class="n">shop</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">TENANTS</span><span class="p">[</span><span class="n">shop</span><span class="p">]</span>
+
+
+<span class="n">Shop</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Tenant</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">shop_of_key</span><span class="p">)]</span></code></pre></figure>
+<p><code>keys_in</code> is the challenge of E2: each shop can have two keys during a change. The function now returns a <code>Tenant</code>. Each route names it as a parameter, <code>shop: Shop</code>, and FastAPI fills it in.</p>
+<p><strong>What breaks if you change it:</strong> if the function returned the first shop as a default, every wrong key would open demo_shop.</p>
+<h3>Saved answers</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@app</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v1/ask"</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">answer_question</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">QuestionIn</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">shop</span><span class="p">:</span> <span class="n">Shop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AnswerOut</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Claude may look up orders of this customer of this shop, and nothing else."""</span>
+    <span class="n">state</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">MODEL</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">question</span>  <span class="c1"># everything that changes the answer</span>
+    <span class="k">if</span> <span class="n">known</span> <span class="o">:=</span> <span class="n">state</span><span class="o">.</span><span class="n">answers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="o">*</span><span class="n">key</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">AnswerOut</span><span class="p">(</span><span class="n">answer</span><span class="o">=</span><span class="n">known</span><span class="p">)</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">door</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="p">,</span> <span class="n">shop</span><span class="p">):</span>
+        <span class="n">run</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ask</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span><span class="o">.</span><span class="n">for_tenant</span><span class="p">(</span><span class="n">shop</span><span class="p">),</span> <span class="n">state</span><span class="o">.</span><span class="n">orders</span><span class="p">[</span><span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">],</span> <span class="n">body</span><span class="o">.</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">question</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">call</span><span class="o">.</span><span class="n">error</span> <span class="k">for</span> <span class="n">call</span> <span class="ow">in</span> <span class="n">run</span><span class="o">.</span><span class="n">calls</span><span class="p">):</span>  <span class="c1"># "I could not check" is true for a moment only</span>
+        <span class="n">state</span><span class="o">.</span><span class="n">answers</span><span class="o">.</span><span class="n">put</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="o">*</span><span class="n">key</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">AnswerOut</span><span class="p">(</span><span class="n">answer</span><span class="o">=</span><span class="n">run</span><span class="o">.</span><span class="n">text</span><span class="p">)</span></code></pre></figure>
+<figure class="code"><figcaption><span>solution/answers.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Answers</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""In the memory of one process. key is a tuple of everything that changes the answer, the shop first."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span> <span class="n">most</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1000</span><span class="p">,</span> <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">most</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span> <span class="o">=</span> <span class="n">seconds</span><span class="p">,</span> <span class="n">most</span><span class="p">,</span> <span class="n">clock</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># key: (when it ends, the answer)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">key</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ends</span><span class="p">,</span> <span class="n">answer</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">answer</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">ends</span> <span class="k">else</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">put</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">answer</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">key</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># so that it moves to the end</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span><span class="p">,</span> <span class="n">answer</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">)</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">most</span><span class="p">:</span>
+            <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">[</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">))]</span>  <span class="c1"># the oldest one</span></code></pre></figure>
+<p>The cache lives in the memory of one process and ends with it. <code>MODEL</code> is in the key, because after a change of the model you want new answers.</p>
+<p><strong>What breaks if you change it:</strong> try it in <a href="#lab">failure 1</a>.</p>
+<h3>A connection that knows its shop</h3>
+<figure class="code"><figcaption><span>solution/jobs.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">ShopDB</span><span class="p">(</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A connection that knows whose data it holds. Keys and audit entries take the shop from here."""</span>
+    <span class="n">tenant</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="nd">@contextmanager</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">connect</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">tenant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">ShopDB</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""app.py and worker.py always name the tenant. Without one, it is the setting TENANT, for programs that you start."""</span>
+    <span class="n">tenant</span> <span class="o">=</span> <span class="n">tenant</span> <span class="ow">or</span> <span class="n">current</span><span class="p">()</span><span class="o">.</span><span class="n">name</span>
+    <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span> <span class="ow">or</span> <span class="n">file_of</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"JOBS_DB"</span><span class="p">,</span> <span class="s2">"jobs.db"</span><span class="p">),</span> <span class="n">tenant</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>  <span class="c1"># wait for other writers</span>
+                         <span class="n">factory</span><span class="o">=</span><span class="n">ShopDB</span><span class="p">)</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">tenant</span> <span class="o">=</span> <span class="n">tenant</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">row_factory</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">executescript</span><span class="p">(</span><span class="n">SCHEMA</span> <span class="o">+</span> <span class="n">audit</span><span class="o">.</span><span class="n">SCHEMA</span><span class="p">)</span>
+        <span class="n">add_trace</span><span class="p">(</span><span class="n">db</span><span class="p">)</span>
+        <span class="k">yield</span> <span class="n">db</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></code></pre></figure>
+<p>Functions deep inside the code get <code>db</code>. They can ask it for its shop, and nobody has to pass the name through ten functions. A connection to one shop cannot see the file of another, so a query without a condition stays harmless.</p>
+<h3>One gateway for each shop</h3>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">for_tenant</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tenant</span><span class="p">:</span> <span class="n">Tenant</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Gateway"</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The same doors for another shop. They share the client and the breakers: if a model is down, it is down for all."""</span>
+    <span class="n">mine</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
+    <span class="n">mine</span><span class="o">.</span><span class="n">tenant</span> <span class="o">=</span> <span class="n">tenant</span>
+    <span class="n">mine</span><span class="o">.</span><span class="n">messages</span> <span class="o">=</span> <span class="n">mine</span>
+    <span class="k">return</span> <span class="n">mine</span></code></pre></figure>
+<p>A copy shares everything that you do not replace. The HTTP client and the breakers stay the same objects. Only the tenant is new, and with it the approved models, the limit for the day and the place of processing.</p>
+<p><strong>What breaks if you change it:</strong> if you set <code>self.tenant = tenant</code> on the shared gateway, two requests at the same moment overwrite each other. The bill goes to the wrong shop, and a ticket can go to a model that its shop has forbidden.</p>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">one</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">send</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">Awaitable</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Reserve the money, ask one model, and tell the breaker."""</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">body</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">tenant</span><span class="o">.</span><span class="n">geo</span> <span class="o">!=</span> <span class="s2">"global"</span> <span class="ow">and</span> <span class="n">provider_of</span><span class="p">(</span><span class="n">model</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"claude"</span><span class="p">:</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">body</span><span class="p">,</span> <span class="s2">"inference_geo"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">tenant</span><span class="o">.</span><span class="n">geo</span><span class="p">}</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">spend</span><span class="o">.</span><span class="n">reserve</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">db</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tenant</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">most</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">body</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">tenant</span><span class="o">.</span><span class="n">dollars_a_day</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout</span><span class="p">(</span><span class="n">MODEL_SECONDS</span><span class="p">):</span>
+            <span class="n">answer</span> <span class="o">=</span> <span class="k">await</span> <span class="n">send</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">EXPECTED</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">CannotDo</span><span class="p">):</span>  <span class="c1"># then nobody asked the model</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">healthy</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="n">anthropic</span><span class="o">.</span><span class="n">APIStatusError</span><span class="p">,</span> <span class="n">ProviderDown</span><span class="p">,</span> <span class="n">CannotDo</span><span class="p">))</span> <span class="ow">or</span> <span class="n">never_arrived</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
+            <span class="n">spend</span><span class="o">.</span><span class="n">settle</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">db</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>  <span class="c1"># refused, so not paid. After a timeout, we cannot know</span>
+        <span class="k">raise</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">answer</span><span class="p">,</span> <span class="n">row</span></code></pre></figure>
+<h3>Write into the audit log</h3>
+<figure class="code"><figcaption><span>solution/audit.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">chained</span><span class="p">(</span><span class="n">before</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">entry</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">before</span><span class="p">,</span> <span class="o">*</span><span class="n">entry</span><span class="p">])</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">write</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">ticket</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">actor</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">facts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Call it after the change, in the same transaction: both are saved, or neither is."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">db</span><span class="o">.</span><span class="n">in_transaction</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"write to the audit log in the transaction of the change"</span><span class="p">)</span>
+    <span class="n">last</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT hash FROM audit ORDER BY id DESC LIMIT 1"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+    <span class="n">entry</span> <span class="o">=</span> <span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">UTC</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">),</span> <span class="n">ticket</span><span class="p">,</span> <span class="n">actor</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">facts</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO audit (at, ticket_id, actor, event, facts, hash) VALUES (?, ?, ?, ?, ?, ?)"</span><span class="p">,</span>
+               <span class="p">(</span><span class="o">*</span><span class="n">entry</span><span class="p">,</span> <span class="n">chained</span><span class="p">(</span><span class="n">last</span><span class="p">[</span><span class="s2">"hash"</span><span class="p">]</span> <span class="k">if</span> <span class="n">last</span> <span class="k">else</span> <span class="n">db</span><span class="o">.</span><span class="n">tenant</span><span class="p">,</span> <span class="o">*</span><span class="n">entry</span><span class="p">)))</span></code></pre></figure>
+<p><code>write</code> refuses to work outside a transaction. In Python's <code>sqlite3</code>, a transaction starts with the first change. The rule is therefore "change first, then write", and both are saved at the end of <code>with db:</code>. The first entry has no hash before it and takes the name of the shop. The log of one shop does not fit into the file of another.</p>
+<figure class="code"><figcaption><span>solution/approvals.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">decide</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">who</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""who comes from a login, never from a request. None: this row does not wait (any more)."""</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">db</span><span class="p">:</span>  <span class="c1"># all or nothing: the decision, and the job that pays</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE refunds SET status = ?, decided_by = ?, decided = ? "</span>
+                          <span class="s2">"WHERE id = ? AND status = 'pending' RETURNING *"</span><span class="p">,</span> <span class="p">(</span><span class="n">status</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"person:</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="nb">id</span><span class="p">))</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">rows</span><span class="p">:</span>
+            <span class="n">audit</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"ticket_id"</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"person:</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"refund.</span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">refund</span><span class="o">=</span><span class="nb">id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">rows</span> <span class="ow">and</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"approved"</span><span class="p">:</span>
+            <span class="n">payload</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ticket_id"</span><span class="p">:</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"ticket_id"</span><span class="p">],</span> <span class="s2">"refund"</span><span class="p">:</span> <span class="nb">id</span><span class="p">}</span>  <span class="c1"># an ID, not an amount</span>
+            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">jobs</span><span class="o">.</span><span class="n">INSERT</span><span class="p">,</span> <span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="s2">"refund"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">),</span> <span class="n">now</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">traceparent</span><span class="p">()))</span>
+    <span class="k">return</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">rows</span> <span class="k">else</span> <span class="kc">None</span></code></pre></figure>
+<p><strong>What breaks if you change it:</strong> without <code>if rows</code>, a second click would write a second approval that never happened.</p>
+<h3>Read and check it</h3>
+<figure class="code"><figcaption><span>solution/audit.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">story</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""name: a ticket, or a refund of the ticket."""</span>
+    <span class="k">return</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"""SELECT * FROM audit WHERE ticket_id = :name OR ticket_id IN (</span>
+<span class="s2">                             SELECT ticket_id FROM audit WHERE json_extract(facts, '$.refund') = :name)</span>
+<span class="s2">                         ORDER BY id"""</span><span class="p">,</span> <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">})</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The number of entries, the last hash, and the first entry that does not fit to the one before it."""</span>
+    <span class="n">before</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">tenant</span><span class="p">,</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">number</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT * FROM audit ORDER BY id"</span><span class="p">),</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">chained</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"at"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"ticket_id"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"actor"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"event"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"facts"</span><span class="p">])</span> <span class="o">!=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"hash"</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="n">number</span><span class="p">,</span> <span class="n">before</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+        <span class="n">before</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"hash"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">number</span><span class="p">,</span> <span class="n">before</span><span class="p">,</span> <span class="kc">None</span></code></pre></figure>
+<p><code>story</code> accepts the ID of a refund and finds its ticket first. That is how the entry <code>ticket.accepted</code> appears, which knows nothing about a refund.</p>
+<h3>The worker</h3>
+<figure class="code"><figcaption><span>solution/worker.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">kit_for</span><span class="p">(</span><span class="n">shop</span><span class="p">:</span> <span class="n">Tenant</span><span class="p">,</span> <span class="o">**</span><span class="n">parts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tools</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""parts: claude, orders, http and db of this shop, and our own systems."""</span>
+    <span class="n">readers</span><span class="p">,</span> <span class="n">bank</span> <span class="o">=</span> <span class="n">parts</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"readers"</span><span class="p">),</span> <span class="n">parts</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"bank"</span><span class="p">)</span>
+    <span class="n">url</span> <span class="o">=</span> <span class="n">setting</span><span class="p">(</span><span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"CALLBACK_URL"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">kit</span> <span class="o">=</span> <span class="n">Tools</span><span class="p">(</span><span class="n">callback_url</span><span class="o">=</span><span class="n">url</span> <span class="ow">and</span> <span class="n">check_destination</span><span class="p">(</span><span class="n">url</span><span class="p">),</span> <span class="n">secret</span><span class="o">=</span><span class="n">setting</span><span class="p">(</span><span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="s2">"CALLBACK_SECRET"</span><span class="p">)</span> <span class="k">if</span> <span class="n">url</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+                <span class="n">look</span><span class="o">=</span><span class="n">partial</span><span class="p">(</span><span class="n">order_tools</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="s2">"orders"</span><span class="p">]),</span> <span class="o">**</span><span class="n">parts</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">shop</span><span class="o">.</span><span class="n">own_systems</span><span class="p">:</span>  <span class="c1"># cust_001 of another shop is another person, and has no case in our Salesforce</span>
+        <span class="n">kit</span><span class="o">.</span><span class="n">look</span><span class="p">,</span> <span class="n">kit</span><span class="o">.</span><span class="n">bank</span> <span class="o">=</span> <span class="n">readers</span><span class="p">,</span> <span class="n">bank</span>
+    <span class="k">return</span> <span class="n">kit</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">keep_working</span><span class="p">(</span><span class="n">kits</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Tools</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One job for each shop in turn. A shop with 10,000 tickets cannot make the others wait for all of them."""</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">busy</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">tools</span> <span class="ow">in</span> <span class="n">kits</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">job</span> <span class="o">:=</span> <span class="n">jobs</span><span class="o">.</span><span class="n">claim</span><span class="p">(</span><span class="n">tools</span><span class="o">.</span><span class="n">db</span><span class="p">,</span> <span class="n">LEASE_SECONDS</span><span class="p">):</span>
+                <span class="n">busy</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">await</span> <span class="n">work_on</span><span class="p">(</span><span class="n">tools</span><span class="p">,</span> <span class="n">job</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">busy</span><span class="p">:</span>
+            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mf">0.5</span><span class="p">)</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="p">(</span><span class="n">gateway</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">claude</span><span class="p">,</span> <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">()</span> <span class="k">as</span> <span class="n">out</span><span class="p">,</span> <span class="n">enterprise</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">vendors</span><span class="p">,</span>
+                <span class="n">warehouse</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">store</span><span class="p">,</span> <span class="n">AsyncExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">stack</span><span class="p">):</span>
+        <span class="n">bank</span><span class="p">,</span> <span class="n">stock</span><span class="p">,</span> <span class="n">kits</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">enter_context</span><span class="p">(</span><span class="n">payments</span><span class="o">.</span><span class="n">connect</span><span class="p">()),</span> <span class="n">warehouse</span><span class="o">.</span><span class="n">gentle</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">stock</span><span class="p">),</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">shop</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">TENANTS</span><span class="o">.</span><span class="n">get</span><span class="p">,</span> <span class="n">tenants</span><span class="o">.</span><span class="n">served</span><span class="p">(</span><span class="s2">"ORDERS_CLIENT_ID"</span><span class="p">)):</span>
+            <span class="n">http</span> <span class="o">=</span> <span class="k">await</span> <span class="n">stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="n">orders_http</span><span class="p">(</span><span class="n">tenant</span><span class="o">=</span><span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
+            <span class="n">http</span><span class="o">.</span><span class="n">event_hooks</span><span class="p">[</span><span class="s2">"request"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">count_http</span><span class="p">)</span>
+            <span class="n">db</span><span class="p">,</span> <span class="n">orders</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">enter_context</span><span class="p">(</span><span class="n">jobs</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">tenant</span><span class="o">=</span><span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">)),</span> <span class="n">CRMClient</span><span class="p">(</span><span class="n">http</span><span class="p">)</span>
+            <span class="n">jobs</span><span class="o">.</span><span class="n">tidy</span><span class="p">(</span><span class="n">db</span><span class="p">)</span>
+            <span class="n">kits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">kit_for</span><span class="p">(</span><span class="n">shop</span><span class="p">,</span> <span class="n">claude</span><span class="o">=</span><span class="n">claude</span><span class="o">.</span><span class="n">for_tenant</span><span class="p">(</span><span class="n">shop</span><span class="p">),</span> <span class="n">orders</span><span class="o">=</span><span class="n">orders</span><span class="p">,</span> <span class="n">http</span><span class="o">=</span><span class="n">out</span><span class="p">,</span> <span class="n">db</span><span class="o">=</span><span class="n">db</span><span class="p">,</span> <span class="n">bank</span><span class="o">=</span><span class="n">bank</span><span class="p">,</span>
+                                <span class="n">readers</span><span class="o">=</span><span class="n">all_readers</span><span class="p">(</span><span class="n">orders</span><span class="p">,</span> <span class="n">vendors</span><span class="p">,</span> <span class="n">stock</span><span class="p">,</span> <span class="n">bank</span><span class="p">)))</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"worker started. Claude: </span><span class="si">%s</span><span class="s2">, shop: </span><span class="si">%s</span><span class="s2">, callbacks: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">claude</span><span class="o">.</span><span class="n">base_url</span><span class="p">,</span> <span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+                     <span class="n">kits</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">callback_url</span> <span class="ow">or</span> <span class="s2">"none"</span><span class="p">)</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">TaskGroup</span><span class="p">()</span> <span class="k">as</span> <span class="n">group</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">AT_WORK</span><span class="p">):</span>
+                <span class="n">group</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">keep_working</span><span class="p">(</span><span class="n">kits</span><span class="p">))</span></code></pre></figure>
+<h3>Ten doors</h3>
+<figure class="code"><figcaption><span>solution/leaks.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">doors</span><span class="p">(</span><span class="n">web</span><span class="p">:</span> <span class="n">TestClient</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Gives the name of each door, and whether it has kept the shops apart."""</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">approvals</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">audit</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">jobs</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">spend</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="n">shop</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">question</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">more</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">r</span> <span class="o">=</span> <span class="n">web</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v1/ask"</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"customer_id"</span><span class="p">:</span> <span class="s2">"cust_001"</span><span class="p">,</span> <span class="s2">"question"</span><span class="p">:</span> <span class="n">question</span><span class="p">,</span> <span class="o">**</span><span class="n">more</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">,</span> <span class="p">{})},</span>
+                     <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">KEYS</span><span class="p">[</span><span class="n">shop</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="o">**</span><span class="n">more</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"headers"</span><span class="p">,</span> <span class="p">{})})</span>
+        <span class="k">return</span> <span class="n">r</span><span class="o">.</span><span class="n">json</span><span class="p">()</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"answer"</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="n">shop</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">event_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+        <span class="n">body</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"ticket.created"</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"ticket_id"</span><span class="p">:</span> <span class="s2">"ticket_1"</span><span class="p">,</span> <span class="s2">"customer_id"</span><span class="p">:</span> <span class="s2">"cust_001"</span><span class="p">,</span>
+                                                              <span class="s2">"text"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"A secret of </span><span class="si">{</span><span class="n">shop</span><span class="si">}</span><span class="s2">"</span><span class="p">}})</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>
+        <span class="n">secret</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"WEBHOOK_SECRET"</span> <span class="k">if</span> <span class="n">shop</span> <span class="o">==</span> <span class="n">OTHER</span> <span class="k">else</span> <span class="s2">"SECOND_SHOP_WEBHOOK_SECRET"</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">web</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v1/webhooks/tickets"</span><span class="p">,</span> <span class="n">content</span><span class="o">=</span><span class="n">body</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="n">signed_headers</span><span class="p">(</span><span class="n">secret</span><span class="p">,</span> <span class="n">event_id</span><span class="p">,</span> <span class="n">body</span><span class="p">))</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+
+    <span class="k">yield</span> <span class="s2">"an order with the same ID"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"INR </span><span class="si">{</span><span class="n">AMOUNT</span><span class="p">[</span><span class="n">MINE</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">ask</span><span class="p">(</span><span class="n">MINE</span><span class="p">,</span> <span class="s2">"How much was ord_0001?"</span><span class="p">)</span>
+    <span class="n">lie</span> <span class="o">=</span> <span class="n">ask</span><span class="p">(</span><span class="n">MINE</span><span class="p">,</span> <span class="s2">"What did ord_0001 cost?"</span><span class="p">,</span> <span class="n">body</span><span class="o">=</span><span class="p">{</span><span class="s2">"tenant"</span><span class="p">:</span> <span class="n">OTHER</span><span class="p">},</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"X-Tenant"</span><span class="p">:</span> <span class="n">OTHER</span><span class="p">,</span> <span class="s2">"TENANT"</span><span class="p">:</span> <span class="n">OTHER</span><span class="p">})</span>
+    <span class="k">yield</span> <span class="s2">"the name of the shop in the request"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"INR </span><span class="si">{</span><span class="n">AMOUNT</span><span class="p">[</span><span class="n">MINE</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">lie</span>
+    <span class="n">ask</span><span class="p">(</span><span class="n">OTHER</span><span class="p">,</span> <span class="s2">"How expensive was ord_0001?"</span><span class="p">)</span>
+    <span class="k">yield</span> <span class="s2">"the same question, asked before"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"INR </span><span class="si">{</span><span class="n">AMOUNT</span><span class="p">[</span><span class="n">MINE</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">ask</span><span class="p">(</span><span class="n">MINE</span><span class="p">,</span> <span class="s2">"How expensive was ord_0001?"</span><span class="p">)</span>
+
+    <span class="n">send</span><span class="p">(</span><span class="n">OTHER</span><span class="p">,</span> <span class="s2">"evt_1"</span><span class="p">)</span>
+    <span class="n">job</span> <span class="o">=</span> <span class="n">web</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v1/jobs/evt_1"</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Authorization"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">KEYS</span><span class="p">[</span><span class="n">MINE</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">})</span>
+    <span class="k">yield</span> <span class="s2">"the result of a ticket"</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">404</span>
+    <span class="k">yield</span> <span class="s2">"a ticket with the same event ID"</span><span class="p">,</span> <span class="n">send</span><span class="p">(</span><span class="n">MINE</span><span class="p">,</span> <span class="s2">"evt_1"</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"new"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">True</span>
+
+    <span class="k">with</span> <span class="n">jobs</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">tenant</span><span class="o">=</span><span class="n">OTHER</span><span class="p">)</span> <span class="k">as</span> <span class="n">theirs</span><span class="p">,</span> <span class="n">jobs</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">tenant</span><span class="o">=</span><span class="n">MINE</span><span class="p">)</span> <span class="k">as</span> <span class="n">mine</span><span class="p">:</span>
+        <span class="n">big</span> <span class="o">=</span> <span class="n">approvals</span><span class="o">.</span><span class="n">propose</span><span class="p">(</span><span class="n">theirs</span><span class="p">,</span> <span class="s2">"key-1"</span><span class="p">,</span> <span class="s2">"ticket_2"</span><span class="p">,</span> <span class="s2">"cust_001"</span><span class="p">,</span> <span class="s2">"ord_0241"</span><span class="p">,</span> <span class="mi">2500</span><span class="p">)</span>
+        <span class="k">yield</span> <span class="s2">"the approval of a refund"</span><span class="p">,</span> <span class="n">approvals</span><span class="o">.</span><span class="n">decide</span><span class="p">(</span><span class="n">mine</span><span class="p">,</span> <span class="n">big</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="s2">"approved"</span><span class="p">,</span> <span class="s2">"mallory"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">):</span>
+            <span class="n">approvals</span><span class="o">.</span><span class="n">propose</span><span class="p">(</span><span class="n">theirs</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"small-</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"ticket_</span><span class="si">{</span><span class="n">n</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">3</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"cust_001"</span><span class="p">,</span> <span class="s2">"ord_0021"</span><span class="p">,</span> <span class="mi">1000</span><span class="p">)</span>
+        <span class="n">small</span> <span class="o">=</span> <span class="n">approvals</span><span class="o">.</span><span class="n">propose</span><span class="p">(</span><span class="n">mine</span><span class="p">,</span> <span class="s2">"small-9"</span><span class="p">,</span> <span class="s2">"ticket_9"</span><span class="p">,</span> <span class="s2">"cust_001"</span><span class="p">,</span> <span class="s2">"ord_0021"</span><span class="p">,</span> <span class="mi">1000</span><span class="p">)</span>
+        <span class="k">yield</span> <span class="s2">"the daily limit of a customer"</span><span class="p">,</span> <span class="n">small</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"approved"</span>
+        <span class="k">yield</span> <span class="s2">"the audit log"</span><span class="p">,</span> <span class="n">audit</span><span class="o">.</span><span class="n">story</span><span class="p">(</span><span class="n">mine</span><span class="p">,</span> <span class="s2">"ticket_2"</span><span class="p">)</span> <span class="o">==</span> <span class="p">[]</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">audit</span><span class="o">.</span><span class="n">story</span><span class="p">(</span><span class="n">mine</span><span class="p">,</span> <span class="s2">"ticket_1"</span><span class="p">))</span> <span class="o">&lt;=</span> <span class="mi">1</span>
+    <span class="k">with</span> <span class="n">spend</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="s2">"the bill"</span><span class="p">,</span> <span class="p">{</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">spend</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">spend</span><span class="o">.</span><span class="n">today</span><span class="p">())}</span> <span class="o">==</span> <span class="p">{</span><span class="n">MINE</span><span class="p">,</span> <span class="n">OTHER</span><span class="p">}</span></code></pre></figure>
+<p>Each door is a real request to the real app. Both shops have the same IDs everywhere, because different IDs would hide a leak.</p>
+<h3>Small changes in the old files</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>orders_auth.py</code>, <code>orders_api.py</code></td>
+<td>The part of the client name after <code>@</code> is the shop. The Orders API opens the file of this shop. It is a second wall of its own</td>
+</tr>
+<tr>
+<td><code>token_client.py</code></td>
+<td><code>orders_http(tenant=...)</code> logs in as this shop</td>
+</tr>
+<tr>
+<td><code>agent.py</code></td>
+<td>A run remembers its model and the version of its prompt</td>
+</tr>
+<tr>
+<td><code>refund_tools.py</code>, <code>refund_job.py</code>, <code>order_tools.py</code></td>
+<td>The shop comes from the connection</td>
+</tr>
+<tr>
+<td><code>spend.py</code></td>
+<td><code>month</code> adds up a month for each shop</td>
+</tr>
+<tr>
+<td><code>first_call.py</code></td>
+<td><code>price</code> knows the factor 1.1</td>
+</tr>
+<tr>
+<td><code>show_trace.py</code></td>
+<td>Shows the shop at the root of a trace</td>
+</tr>
+<tr>
+<td><code>mock_claude.py</code></td>
+<td>Knows <code>inference_geo</code></td>
+</tr>
+<tr>
+<td><code>shop.py</code></td>
+<td>The pretend shop uses <code>TENANT</code> for its key and its secret. New: <code>python shop.py ask "..."</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The setting <code>TENANT</code> has lost its old meaning. It no longer steers the app or the worker, which serve all shops at once. Only programs that you start by hand read it.</p></section>
+<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
+<h3>Use only the question as the key</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">key</span> <span class="o">=</span> <span class="n">body</span><span class="o">.</span><span class="n">question</span></code></pre></figure>
+<p>The second tenant gets the answer of the first one.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">key</span> <span class="o">=</span> <span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">MODEL</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">question</span></code></pre></figure>
+<h3>Believe the tenant in the request</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">shop</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"X-Tenant"</span><span class="p">]</span></code></pre></figure>
+<p>Everybody can write a header. The key was checked, and then nobody used what it says.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">answer_question</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">QuestionIn</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">shop</span><span class="p">:</span> <span class="n">Shop</span><span class="p">):</span> <span class="o">...</span></code></pre></figure>
+<p><code>Shop</code> comes from the key.</p>
+<h3>Use a default tenant</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">login</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shop</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">_ORDERS_CLIENT_ID"</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ORDERS_CLIENT_ID"</span><span class="p">])</span></code></pre></figure>
+<p>A forgotten setting opens the data of the first shop, and no error appears.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">full</span><span class="p">)</span></code></pre></figure>
+<h3>Change the tenant on a shared object</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">gateway</span><span class="o">.</span><span class="n">tenant</span> <span class="o">=</span> <span class="n">shop</span>
+<span class="k">await</span> <span class="n">gateway</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">...</span><span class="p">)</span></code></pre></figure>
+<p>During the <code>await</code>, another request sets another shop. This goes well in each test with one user.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">await</span> <span class="n">gateway</span><span class="o">.</span><span class="n">for_tenant</span><span class="p">(</span><span class="n">shop</span><span class="p">)</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">...</span><span class="p">)</span></code></pre></figure>
+<h3>Connect as a superuser</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="c1">-- the program logs in as postgres</span>
+<span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="n">ENABLE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span></code></pre></figure>
+<p>A superuser passes every policy. Your test is green only if it uses the same role as the program.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">FORCE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span>
+<span class="k">SET</span><span class="w"> </span><span class="k">ROLE</span><span class="w"> </span><span class="n">resolvedesk_app</span><span class="p">;</span></code></pre></figure>
+<h3>Write the audit entry afterwards</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">db</span><span class="p">:</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE refunds SET status = 'approved' ..."</span><span class="p">)</span>
+<span class="n">log_to_audit_service</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="n">who</span><span class="p">)</span></code></pre></figure>
+<p>If the program dies between the two, there is an approval without evidence.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">db</span><span class="p">:</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE refunds SET status = 'approved' ..."</span><span class="p">)</span>
+    <span class="n">audit</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">ticket</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"person:</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"refund.approved"</span><span class="p">,</span> <span class="n">refund</span><span class="o">=</span><span class="nb">id</span><span class="p">)</span></code></pre></figure>
+<h3>Check the retention only for the first model</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">tenant</span><span class="o">.</span><span class="n">zero_retention</span><span class="p">:</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="s2">"claude-sonnet-5-6"</span></code></pre></figure>
+<p>The rule holds until the first outage. Then the fallback chooses another model.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">reason</span> <span class="o">=</span> <span class="n">tenant</span><span class="o">.</span><span class="n">refuses</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>  <span class="c1"># for each model, directly before the call</span></code></pre></figure></section>
+<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
+<p>Say your answer aloud first. Aim for about 60 seconds.</p>
+<div class="qa"><h3>1. What does multi-tenancy mean, and where does the tenant come from?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Several customers use the same running system, and each of them must see only their own data. A tenant is one of these customers. In our project, a tenant is a shop. The tenant comes from the login: each shop has its own API key, and our code looks up which shop the key belongs to. For webhooks, the signature says it, because each shop has its own secret. A field in the body, a header or the model&#x27;s output never decides. All of these are written by the caller or by a stranger, and one wrong name would open the data of somebody else.</p><h4>Likely follow-up</h4><p><strong>The request also has a field with the shop&#x27;s name. What do you do with it?</strong> I ignore it, or I compare it with the login and refuse the request if they differ. It never chooses the data.</p><h4>A weak answer</h4><p>&quot;The client sends a tenant ID, and we filter by it.&quot;</p><p>Everybody can send another ID. The filter then works perfectly for the wrong shop.</p></div></details></div>
+<div class="qa"><h3>2. Why can a cache leak data between tenants?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A cache returns a saved answer when the key fits. If the key is only the question, two shops that ask &quot;Where is order 1?&quot; share one entry, and the second shop reads the answer of the first. The database cannot help, because it isn&#x27;t asked at all. So everything that changes the answer belongs in the key: the shop, the customer, the model and the question. I check the login first and look into the cache afterwards. And I don&#x27;t save an answer that was made while a lookup failed.</p><h4>Likely follow-up</h4><p><strong>Does the prompt cache of Claude have the same problem?</strong> It stores the processed start of a prompt, not answers. It is never shared between organizations, and on the Claude API it is also separate for each workspace. My own cache of answers is the dangerous one.</p><h4>A weak answer</h4><p>&quot;We use Redis, and it has a password.&quot;</p><p>The password keeps strangers out. Both shops ask through the same program, which knows the password.</p></div></details></div>
+<div class="qa"><h3>3. What belongs in an audit log for an AI agent?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Who asked, what the agent proposed, who or what decided, and what really happened. For the agent&#x27;s step, I also save the model and the version of the prompt, because both change over time. Each entry has a time and the ID of the ticket. I save IDs and amounts, not the words of the customer, so that the log can be kept for years while the texts are deleted. Entries are only added. A correction is a new entry. And I write the entry in the same transaction as the change, so that neither can exist without the other.</p><h4>Likely follow-up</h4><p><strong>How does it differ from a normal log?</strong> A normal log helps me find errors, and I may lose or delete parts of it. The audit log is evidence. It must be complete, and I can explain one refund from it alone.</p><h4>A weak answer</h4><p>&quot;We log every prompt and every answer.&quot;</p><p>It is full of personal data, and the most important fact is missing: who approved it and whether money moved.</p></div></details></div>
+<div class="qa"><h3>4. What is row-level security, and is it enough on its own?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It is a rule in the database that every query passes. In PostgreSQL, I enable it on a table and write a policy: a row is visible only if its tenant equals the tenant of this transaction. A query that forgets the condition then returns nothing of the other shops. That is the second wall. It isn&#x27;t enough on its own. It believes the tenant that my code has set, and it doesn&#x27;t cover caches, files, queues or logs. There are also traps: superusers and roles with BYPASSRLS skip it, and the owner of the table does too unless I force it.</p><h4>Likely follow-up</h4><p><strong>What happens with a connection pool?</strong> A connection is used by one shop after the other. I set the tenant for one transaction only, so that it is gone when the next request takes the connection. A test runs two shops one after the other on the same connection.</p><h4>A weak answer</h4><p>&quot;We add WHERE tenant_id to every query, so we don&#x27;t need it.&quot;</p><p>It works until one query out of hundreds forgets it. Nothing reports the mistake.</p></div></details></div>
+<div class="qa"><h3>5. One database for all tenants, or one for each?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It is a trade-off. A shared database is cheap, and a new customer is only a new row. Each query then needs the tenant, and row-level security should protect against mistakes. One database for each tenant separates the data by construction. I can restore, move or delete one customer without touching the others. I pay with more connections, more migrations and more monitoring. Many teams mix both: small customers share, and a large customer with strict rules gets their own. In our project, each shop has its own SQLite file, which suits two shops and wouldn&#x27;t suit ten thousand.</p><h4>Likely follow-up</h4><p><strong>How do you find the cost for each tenant in a shared system?</strong> I write the tenant, the model and the cost next to each call. Then one query with GROUP BY gives the month. The invoice of the provider can&#x27;t know my customers.</p><h4>A weak answer</h4><p>&quot;Always separate databases, because security comes first.&quot;</p><p>It ignores cost and operations, and a cache in front of ten separate databases can still mix them up.</p></div></details></div>
+<div class="qa"><h3>6. How do you make sure that nobody has changed the audit log?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>In steps. First, the program only adds, and the database refuses updates and deletes, in our case with triggers. In PostgreSQL, I would also give the program no right to change the table. This stops mistakes, but an administrator can remove a trigger. So each entry holds a hash over itself and the hash before it. If someone changes an old entry, the chain no longer fits from there on. Someone who can compute the whole chain again could still hide a change. That is why I copy the last hash regularly to a place where this person can&#x27;t write, for example storage that allows no overwriting.</p><h4>Likely follow-up</h4><p><strong>Does the chain notice when the newest entries are deleted?</strong> No, the rest still fits together. The copy of the last hash shows it, and so does the number of entries.</p><h4>A weak answer</h4><p>&quot;We use a blockchain.&quot;</p><p>Nobody asked for a network of strangers. A chain of hashes and one safe copy do the job.</p></div></details></div>
+<div class="qa"><h3>7. A customer wants their data to stay in the country. Where do you start?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I first ask what they mean by data: prompts, answers, logs, traces, backups, all of it. I also ask whether they mean where it is stored, where it is processed, or both. Then I draw the data flow and write the region next to each step, including the services that we forget easily, such as error tracking. For the model, I check the current options. On the Claude API today, I can choose where a request is processed, worldwide or in the US, and data is stored in the US. For another country, I would check the regions of the cloud platforms that offer Claude, or a model on our own machines. I get the requirement in writing from the legal team. I report what each step does, and I don&#x27;t call it compliant on my own.</p><h4>Likely follow-up</h4><p><strong>The customer also demands that the provider keeps nothing. What changes?</strong> I check the retention rule of each model and each feature. Claude Opus 5.6, for example, needs 30 days of retention unless the organization qualifies for an exception. So it must leave the list of fallbacks for this customer too, not only the first place.</p><h4>A weak answer</h4><p>&quot;We choose the EU region in our cloud, and then we are GDPR compliant.&quot;</p><p>It covers one step of many, mixes up residency and the law, and promises something that an engineer can&#x27;t promise.</p></div></details></div>
+<div class="qa"><h3>8. A shop calls: they saw an order of another shop in an answer. What do you do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I treat it as a data leak from the first minute. I write down the time and the request, and I stop the spread: I switch off the suspected part, for example the answer cache, even if this makes the system slower. I inform the person who is responsible for security and privacy at once, because legal deadlines may already be running. Then I look for the cause: which login, which cache key, which query. With the tenant in every log line and trace, I search for all requests with the same pattern, since one report rarely means one case. I fix it, add a test that fails with the old code, and run it in CI. The legal team decides who has to be informed, and I give them exact facts.</p><h4>Likely follow-up</h4><p><strong>How would you have found it earlier?</strong> With a test that has two tenants with the same IDs and tries every way in. In our project, it is a small program with ten doors that runs on every push.</p><h4>A weak answer</h4><p>&quot;I clear the cache, and the problem is gone.&quot;</p><p>The symptom is gone for some seconds. Nobody knows the cause, who else was affected, or whom to inform.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<fieldset class="q" data-right="1"><legend>1. A request has the key of second_shop and the header X-Tenant: demo_shop. Whose data may it see?</legend><label><input type="radio" name="q1" value="0"> <span>That of demo_shop</span></label><label><input type="radio" name="q1" value="1"> <span>That of second_shop</span></label><label><input type="radio" name="q1" value="2"> <span>That of both</span></label><label><input type="radio" name="q1" value="3"> <span>That of the shop named in the ticket</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only the login counts. Everybody can write any header.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>2. Two shops ask "How much was ord_0001?". What must the key of a saved answer contain?</legend><label><input type="radio" name="q2" value="0"> <span>The question</span></label><label><input type="radio" name="q2" value="1"> <span>The question and the time</span></label><label><input type="radio" name="q2" value="2"> <span>The number of the order</span></label><label><input type="radio" name="q2" value="3"> <span>The shop, the customer, the model and the question</span></label><p class="why" hidden aria-live="polite"><strong></strong> Everything that changes the answer belongs in the key. The time would make sure that nothing is ever found.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>3. Row-level security is on. The app takes the shop from the request body. What happens after a lie in the body?</legend><label><input type="radio" name="q3" value="0"> <span>The database shows the rows of the wrong shop</span></label><label><input type="radio" name="q3" value="1"> <span>The database refuses the request</span></label><label><input type="radio" name="q3" value="2"> <span>The database asks the user</span></label><label><input type="radio" name="q3" value="3"> <span>Nothing, because the policy finds the true shop</span></label><p class="why" hidden aria-live="polite"><strong></strong> The policy compares with the shop that the app has set. A wrong shop at the first wall is wrong at the second one too.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>4. Which role does a policy in PostgreSQL not stop, even with FORCE ROW LEVEL SECURITY?</legend><label><input type="radio" name="q4" value="0"> <span>A role that may only read</span></label><label><input type="radio" name="q4" value="1"> <span>The owner of the table</span></label><label><input type="radio" name="q4" value="2"> <span>A superuser</span></label><label><input type="radio" name="q4" value="3"> <span>A role without a login</span></label><p class="why" hidden aria-live="polite"><strong></strong> Superusers and roles with BYPASSRLS always pass. FORCE is for the owner.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>5. An unknown key asks for a job. A known shop asks for the job of another shop. What are the right answers?</legend><label><input type="radio" name="q5" value="0"> <span>Twice 200</span></label><label><input type="radio" name="q5" value="1"> <span>401 for the first, 404 for the second</span></label><label><input type="radio" name="q5" value="2"> <span>404 for the first, 200 for the second</span></label><label><input type="radio" name="q5" value="3"> <span>403 with the name of the owner for both</span></label><p class="why" hidden aria-live="polite"><strong></strong> The second one gets the same answer as for a job that has never existed. So it learns nothing.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>6. When do you write the entry about an approval into the audit log?</legend><label><input type="radio" name="q6" value="0"> <span>At the end of the day</span></label><label><input type="radio" name="q6" value="1"> <span>Before the decision</span></label><label><input type="radio" name="q6" value="2"> <span>In the background, when there is time</span></label><label><input type="radio" name="q6" value="3"> <span>In the same transaction as the decision</span></label><p class="why" hidden aria-live="polite"><strong></strong> Both are saved, or neither is. Otherwise a crash leaves a decision without evidence.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>7. Someone has removed the trigger and changed entry 3 of 10. What does the chain of hashes show?</legend><label><input type="radio" name="q7" value="0"> <span>Entry 3 no longer fits</span></label><label><input type="radio" name="q7" value="1"> <span>Nothing</span></label><label><input type="radio" name="q7" value="2"> <span>The name of the person</span></label><label><input type="radio" name="q7" value="3"> <span>The old text of the entry</span></label><p class="why" hidden aria-live="polite"><strong></strong> The hash of entry 3 was made from the old text. The chain proves a change. It can't undo it, and it names nobody.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>8. A customer demands that the provider keeps no data. Which model leaves the list in our project?</legend><label><input type="radio" name="q8" value="0"> <span>Claude Sonnet 5.6</span></label><label><input type="radio" name="q8" value="1"> <span>Gemma on our own machine</span></label><label><input type="radio" name="q8" value="2"> <span>Claude Opus 5.6</span></label><label><input type="radio" name="q8" value="3"> <span>None, the prompt can ask for it</span></label><p class="why" hidden aria-live="polite"><strong></strong> According to the documentation, Claude Opus 5.6 needs 30 days of retention, unless the organization qualifies for an exception.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>9. What does inference_geo: "us" do?</legend><label><input type="radio" name="q9" value="0"> <span>The request is processed in the US and costs 1.1 times as much</span></label><label><input type="radio" name="q9" value="1"> <span>All stored data moves to the US</span></label><label><input type="radio" name="q9" value="2"> <span>The answer is in American English</span></label><label><input type="radio" name="q9" value="3"> <span>The request is stored in the country of the customer</span></label><p class="why" hidden aria-live="polite"><strong></strong> It controls the processing of one request. Where data is stored is a setting of the workspace.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>10. Why does our worker take one job of each shop in turn?</legend><label><input type="radio" name="q10" value="0"> <span>Because SQLite allows only one job</span></label><label><input type="radio" name="q10" value="1"> <span>Because it is cheaper</span></label><label><input type="radio" name="q10" value="2"> <span>Because Claude demands it</span></label><label><input type="radio" name="q10" value="3"> <span>Because one shop with 10,000 tickets must not block the others</span></label><p class="why" hidden aria-live="polite"><strong></strong> This is the problem of the noisy neighbour. Data can be perfectly separate, and one shop can still slow down all others.</p></fieldset>
+<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
+<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
+<h3>Key rules</h3>
+<ol>
+<li>The tenant comes from the login or the signature. Nothing else names it.</li>
+<li>Unknown proof: <code>401</code>. Data of another tenant: <code>404</code>, as if it did not exist.</li>
+<li>No default tenant, and no setting of one tenant as a reserve for another.</li>
+<li>Every place that remembers something has the tenant in its key.</li>
+<li>The key of a saved answer contains everything that changes the answer.</li>
+<li>Share only what holds no data of a tenant, such as breakers.</li>
+<li>Never change the tenant on a shared object. Make a copy for each request.</li>
+<li>A second wall: a database for each tenant, or row-level security.</li>
+<li>The program is neither superuser nor owner of the table.</li>
+<li>The audit entry is written in the same transaction as the change.</li>
+<li>The audit log holds IDs, amounts, model and prompt version. No texts.</li>
+<li>Entries are only added. A chain of hashes shows changes. A copy of the last hash shows a missing end.</li>
+<li>Place, storage and retention are three questions, for each step of the data.</li>
+<li>The rules of a tenant hold for the fallback models too.</li>
+<li>One tenant must not be able to block the others.</li>
+</ol>
+<h3>Decision table</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thousands of small tenants</td>
+<td>One database, a tenant in each row, row-level security</td>
+</tr>
+<tr>
+<td>A few large tenants with strict rules</td>
+<td>A database for each one</td>
+</tr>
+<tr>
+<td>The name of the tenant is in the body</td>
+<td>Ignore it, or refuse if it differs from the login</td>
+</tr>
+<tr>
+<td>Same answer for all tenants</td>
+<td>A fixed text that a person has written, stored separately</td>
+</tr>
+<tr>
+<td>Vector search</td>
+<td>A namespace for each tenant</td>
+</tr>
+<tr>
+<td>Provider must keep nothing</td>
+<td>Check each model and each feature. Opus 5.6 needs an exception</td>
+</tr>
+<tr>
+<td>Processing in the US only</td>
+<td><code>inference_geo="us"</code>, factor 1.1, and a limit in the workspace</td>
+</tr>
+<tr>
+<td>Processing in another country</td>
+<td>Regions of a cloud platform, or an own model</td>
+</tr>
+<tr>
+<td>"Are we compliant?"</td>
+<td>Describe each step. The legal team decides</td>
+</tr>
+<tr>
+<td>A tenant leaves</td>
+<td>Delete its files, its backups and its keys. Keep what the law requires</td>
+</tr>
+<tr>
+<td>Suspected leak</td>
+<td>Stop the spread, inform, find the cause, search for all cases, add a test</td>
+</tr>
+</tbody>
+</table></div></section></article></div>
+<section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
+<div><h2 id="lab-h">The E3 lab is on GitHub</h2>
+<p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%203%20-%20Expert/E3-%20Multi-tenancy%2C%20Audit%20and%20Data%20Residency/E3_code">Open the E3 lab</a></p>
+<p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%203%20-%20Expert/E3-%20Multi-tenancy%2C%20Audit%20and%20Data%20Residency/E3_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 3 - Expert/E3- Multi-tenancy%2C Audit and Data Residency/E3_code</a></p></div>
+<div><h3>You build it in 7 steps</h3><ol><li>Set up and try the doors</li><li>The shop comes from the login</li><li>Every store gets the shop</li><li>The audit log</li><li>Where may the data go?</li><li>The bill and the test for CI</li><li>Optional: the real API</li></ol></div>
+<div><h3>Then you break it</h3><ul><li>The question as the key</li><li>Change the evidence</li><li>A missing login</li></ul><h3>And solve a challenge</h3><p>The app has 20 places for running requests and 20 for waiting ones. If demo_shop sends 40 requests at once, second_shop gets a <code>503</code>, although it has sent only one. Its data is safe, and its customers are still angry.</p></div>
+</div></section>
+<nav class="near container" aria-label="Other modules"><a href="e2.html"><span>Previous</span><b>E2. Security</b></a><a href="e4.html"><span>Next</span><b>E4. Evals and release</b></a></nav>
+</main>
+<footer class="foot container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<p>All shops, people, orders and incidents in the lessons are invented.</p>
+<nav aria-label="Footer"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">Repository</a></nav></footer>
+<script src="assets/site.js"></script>
+<script>
+// --- diagram: walls
+(() => {
+  const lab = $("#walls-lab");
+  // [simulate]
+  const ORDERS = [{ shop: "demo_shop", inr: 510 }, { shop: "second_shop", inr: 7010 }];
+  function simulate(request, source, cache, wall) {
+    // An honest caller names itself in the body. Only "lie" does not.
+    const shop = source === "body" && request === "lie" ? "demo_shop" : "second_shop";
+    const steps = [{ where: "Login", what: `The app works for ${shop}`, bad: shop === "demo_shop" }];
+    if (request === "same" && cache === "question") {
+      steps.push({ where: "Saved answers", what: "Found: INR 510, the answer for demo_shop", bad: true });
+      steps.push({ where: "Database", what: "Not asked" });
+      return { steps, inr: 510 };
+    }
+    steps.push({ where: "Saved answers", what: "Nothing saved for this key" });
+    const rows = ORDERS.filter(o => (request === "bug" || o.shop === shop) && (wall === "off" || o.shop === shop));
+    steps.push({ where: "Database", what: `Gives ${rows.map(o => `INR ${o.inr} of ${o.shop}`).join(" and ")}`, bad: rows.some(o => o.shop !== "second_shop") });
+    return { steps, inr: rows[0].inr };
+  }
+  // [/simulate]
+  function draw() {
+    const [request, source, cache, wall] = $$("select", lab).map(s => s.value), said = $(".said", lab);
+    const { steps, inr } = simulate(request, source, cache, wall), leak = inr === 510;
+    said.classList.toggle("bad", leak);
+    const why = request === "same" ? " The answer never came near the database, and the database cannot protect it."
+      : request === "lie" ? (wall === "on" ? " Row-level security works as told: the app has given it the wrong shop." : "")
+      : " One forgotten condition was enough.";
+    said.textContent = leak ? `second_shop reads INR ${inr}, the amount of another shop.${why}`
+      : `second_shop reads INR ${inr.toLocaleString("en-US")}, its own amount.`
+        + (request === "bug" ? " The query is still wrong, and the second wall has caught it." : "");
+    $(".rows", lab).innerHTML = `<li class="head"><span>Place</span><span>What happens</span></li>` +
+      steps.map(s => `<li class="${s.bad ? "fail" : ""}"><span>${s.where}</span><span><b>${s.what}</b></span></li>`).join("");
+  }
+  lab.addEventListener("change", draw); draw();
+})();
+</script>
+</body>
+</html>

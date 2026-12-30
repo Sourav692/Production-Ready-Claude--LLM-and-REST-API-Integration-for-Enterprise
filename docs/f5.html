@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F5. FastAPI service and streaming | ResolveDesk</title>
+<meta name="description" content="Put Claude behind your own API, show replies while they are written, and never mistake half an answer for a whole one.">
+<meta property="og:title" content="F5. FastAPI service and streaming | ResolveDesk">
+<meta property="og:description" content="Put Claude behind your own API, show replies while they are written, and never mistake half an answer for a whole one.">
+<link rel="canonical" href="https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/f5.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%23d9261c' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Radio+Canada+Big:wght@400;700&family=Radio+Canada:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<nav aria-label="Site"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">GitHub</a></nav></header>
+<main id="main">
+<div class="intro container"><div><h1>F5. FastAPI service and streaming</h1><p class="lead">Put Claude behind your own API, show replies while they are written, and never mistake half an answer for a whole one.</p></div>
+<p class="without">Without it, a stream breaks mid-sentence and the page shows a green tick.</p></div>
+<div class="container"><figure class="map" data-map="level-1" data-step="4"><figcaption>F5 in level 1, fundamental</figcaption></figure></div>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. Waiting without blocking</a></li><li><a href="#lesson-2">Lesson 2. One client, one deadline</a></li><li><a href="#lesson-3">Lesson 3. An error contract</a></li><li><a href="#lesson-4">Lesson 4. Streaming</a></li><li><a href="#lesson-5">Lesson 5. How a stream ends</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview preparation</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<p>So far your Claude code runs in a terminal. Now other programs should use it. You will put triage behind an HTTP endpoint, and add a second endpoint that shows a reply while Claude is still writing it. The hard part is the ending: a stream can stop in the middle and look finished.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<tbody>
+<tr>
+<td><strong>You will be able to</strong></td>
+<td>Serve many callers at once with async code. Share one Claude client. Turn every failure into a small, documented error contract. Stream text as events. Make sure that half an answer is never treated as a whole one.</td>
+</tr>
+<tr>
+<td><strong>Before you start</strong></td>
+<td>Modules F1 to F4. You need status codes and FastAPI (F1), bearer tokens (F2), <code>stop_reason</code> and the mock (F3), and <code>triage()</code> (F4).</td>
+</tr>
+<tr>
+<td><strong>Time</strong></td>
+<td>About 5 hours: 2 for the lessons, 90 minutes for the lab, 40 minutes for the challenge, 50 minutes for the interview questions and quiz.</td>
+</tr>
+<tr>
+<td><strong>ResolveDesk milestone</strong></td>
+<td>Part of Project v1: the triage endpoint and the streaming reply endpoint.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Words used throughout:</p>
+<ul>
+<li><strong>Event loop:</strong> the part of an async Python program that switches between waiting tasks. It does one thing at a time.</li>
+<li><strong>Stream:</strong> a response that arrives in pieces over one open connection.</li>
+<li><strong>SSE (server-sent events):</strong> a simple text format for such pieces. Each event is a line that starts with <code>data:</code>, followed by an empty line.</li>
+<li><strong>Time to first token (TTFT):</strong> how long a person looks at an empty box before the first words appear.</li>
+</ul></section>
+<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p>This is an invented incident. You will reproduce the main parts in the lab.</p>
+<p>A shop connects its help desk to a small Claude service. Support staff click "Draft a reply", and the text appears word by word. Everybody likes it.</p>
+<p>On a busy Monday, Claude's servers are overloaded for a few minutes. One stream breaks after the words "You will get a full refund". The next words would have been "only if the parcel was returned". The page shows a green tick, because the connection closed without an error. A colleague presses "Send".</p>
+<p>At the same time the whole service stops answering. Even the health check fails. Someone had added a convenient call with the normal <code>Anthropic()</code> client to an <code>async def</code> function. The load balancer restarts the service, all open streams break, and the help desk tries every request again.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Missing idea</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One slow call froze every user</td>
+<td>A blocking call stops the event loop</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Requests hung for minutes and piled up</td>
+<td>One shared client, one total deadline</td>
+<td>2</td>
+</tr>
+<tr>
+<td>The help desk repeated requests that could never work</td>
+<td>An error contract that says whether to try again</td>
+<td>3</td>
+</tr>
+<tr>
+<td>People stared at an empty box and clicked twice</td>
+<td>Stream long texts</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Half a sentence was sent to a customer</td>
+<td>Only <code>done</code> means complete</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. Waiting without blocking</h2>
+<h3>The idea</h3>
+<p>A call to Claude takes seconds, and your program spends almost all of that time waiting. While it waits for one answer, it could send ten other requests. Async code does that. At every <code>await</code>, a function says: "I am waiting now, somebody else may run."</p>
+<p>The event loop runs one function at a time. If a function waits <strong>without</strong> <code>await</code>, nobody else runs. No other request, no health check, no stream.</p>
+<p><strong>Think of a waiter.</strong> A good waiter takes an order to the kitchen and serves other tables until the bell rings. A waiter who stands at the kitchen door until the food is ready serves one table, and the other guests cannot even order.</p>
+<h3>Step by step</h3>
+<ol>
+<li>A request arrives. FastAPI calls your <code>async def</code> function.</li>
+<li>The function sends its request to Claude and reaches <code>await</code>.</li>
+<li>The event loop starts the next function that is ready.</li>
+<li>Claude's answer arrives. The first function continues after its <code>await</code>.</li>
+</ol>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Your function</th>
+<th>What FastAPI does</th>
+<th>Safe with a blocking call?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>async def</code> with <code>await</code></td>
+<td>Runs it on the event loop</td>
+<td>No</td>
+</tr>
+<tr>
+<td>plain <code>def</code></td>
+<td>Runs it <a href="https://fastapi.tiangolo.com/async/">in a separate thread</a></td>
+<td>Yes, but the number of threads is limited</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Worked example</h3>
+<p><code>blocking.py</code> sends three requests at once. The mock takes 5 seconds for each. A "heartbeat" wants to run every 0.05 seconds and stands for all other work in the server.</p>
+<figure class="code"><figcaption><span>The two versions</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">right</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">AsyncAnthropic</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">await</span> <span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">**</span><span class="n">REQUEST</span><span class="p">)</span>
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">wrong</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">Anthropic</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">**</span><span class="n">REQUEST</span><span class="p">)</span>  <span class="c1"># no await: nothing else can run until the answer is here</span></code></pre></figure>
+<figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>AsyncAnthropic three answers after  5.0 s, longest silence of the server  0.1 s
+Anthropic      three answers after 15.0 s, longest silence of the server 15.1 s</code></pre></figure>
+<p>The word <code>async</code> in front of <code>wrong</code> changes nothing. Only <code>await</code> gives the others a turn.</p>
+<h3>Interactive: one slow call, three callers</h3>
+<p>Move the time. Then change the client and watch the health check.</p>
+<div class="lab" id="loop-lab">
+  <div class="controls">
+    <label>Client in the async function <select data-k="client"><option value="wrong">Anthropic(), without await</option><option value="right">AsyncAnthropic(), with await</option></select></label>
+    <label>Time: <output>0 s</output> <input type="range" data-k="time" min="0" max="16" value="0"></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Three callers, 5 seconds each</h4><ul class="rows" data-v="calls"></ul></div><div><h4>The rest of the server</h4><ul class="rows" data-v="rest"></ul></div></div>
+</div>
+
+<h3>In production</h3>
+<ul>
+<li><strong>Blocking hides well.</strong> <code>time.sleep</code>, <code>requests.get</code>, a normal database driver and a large PDF parser all block. Use an async version, or move the work to a thread with <code>await asyncio.to_thread(...)</code>.</li>
+<li><strong>You will not see it with one user.</strong> Test with several callers at once. The lab's <code>load.py</code> does.</li>
+<li><strong>Async does not make Claude faster.</strong> One answer takes as long as before. You serve more people with one process.</li>
+<li><strong>More at once also means more tokens per minute.</strong> Your <a href="https://platform.claude.com/docs/en/api/rate-limits">rate limits</a> stay the same. The challenge puts a cap on simultaneous calls.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>Your handler is a plain `def` and uses the normal `Anthropic()` client. Is that a bug?</summary><div><p>No. FastAPI runs it in a thread, and the event loop stays free. Each waiting call occupies one thread, and once all threads are busy, new requests queue up. For many long calls, async is the better choice.</p></div></details>
+<details><summary>The health check fails whenever a large export runs, although the CPU is almost idle. What do you suspect?</summary><div><p>A blocking wait inside an <code>async def</code>, such as a normal HTTP client or database driver. The program does nothing, but it does not give the event loop back either.</p></div></details></section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. One client, one deadline</h2>
+<h3>The idea</h3>
+<p>Opening a secure connection takes several round trips. A client keeps connections open and uses them again. This store is the <strong>connection pool</strong>. If you create a new client for each request, you build and throw away the pool each time.</p>
+<p>So the client belongs to the program, and not to the request. FastAPI has a place for such things: the <a href="https://fastapi.tiangolo.com/advanced/events/">lifespan</a> function. Code before <code>yield</code> runs once at the start, code after it once at the end.</p>
+<p><strong>Think of a phone line to a supplier.</strong> An office keeps one line open for everyone. It does not have a line installed for each question and removed after the answer.</p>
+<h3>Step by step</h3>
+<ol>
+<li>At the start, read the settings. If one is missing, <strong>do not start</strong>. A service that starts without its key fails later, in front of a customer.</li>
+<li>Create one <code>AsyncAnthropic</code> client and keep it in <code>app.state</code>.</li>
+<li>Give each request a <strong>total deadline</strong>. The SDK's <code>timeout</code> counts for one attempt.</li>
+<li>At the end, <code>async with</code> closes the client and its connections.</li>
+</ol>
+<h3>Worked example</h3>
+<p>How long can one triage take in the worst case?</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Attempts</th>
+<th>Longest wait</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One request, <code>timeout=60</code></td>
+<td>1</td>
+<td>60 s</td>
+</tr>
+<tr>
+<td>Repetitions by the SDK, <code>max_retries=2</code></td>
+<td>3</td>
+<td>180 s and the pauses</td>
+</tr>
+<tr>
+<td>One repair from F4</td>
+<td>2 × 3 = 6</td>
+<td>360 s and the pauses</td>
+</tr>
+</tbody>
+</table></div>
+<p>Nobody waits six minutes. The caller gives up, asks again, and now two requests run. One line sets a limit for everything together:</p>
+<figure class="code"><figcaption><span>A deadline for the whole job</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout</span><span class="p">(</span><span class="n">TRIAGE_SECONDS</span><span class="p">):</span>  <span class="c1"># 90</span>
+    <span class="k">return</span> <span class="k">await</span> <span class="n">triage</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">text</span><span class="p">)</span></code></pre></figure>
+<p>After 90 seconds, Python cancels whatever is running inside, and the caller gets a <code>504</code>.</p>
+<h3>In production</h3>
+<ul>
+<li><strong>Deadlines get shorter toward the bottom.</strong> If the help desk waits 100 seconds, your service has to give up before that. Otherwise you pay for answers that nobody reads.</li>
+<li><strong>A timeout is not a refund.</strong> Claude may have finished the work. For triage, asking again is safe, because it changes nothing. For a refund it is not (module I2).</li>
+<li><strong>Several processes have several clients.</strong> With <code>uvicorn --workers 4</code>, each worker runs the lifespan function. That is fine for connections. A counter in memory, however, then exists four times.</li>
+<li><strong>Every call costs money, so the door needs a lock.</strong> Our service accepts one secret key, sent as a bearer token by the help desk's <strong>server</strong>. Never put this key into a web page, where every visitor can read it. The key says which program is calling. It does not say which person.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>Why does `os.environ[&quot;RESOLVEDESK_KEY&quot;]` suit us better than `os.getenv(&quot;RESOLVEDESK_KEY&quot;, &quot;&quot;)`?</summary><div><p>The first stops the program at the start and names the missing setting. The second starts it with an empty key. Depending on the comparison, that means nobody can log in, or everybody.</p></div></details>
+<details><summary>A colleague sets `timeout=60` and `max_retries=2` and promises &quot;at most one minute&quot;. What is wrong?</summary><div><p>The timeout is for one attempt. Three attempts can take three minutes, plus pauses. Only a deadline around everything keeps the promise.</p></div></details></section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. An error contract</h2>
+<h3>The idea</h3>
+<p>Your callers do not care that Claude returned a <code>529</code>. They need two facts: what should I tell the person, and is it worth trying again? An <strong>error contract</strong> is a short, fixed list of answers to these questions. The details go to your log.</p>
+<p><strong>Think of a hotel reception.</strong> "Your room is ready in ten minutes" or "Please talk to the manager" helps a guest. The repair report of the boiler does not, and it is none of their business.</p>
+<h3>Step by step</h3>
+<p>ResolveDesk knows four problems:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Status</th>
+<th><code>code</code></th>
+<th>Meaning</th>
+<th><code>retry</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>502</code></td>
+<td><code>needs_person</code></td>
+<td>Claude answered, but the answer is not usable</td>
+<td>false</td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td><code>busy</code></td>
+<td>Temporary: overloaded, rate limit, connection lost</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>504</code></td>
+<td><code>timeout</code></td>
+<td>It took too long</td>
+<td>true</td>
+</tr>
+<tr>
+<td><code>500</code></td>
+<td><code>our_fault</code></td>
+<td>Our request, key or spend limit is wrong</td>
+<td>false</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first two problems can come before any of these. FastAPI answers <code>401</code> for a missing key and <code>422</code> for a ticket that is empty or too long. Neither reaches Claude, and neither costs anything.</p>
+<ol>
+<li>Give all four problems the same shape, a Pydantic class.</li>
+<li>Write <strong>one</strong> function that maps an exception to a problem.</li>
+<li>Register it for all endpoints with <code>exception_handlers</code>.</li>
+<li>Name the statuses in the OpenAPI documentation with <code>responses</code>.</li>
+<li>Log the cause. Send only the code.</li>
+</ol>
+<h3>Worked example</h3>
+<p>Claude is overloaded, and all three attempts of the SDK fail:</p>
+<figure class="code"><figcaption><span>What the caller gets</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>HTTP/1.1 503 Service Unavailable
+retry-after: 10
+
+{"type":"error","code":"busy","retry":true}</code></pre></figure>
+<figure class="code"><figcaption><span>What your log says</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>claude failed error=OverloadedError status=529 request_id=req_mock_0004 seconds=1.2
+resolvedesk failed code=busy cause=OverloadedError</code></pre></figure>
+<p>With the request ID, you or Anthropic's support can find the call. The caller cannot do anything with it and does not see it.</p>
+<h3>In production</h3>
+<ul>
+<li><strong>A <code>429</code> is not always temporary.</strong> If your organization reaches its spend limit, the SDK raises <code>EnforcedSpendLimitReachedError</code>, a kind of rate limit error. Waiting ten seconds does not help. We report <code>our_fault</code>, and somebody has to act.</li>
+<li><strong>Do not pass Claude's status on.</strong> Claude's <code>401</code> means that <strong>our</strong> key is wrong. If the help desk receives a <code>401</code>, it asks its user to log in again.</li>
+<li><strong>Retries multiply.</strong> The SDK already tries three times. If the help desk also tries three times, a bad minute at Claude means nine requests for each click. Let one layer repeat, with pauses that grow (module I3).</li>
+<li><strong>An unknown exception stays a plain <code>500</code>.</strong> Do not catch <code>Exception</code> to hide it. FastAPI logs the full trace, and you want to see it.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>Why is an answer that was cut off at `max_tokens` a `502` with `retry: false`, and not a `503`?</summary><div><p>The same request meets the same limit and usually fails in the same way. Trying again only costs money. Somebody has to look at the ticket or at the limit.</p></div></details>
+<details><summary>The log says `cause=AuthenticationError`. The help desk saw `our_fault`. Who has to act?</summary><div><p>You do. The key for the Claude API is missing, wrong or was revoked. No user of the help desk can fix that, and trying again is pointless.</p></div></details></section>
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Streaming</h2>
+<h3>The idea</h3>
+<p>A reply of 300 words takes many seconds. Without streaming, a person looks at an empty box until the last word is written. With <a href="https://platform.claude.com/docs/en/build-with-claude/streaming">streaming</a>, each piece is sent as soon as it exists. The whole reply is not finished sooner. It <strong>feels</strong> faster, and the person can stop reading and cancel early.</p>
+<p><strong>Think of subtitles at a live event.</strong> They appear while the speaker is talking. The speech takes just as long, but nobody has to wait for the transcript.</p>
+<h3>Step by step</h3>
+<p>Two streams run one after the other. Claude sends its events to your service, and your service sends its own, simpler events to the caller:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Claude sends</th>
+<th>Your service sends</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>message_start</code> with the input tokens</td>
+<td></td>
+</tr>
+<tr>
+<td><code>content_block_start</code> for thinking, <code>ping</code></td>
+<td><code>: ping</code> after 15 quiet seconds</td>
+</tr>
+<tr>
+<td><code>content_block_delta</code> with a piece of text</td>
+<td><code>{"type":"delta","text":"..."}</code></td>
+</tr>
+<tr>
+<td><code>message_delta</code> with <code>stop_reason</code> and the final token count</td>
+<td></td>
+</tr>
+<tr>
+<td><code>message_stop</code></td>
+<td><code>{"type":"done"}</code>, if the answer passed the check</td>
+</tr>
+<tr>
+<td><code>error</code></td>
+<td><code>{"type":"error","code":"busy","retry":true}</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Why not pass Claude's events on? Your callers would depend on another company's format, and would have to know the rules for <code>stop_reason</code>.</p>
+<p>FastAPI has <a href="https://fastapi.tiangolo.com/tutorial/server-sent-events/">built-in support</a> for this format. An endpoint with <code>response_class=EventSourceResponse</code> that uses <code>yield</code> sends each object as one event. FastAPI also sends the pings and <a href="https://fastapi.tiangolo.com/tutorial/server-sent-events/#technical-details">two headers</a> that tell proxies not to store or hold back the stream.</p>
+<h3>Worked example</h3>
+<p>Twenty callers ask for a reply at the same moment:</p>
+<figure class="code"><figcaption><span>Output of load.py (from the mock)</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>20 at once: 20 done
+first words: middle 0.33 s, worst 0.34 s
+whole reply: middle 1.36 s, worst 1.37 s</code></pre></figure>
+<p>"Middle" is the median: half of the callers waited less. The first words arrive after a quarter of the time. The mock is much faster than a real model, so look at the relation and not at the seconds.</p>
+<h3>When to stream</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Stream?</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A person reads a long text</td>
+<td>Yes</td>
+<td>The first words arrive early</td>
+</tr>
+<tr>
+<td>Code reads JSON, such as triage</td>
+<td>No</td>
+<td>Half of a JSON object is useless</td>
+</tr>
+<tr>
+<td>The answer is one short sentence</td>
+<td>No</td>
+<td>It adds failure cases and saves little</td>
+</tr>
+<tr>
+<td>Very long output</td>
+<td>Yes, at least from Claude to you</td>
+<td>An idle connection may be cut. The Python SDK <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python#long-requests">refuses non-streaming requests</a> that it expects to take over 10 minutes</td>
+</tr>
+<tr>
+<td>The text must be checked before anyone sees it</td>
+<td>No</td>
+<td>You cannot take back words that are on the screen</td>
+</tr>
+</tbody>
+</table></div>
+<h3>In production</h3>
+<ul>
+<li><strong>Thinking comes first.</strong> With Claude Sonnet 5.6, a person sees nothing while Claude thinks. We send <code>effort="low"</code> for replies, which shortens that pause. Show "Claude is thinking" right after the <code>200</code> arrives.</li>
+<li><strong>Measure the worst cases.</strong> Report the median and the 95th percentile of the time to first token. The average hides the people who wait longest.</li>
+<li><strong>A proxy can destroy streaming.</strong> If all the text arrives at once, something between you and the reader is collecting it. Test with <code>curl -N</code> from outside and from inside your network, and compare.</li>
+<li><strong>Browsers:</strong> the built-in <code>EventSource</code> can only send GET requests without your headers. For a POST request, read the response of <code>fetch()</code> piece by piece.</li>
+<li><strong>Show text as text.</strong> The reply comes from a model that read a stranger's ticket. If you insert it into a page as HTML, it can contain a script.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>Your manager says: &quot;Turn on streaming, then we need fewer servers.&quot; Is that right?</summary><div><p>No. Claude takes as long as before, and each connection stays open for the same time. Streaming improves the experience of the person who waits. Async code is what lets one server handle many waiting callers.</p></div></details>
+<details><summary>Why does triage not stream?</summary><div><p>Its reader is a program, which can only start once the JSON is complete and has passed all checks. Streaming would add ways to fail and save no time.</p></div></details></section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. How a stream ends</h2>
+<h3>The idea</h3>
+<p>A normal response has one status code at the end of the work. A stream sends its <code>200</code> at the <strong>beginning</strong>. When something breaks later, the status has already been sent. The <code>200</code> only says "I have started".</p>
+<p>So the ending has to be part of the data. The rule is short: <strong>only <code>done</code> means complete.</strong> An <code>error</code> event, a lost connection and a connection that closes politely all mean the same thing: throw the text away.</p>
+<p><strong>Think of a radio message.</strong> Pilots and controllers end with an agreed word. If the voice stops without it, nobody assumes that the message was finished.</p>
+<h3>Step by step</h3>
+<p>What can happen to a stream, and what the SDK tells you:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Ending</th>
+<th>What your code sees</th>
+<th>Is the text complete?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal</td>
+<td><code>stop_reason</code> is <code>end_turn</code></td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Limit reached</td>
+<td><code>stop_reason</code> is <code>max_tokens</code>, <strong>no exception</strong></td>
+<td>No</td>
+</tr>
+<tr>
+<td>Refusal in the middle</td>
+<td><code>stop_reason</code> is <code>refusal</code>, <strong>no exception</strong></td>
+<td>No. <a href="https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback">Discard the partial output</a></td>
+</tr>
+<tr>
+<td>Error event from Claude</td>
+<td><a href="https://platform.claude.com/docs/en/api/handle-errors#handle-an-error-in-a-stream"><code>APIStatusError</code> with the stream's status <code>200</code></a>. The kind is in <code>e.type</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td>Connection breaks</td>
+<td><code>APIConnectionError</code> or <code>httpx2.TransportError</code></td>
+<td>No</td>
+</tr>
+<tr>
+<td>Connection closes politely, too early</td>
+<td><code>stop_reason</code> is <code>None</code>, <strong>no exception</strong></td>
+<td>No</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three of the six give no exception. If you only wrap the loop in <code>try</code>, you miss them.</p>
+<p>For a broken connection, the documentation names <a href="https://platform.claude.com/docs/en/api/errors#sdk-error-types"><code>httpx2.TransportError</code></a>. In our tests, version 2.25.0 of the SDK raised <code>APIConnectionError</code>. We catch both.</p>
+<p><strong>The SDK <a href="https://platform.claude.com/docs/en/api/handle-errors#handle-an-error-in-a-stream">does not repeat</a> a stream that has started.</strong> It cannot know what you did with the first half. It does repeat requests that fail before the stream starts. That gives us a useful order:</p>
+<ol>
+<li>Open the stream to Claude <strong>before</strong> you send your own <code>200</code>. A failure here is a normal <code>503</code> or <code>500</code>.</li>
+<li>Send the <code>200</code> and the pieces.</li>
+<li>After the last piece, check <code>stop_reason</code>.</li>
+<li>Send <code>done</code>, or send <code>error</code>.</li>
+</ol>
+<h3>Worked example</h3>
+<p>Claude reports an overload in the middle of a reply:</p>
+<figure class="code"><figcaption><span>What the caller gets</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>HTTP/1.1 200 OK
+content-type: text/event-stream; charset=utf-8
+
+data: {"type":"delta","text":"First "}
+
+data: {"type":"delta","text":"check "}
+...
+data: {"type":"error","code":"busy","retry":true}</code></pre></figure>
+<figure class="code"><figcaption><span>What our client shows</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>First check whether the payment provider shows two captured payments or one payment and one authorization
+[incomplete, do not send: busy]</code></pre></figure>
+<p>The sentence on the screen reads well. The missing half says "that will expire", which changes what the shop has to do.</p>
+<h3>Interactive: six endings, two clients</h3>
+<p>Choose an ending and step through the events. Then compare the two clients.</p>
+<div class="lab" id="end-lab">
+  <div class="controls">
+    <label>The stream <select data-k="end"><option value="done">ends normally</option><option value="limit">reaches max_tokens</option><option value="refusal">is refused in the middle</option><option value="error">gets an error event</option><option value="drop">loses the connection</option><option value="silent" selected>closes politely, too early</option></select></label>
+    <label>Server and client <select data-k="who"><option value="naive">trust the end of the loop</option><option value="careful">wait for a checked done</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next event</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>What arrives</h4><ul class="rows" data-v="events"></ul></div><div><h4>The help desk shows</h4><ul class="rows" data-v="screen"></ul></div></div>
+</div>
+
+<h3>When the reader leaves</h3>
+<p>A person closes the page after three words. Your service should stop too:</p>
+<ol>
+<li>The web server notices that the connection is gone and cancels your function.</li>
+<li><code>async with</code> closes the connection to Claude.</li>
+<li>The log gets a line without a price: <code>claude stream ended early ... out=unknown cost=unknown</code>.</li>
+</ol>
+<p>The final token count arrives only <a href="https://platform.claude.com/docs/en/build-with-claude/streaming#event-types">at the end of the stream</a>. If you leave early, you never see it. We found no statement in the documentation on how Anthropic bills such a stream. Assume that you pay for what was written, and compare your log with the usage page in the Claude Console.</p>
+<h3>In production</h3>
+<ul>
+<li><strong>Mark drafts as drafts.</strong> While text is arriving, the "Send" button stays off. <code>done</code> turns it on.</li>
+<li><strong>After an error, start again.</strong> Do not glue a second answer to the first half. It is a new answer and may contradict the old one. Claude's documentation describes <a href="https://platform.claude.com/docs/en/build-with-claude/streaming#error-recovery">how to continue an interrupted text</a>. That costs an extra request and care at the seam, and is worth it only for very long texts.</li>
+<li><strong>Set a limit for silence.</strong> Our client gives up after 30 seconds without a single byte. The server sends a ping every 15 seconds, so 30 seconds of silence mean that something is broken.</li>
+<li><strong>Ignore events you do not know.</strong> Then you can add a new event later without breaking old clients.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>The connection closes normally after a sentence that ends with a full stop. No error, no `done`. Is the reply complete?</summary><div><p>You cannot know, and so the answer is no. A proxy or a restarting server can close a connection politely at any point. That is why <code>done</code> exists.</p></div></details>
+<details><summary>Why does `except anthropic.RateLimitError` never catch a rate limit in the middle of a stream?</summary><div><p>The SDK chooses that class by the HTTP status <code>429</code>. The stream already has the status <code>200</code>, so the error arrives as a general <code>APIStatusError</code>. Its <code>type</code> says <code>rate_limit_error</code>.</p></div></details></section>
+<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<p>This is the complete lab solution. Read it once for the reasons, then close it before you start the lab. <code>triage.py</code> and <code>repair.py</code> are unchanged from F4.</p>
+<h3>Opening a stream to Claude</h3>
+<p><code>first_call.py</code> gains two functions. They are supplied.</p>
+<figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@asynccontextmanager</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stream_claude</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">AsyncAnthropic</span><span class="p">,</span> <span class="n">messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MessageParam</span><span class="p">],</span>
+                        <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="n">AsyncMessageStream</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Errors before the first event are raised here, on entry. The SDK repeats those requests, never a started stream."""</span>
+    <span class="k">with</span> <span class="n">log_failures</span><span class="p">()</span> <span class="k">as</span> <span class="n">seconds</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">stream</span><span class="p">(</span><span class="o">**</span><span class="n">request</span><span class="p">(</span><span class="n">messages</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">))</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+            <span class="k">if</span> <span class="s2">"text/event-stream"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">stream</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content-type"</span><span class="p">,</span> <span class="s2">""</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIConnectionError</span><span class="p">(</span><span class="n">message</span><span class="o">=</span><span class="s2">"the reply was not a stream from the API"</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">yield</span> <span class="n">stream</span>
+            <span class="k">finally</span><span class="p">:</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">_current_snapshot_or_none</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">msg</span> <span class="ow">and</span> <span class="n">msg</span><span class="o">.</span><span class="n">stop_reason</span><span class="p">:</span>
+                    <span class="n">msg</span><span class="o">.</span><span class="n">_request_id</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">request_id</span>  <span class="c1"># the SDK sets it only without streaming</span>
+                    <span class="n">record</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">seconds</span><span class="p">())</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"claude stream ended early request_id=</span><span class="si">%s</span><span class="s2"> in=</span><span class="si">%s</span><span class="s2"> out=unknown cost=unknown seconds=</span><span class="si">%.1f</span><span class="s2">"</span><span class="p">,</span>
+                                <span class="n">stream</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">usage</span><span class="o">.</span><span class="n">input_tokens</span> <span class="k">if</span> <span class="n">msg</span> <span class="k">else</span> <span class="s2">"unknown"</span><span class="p">,</span> <span class="n">seconds</span><span class="p">())</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">last_message</span><span class="p">(</span><span class="n">stream</span><span class="p">:</span> <span class="n">AsyncMessageStream</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The whole message, or an error. The text alone never tells you whether it is complete."""</span>
+    <span class="n">msg</span> <span class="o">=</span> <span class="k">await</span> <span class="n">stream</span><span class="o">.</span><span class="n">get_final_message</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">msg</span><span class="o">.</span><span class="n">stop_reason</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># closed politely, but too early: the SDK reports no error</span>
+        <span class="k">raise</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIConnectionError</span><span class="p">(</span><span class="n">message</span><span class="o">=</span><span class="s2">"the stream ended without a stop reason"</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">msg</span><span class="o">.</span><span class="n">_request_id</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">request_id</span>
+    <span class="k">return</span> <span class="n">finished</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong><code>async with</code></strong> closes the connection however the block ends: finished, failed or cancelled.</li>
+<li><strong>The check of <code>content-type</code></strong> catches a company proxy that answers with a web page. The SDK would see a stream without events.</li>
+<li><strong>The log line in <code>finally</code></strong> is written in every case. If Claude never sent the final count, the line says "unknown" and not zero.</li>
+<li><strong><code>stop_reason is None</code></strong> is the polite but early end. Without this check, it would look like success.</li>
+<li><strong><code>finished()</code></strong> is the function from F3. The rules for a complete answer exist only once.</li>
+</ul>
+<h3>Start and stop</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@asynccontextmanager</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">lifespan</span><span class="p">(</span><span class="n">app</span><span class="p">:</span> <span class="n">FastAPI</span><span class="p">):</span>
+    <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"</span><span class="si">%(message)s</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
+    <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">key</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"RESOLVEDESK_KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>  <span class="c1"># missing key: do not start</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">AsyncAnthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>  <span class="c1"># one client, one connection pool</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"sending to </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">client</span><span class="o">.</span><span class="n">base_url</span><span class="p">)</span>
+        <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span> <span class="o">=</span> <span class="n">client</span>
+        <span class="k">yield</span></code></pre></figure>
+<ul>
+<li><strong><code>os.environ[...]</code></strong> raises <code>KeyError</code>, and the server does not start.</li>
+<li><strong><code>app.state</code></strong> is FastAPI's place for things that all requests share.</li>
+<li><strong><code>log.info("sending to ...")</code></strong> shows at the start whether you talk to the mock or to the real API.</li>
+</ul>
+<h3>The lock on the door</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">check_key</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">bearer</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">HTTPAuthorizationCredentials</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+                                                  <span class="n">Depends</span><span class="p">(</span><span class="n">HTTPBearer</span><span class="p">(</span><span class="n">auto_error</span><span class="o">=</span><span class="kc">False</span><span class="p">))])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Every call costs money, so only our own programs may make one."""</span>
+    <span class="k">if</span> <span class="n">bearer</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">bearer</span><span class="o">.</span><span class="n">credentials</span><span class="o">.</span><span class="n">encode</span><span class="p">(),</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">key</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">401</span><span class="p">,</span> <span class="s2">"Key required"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"WWW-Authenticate"</span><span class="p">:</span> <span class="s2">"Bearer"</span><span class="p">})</span></code></pre></figure>
+<ul>
+<li><strong><code>hmac.compare_digest</code></strong> takes the same time for every wrong key. A normal <code>==</code> stops at the first different character, and that time can be measured.</li>
+<li><strong><code>.encode()</code></strong> matters. With text, <code>compare_digest</code> accepts only ASCII and would crash on a key with other characters.</li>
+<li><strong>It is registered for the whole app</strong>, in <code>FastAPI(dependencies=[...])</code>. A new endpoint is locked without anyone having to remember it. The documentation pages at <code>/docs</code> stay open. Switch them off with <code>docs_url=None, openapi_url=None</code> if the service can be reached from outside.</li>
+</ul>
+<h3>The events</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">TicketIn</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">min_length</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">20_000</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Delta</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The next piece of the reply."""</span>
+    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"delta"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"delta"</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Done</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The reply is complete. Without this event it is not."""</span>
+    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"done"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"done"</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Problem</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""There is no usable result. Throw away what has arrived so far."""</span>
+    <span class="nb">type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"error"</span>
+    <span class="n">code</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"needs_person"</span><span class="p">,</span> <span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"timeout"</span><span class="p">,</span> <span class="s2">"our_fault"</span><span class="p">]</span>
+    <span class="n">retry</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="s2">"true: the same request may work later"</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong>Each event carries its <code>type</code>,</strong> as Claude's own events do. The original course file used separate <code>event:</code> lines. With the type inside the data, one Pydantic class describes both the event and its documentation.</li>
+<li><strong><code>Problem</code> serves both worlds:</strong> as the body of a <code>503</code>, and as the last event of a stream.</li>
+<li><strong><code>Literal</code> for <code>code</code></strong> makes the list of problems part of the contract. A new code changes the documentation.</li>
+</ul>
+<h3>From exception to contract</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">TEMPORARY</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"rate_limit_error"</span><span class="p">,</span> <span class="s2">"overloaded_error"</span><span class="p">,</span> <span class="s2">"api_error"</span><span class="p">}</span>
+<span class="n">FAILURES</span> <span class="o">=</span> <span class="p">(</span><span class="n">anthropic</span><span class="o">.</span><span class="n">APIError</span><span class="p">,</span> <span class="n">httpx2</span><span class="o">.</span><span class="n">TransportError</span><span class="p">,</span> <span class="ne">TimeoutError</span><span class="p">,</span> <span class="n">ClaudeStopped</span><span class="p">,</span> <span class="n">TriageError</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">problem_for</span><span class="p">(</span><span class="n">e</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Problem</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The one place that turns our failures into our contract. The log gets the cause, the caller does not."""</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">classify</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"resolvedesk failed code=</span><span class="si">%s</span><span class="s2"> cause=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">problem</span><span class="o">.</span><span class="n">code</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">status</span><span class="p">,</span> <span class="n">problem</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">classify</span><span class="p">(</span><span class="n">e</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Problem</span><span class="p">]:</span>
+    <span class="n">kind</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>  <span class="c1"># inside a stream, only this tells you what happened</span>
+    <span class="n">status</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="s2">"status_code"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="n">ClaudeStopped</span><span class="p">,</span> <span class="n">TriageError</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="mi">502</span><span class="p">,</span> <span class="n">Problem</span><span class="p">(</span><span class="n">code</span><span class="o">=</span><span class="s2">"needs_person"</span><span class="p">,</span> <span class="n">retry</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="ne">TimeoutError</span><span class="p">,</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APITimeoutError</span><span class="p">,</span> <span class="n">httpx2</span><span class="o">.</span><span class="n">TimeoutException</span><span class="p">))</span> <span class="ow">or</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"timeout_error"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mi">504</span><span class="p">,</span> <span class="n">Problem</span><span class="p">(</span><span class="n">code</span><span class="o">=</span><span class="s2">"timeout"</span><span class="p">,</span> <span class="n">retry</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">EnforcedSpendLimitReachedError</span><span class="p">):</span>  <span class="c1"># a 429 that waiting does not cure</span>
+        <span class="k">return</span> <span class="mi">500</span><span class="p">,</span> <span class="n">Problem</span><span class="p">(</span><span class="n">code</span><span class="o">=</span><span class="s2">"our_fault"</span><span class="p">,</span> <span class="n">retry</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">TEMPORARY</span> <span class="ow">or</span> <span class="n">status</span> <span class="o">&gt;=</span> <span class="mi">500</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mi">503</span><span class="p">,</span> <span class="n">Problem</span><span class="p">(</span><span class="n">code</span><span class="o">=</span><span class="s2">"busy"</span><span class="p">,</span> <span class="n">retry</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="mi">500</span><span class="p">,</span> <span class="n">Problem</span><span class="p">(</span><span class="n">code</span><span class="o">=</span><span class="s2">"our_fault"</span><span class="p">,</span> <span class="n">retry</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">answer_failure</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">e</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">JSONResponse</span><span class="p">:</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">problem_for</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+    <span class="n">headers</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Retry-After"</span><span class="p">:</span> <span class="s2">"10"</span><span class="p">}</span> <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="mi">503</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">model_dump</span><span class="p">(),</span> <span class="n">status</span><span class="p">,</span> <span class="n">headers</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong>The order matters.</strong> <code>EnforcedSpendLimitReachedError</code> is also a rate limit error. It has to be checked before the general case.</li>
+<li><strong><code>kind</code> before <code>status</code>.</strong> Inside a stream the status is always <code>200</code>, and only <code>type</code> tells you what happened.</li>
+<li><strong><code>Retry-After</code></strong> is a header that HTTP clients understand without knowing our contract.</li>
+</ul>
+<h3>Triage</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@app</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v1/triage"</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_triage</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">TicketIn</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Triage</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout</span><span class="p">(</span><span class="n">TRIAGE_SECONDS</span><span class="p">):</span>
+        <span class="k">return</span> <span class="k">await</span> <span class="n">triage</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">text</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong>There is no <code>try</code>.</strong> The registered handler translates every failure. The endpoint shows only the normal path.</li>
+<li><strong><code>-&gt; Triage</code></strong> is the response model. FastAPI checks the result and documents it.</li>
+</ul>
+<h3>Reply</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">claude_stream</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">TicketIn</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="n">AsyncMessageStream</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Runs before the 200 goes out, so a failure here still gets a real status code."""</span>
+    <span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"&lt;ticket&gt;</span><span class="se">\n</span><span class="si">{</span><span class="n">body</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="se">\n</span><span class="s2">&lt;/ticket&gt;"</span><span class="p">}]</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">stream_claude</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span><span class="p">,</span> <span class="n">messages</span><span class="p">,</span> <span class="n">system</span><span class="o">=</span><span class="n">REPLY</span><span class="p">,</span> <span class="n">effort</span><span class="o">=</span><span class="s2">"low"</span><span class="p">)</span> <span class="k">as</span> <span class="n">stream</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="n">stream</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v1/reply/stream"</span><span class="p">,</span> <span class="n">response_class</span><span class="o">=</span><span class="n">EventSourceResponse</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stream_reply</span><span class="p">(</span><span class="n">stream</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">AsyncMessageStream</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">claude_stream</span><span class="p">)])</span> <span class="o">-&gt;</span> <span class="n">AsyncIterable</span><span class="p">[</span><span class="n">Delta</span> <span class="o">|</span> <span class="n">Done</span> <span class="o">|</span> <span class="n">Problem</span><span class="p">]:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">stream</span><span class="o">.</span><span class="n">text_stream</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">Delta</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">await</span> <span class="n">last_message</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>
+        <span class="k">yield</span> <span class="n">Done</span><span class="p">()</span>
+    <span class="k">except</span> <span class="n">FAILURES</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># the 200 is gone, so the failure has to be an event</span>
+        <span class="k">yield</span> <span class="n">problem_for</span><span class="p">(</span><span class="n">e</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span></code></pre></figure>
+<ul>
+<li><strong><code>claude_stream</code> is a <a href="https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/">dependency with <code>yield</code></a>.</strong> FastAPI runs it before the endpoint starts to send. Overload at this point becomes a real <code>503</code>. The code after <code>yield</code> runs when the response is over, which closes the stream to Claude.</li>
+<li><strong><code>await last_message(stream)</code></strong> stands between the last piece and <code>Done()</code>. Remove it, and every ending without an exception looks complete.</li>
+<li><strong><code>except FAILURES</code></strong> and not <code>except Exception</code>: an unknown bug breaks the stream without <code>done</code>, appears in the log with its trace, and the client still knows that the reply is incomplete.</li>
+</ul>
+<h3>Reading the stream</h3>
+<figure class="code"><figcaption><span>solution/stream_client.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Incomplete</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The reply did not arrive completely. Do not use any of it."""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_reply</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">show</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"data:"</span><span class="p">):</span>
+                <span class="k">continue</span>  <span class="c1"># empty lines, and ": ping"</span>
+            <span class="n">event</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"data:"</span><span class="p">))</span>
+            <span class="k">match</span> <span class="n">event</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]:</span>
+                <span class="k">case</span> <span class="s2">"delta"</span><span class="p">:</span>
+                    <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"text"</span><span class="p">])</span>
+                    <span class="n">show</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"text"</span><span class="p">])</span>
+                <span class="k">case</span> <span class="s2">"done"</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
+                <span class="k">case</span> <span class="s2">"error"</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="n">Incomplete</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"code"</span><span class="p">])</span>
+    <span class="k">except</span> <span class="n">httpx2</span><span class="o">.</span><span class="n">TransportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">Incomplete</span><span class="p">(</span><span class="sa">f</span><span class="s2">"connection lost (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+    <span class="k">raise</span> <span class="n">Incomplete</span><span class="p">(</span><span class="s2">"the stream ended without done"</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong>There is one way to success:</strong> <code>case "done"</code>. Every other path raises <code>Incomplete</code>.</li>
+<li><strong><code>lines</code> is any list of lines.</strong> The tests need no server.</li>
+<li><strong>Unknown types are ignored,</strong> because <code>match</code> has no other case.</li>
+</ul></section>
+<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
+<h3>The normal client inside async code</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_triage</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">TicketIn</span><span class="p">):</span>
+    <span class="n">msg</span> <span class="o">=</span> <span class="n">Anthropic</span><span class="p">()</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">...</span><span class="p">)</span></code></pre></figure>
+<p>Nothing is awaited. The whole server stands still until Claude has answered.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_triage</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">TicketIn</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">):</span>
+    <span class="k">return</span> <span class="k">await</span> <span class="n">triage</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">text</span><span class="p">)</span></code></pre></figure>
+<h3>A new client for each request</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create_triage</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">TicketIn</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">AsyncAnthropic</span><span class="p">()</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="o">...</span></code></pre></figure>
+<p>Each request opens new connections and closes them again.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">with</span> <span class="n">AsyncAnthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>  <span class="c1"># in lifespan</span>
+    <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span> <span class="o">=</span> <span class="n">client</span>
+    <span class="k">yield</span></code></pre></figure>
+<h3>Reporting the end of the loop as success</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">stream</span><span class="o">.</span><span class="n">text_stream</span><span class="p">:</span>
+    <span class="k">yield</span> <span class="n">Delta</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">)</span>
+<span class="k">yield</span> <span class="n">Done</span><span class="p">()</span></code></pre></figure>
+<p>The loop also ends after a refusal, at the token limit and when the connection closes early.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">stream</span><span class="o">.</span><span class="n">text_stream</span><span class="p">:</span>
+    <span class="k">yield</span> <span class="n">Delta</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">)</span>
+<span class="k">await</span> <span class="n">last_message</span><span class="p">(</span><span class="n">stream</span><span class="p">)</span>  <span class="c1"># raises unless stop_reason is end_turn</span>
+<span class="k">yield</span> <span class="n">Done</span><span class="p">()</span></code></pre></figure>
+<h3>Sending the original error to the caller</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">except</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">status_code</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">))</span></code></pre></figure>
+<p>This passes on internal details, and Claude's <code>401</code> tells the caller to log in again.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">except</span> <span class="n">FAILURES</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">problem</span> <span class="o">=</span> <span class="n">problem_for</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>  <span class="c1"># the cause goes to the log</span></code></pre></figure>
+<h3>A client that trusts the status</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">200</span><span class="p">:</span>
+    <span class="n">save</span><span class="p">(</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">))</span></code></pre></figure>
+<p>The <code>200</code> was sent before the first word was written.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">last_event</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"done"</span><span class="p">:</span>
+    <span class="n">save</span><span class="p">(</span><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">))</span></code></pre></figure>
+<h3>Repeating a stream without clearing the screen</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">while</span> <span class="ow">not</span> <span class="n">done</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">piece</span> <span class="ow">in</span> <span class="n">ask_again</span><span class="p">(</span><span class="n">ticket</span><span class="p">):</span>
+        <span class="n">screen</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">piece</span><span class="p">)</span></code></pre></figure>
+<p>The second answer is glued to half of the first one, and there is no limit.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">screen</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>          <span class="c1"># nothing from the first attempt stays</span>
+<span class="n">offer_button</span><span class="p">(</span><span class="s2">"Try again"</span><span class="p">)</span>  <span class="c1"># the person decides, once</span></code></pre></figure></section>
+<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview preparation</h2>
+<p>Say each answer aloud in about 60 seconds before you open it.</p>
+<div class="qa"><h3>1. Why do we use async code for a service that calls an LLM?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Because almost all of the time is spent waiting. A call to Claude takes seconds, and my process does nothing during that time. With async code, a function gives the event loop back at every `await`, and the same process can look after many other requests. It does not make a single answer faster. It lets one process hold many open calls at low cost. The condition is that nothing blocks. One normal `Anthropic()` call or a `time.sleep` inside an `async def` stops everything, including the health check. So I use `AsyncAnthropic`, async drivers, and `asyncio.to_thread` for libraries that have no async version.</p><h4>Likely follow-up</h4><p><strong>How would you find a blocking call in production?</strong> Waiting times that grow with the number of callers while the CPU is idle. I reproduce it with a small load test. Python&#x27;s asyncio debug mode also logs steps that hold the loop for too long.</p><h4>A weak answer</h4><p>&quot;Async makes the calls run faster.&quot;</p><p>Each call takes as long as before. What changes is how many can wait at the same time.</p></div></details></div>
+<div class="qa"><h3>2. When do you stream, and when not?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I stream when a person reads a long text, because the first words arrive early and the person can stop. I also stream very long outputs, because a silent connection can be cut on the way. I do not stream when a program reads the result. Half of a JSON object is useless, so triage returns everything in one piece. I also do not stream if the text has to be checked before anyone sees it, because I cannot take words back. And streaming is not free: a stream can fail after the `200`, so it needs its own error event and a clear signal for the end.</p><h4>Likely follow-up</h4><p><strong>Which number tells you whether streaming helps?</strong> Time to first token compared with total time, for the median and the slowest five percent. If both are close together, streaming only adds complexity.</p><h4>A weak answer</h4><p>&quot;Always, because it is more modern.&quot;</p><p>It ignores the reader. For machine-readable output, streaming adds failures and saves no time.</p></div></details></div>
+<div class="qa"><h3>3. Why should all requests share one API client?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The client owns a pool of open connections. Setting up a secure connection takes several round trips, and the pool lets the next request skip that. If I create a client per request, I pay for the setup each time and may leave connections open. In FastAPI I create the client in the lifespan function, keep it in `app.state`, and close it when the app stops. That is also the place where the service checks its settings. If a key is missing, it does not start.</p><h4>Likely follow-up</h4><p><strong>Does one client also work with several worker processes?</strong> Each worker has its own client, which is fine. But limits and counters in memory then exist once per worker, so a global limit needs a shared store.</p><h4>A weak answer</h4><p>&quot;To save memory.&quot;</p><p>Memory is a small part of it. The connections are the point, and the answer misses where the client is created and closed.</p></div></details></div>
+<div class="qa"><h3>4. An error happens in the middle of a stream. What can you still do?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The `200` has been sent, so I cannot change the status. The failure has to be part of the data. My stream has three kinds of events: `delta`, `done` and `error`. If Claude reports an overload or the connection breaks, I send an `error` event with a code and whether a retry makes sense. The client has a strict rule: only `done` means complete. For everything else, including silence, it throws the text away. The SDK does not repeat a stream that has started, so a retry is a new request with an empty screen. And I open Claude&#x27;s stream before I send my own `200`, so that early failures still get a real `503`.</p><h4>Likely follow-up</h4><p><strong>Why not continue from where it stopped?</strong> It is possible with a new request that contains the partial text. For a short reply it is simpler and safer to start again. Two halves from two requests can contradict each other.</p><h4>A weak answer</h4><p>&quot;I return a 500.&quot;</p><p>The status line has already been sent. This shows that the person has not thought about how a stream works.</p></div></details></div>
+<div class="qa"><h3>5. Which endings of a stream raise no exception, and why does that matter?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Three of them. The token limit and a refusal arrive as a `stop_reason`. And a connection that is closed politely but too early leaves the stop reason empty. In all three cases, the loop over the text ends normally. If I send `done` after the loop, I mark half an answer as complete. So after the last piece I read the final message and accept only `end_turn`. The same function checks my calls without streaming, so the rule exists once. I test each ending with a mock that can break streams on purpose, because on a good day none of them occurs.</p><h4>Likely follow-up</h4><p><strong>How would you notice such a bug in production?</strong> I compare the number of `done` events with the number of calls that Claude finished with `end_turn`. They must be equal.</p><h4>A weak answer</h4><p>&quot;I put try and except around the loop.&quot;</p><p>That catches broken connections and error events only. The three quiet endings pass.</p></div></details></div>
+<div class="qa"><h3>6. How do you design the errors of an API that depends on another API?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I start from the caller. They need to know what to tell the person and whether to try again. I define a short list of codes, each with a status and a `retry` flag: needs a person, busy, timeout, our fault. One function maps every internal exception to this list, and all endpoints use it. I never pass on the other API&#x27;s status. Claude&#x27;s `401` means that my key is wrong, and my caller would ask its user to log in. The cause and the request ID go to my log. I also document the statuses in OpenAPI, and set `Retry-After` when waiting helps.</p><h4>Likely follow-up</h4><p><strong>Is a 429 from Claude always temporary?</strong> No. If our spend limit is reached, waiting does not help. The SDK has its own exception for it, and I report it as our fault and raise an alarm.</p><h4>A weak answer</h4><p>&quot;I return the original message, so that they can debug it.&quot;</p><p>It reveals internals, ties the caller to my supplier, and does not say whether to try again.</p></div></details></div>
+<div class="qa"><h3>7. Users report that replies sometimes end in the middle of a sentence. Your monitoring shows only 200s. What do you do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I do not trust the `200`, because a stream sends it before the first word. First I look at the log for the share of streams by stop reason, and for streams without one. Many `max_tokens` point to our limit or the effort setting. A missing stop reason or connection errors point to the network. Then I check whether the page waits for `done`, or whether the server sends `done` without checking. I compare the times of the cuts: always after 60 seconds suggests a proxy, always during releases suggests restarts. As an immediate measure, the page marks replies without `done` as incomplete and disables sending. Then I fix the cause and add a test for that ending.</p><h4>Likely follow-up</h4><p><strong>All the cuts happen exactly after 60 seconds. What now?</strong> I look for a timeout with that value between the user and us, often in a load balancer. Then I check whether our pings get through. They are sent every 15 seconds to prevent this.</p><h4>A weak answer</h4><p>&quot;I increase max_tokens.&quot;</p><p>It treats a guess. If a proxy cuts the connection, nothing changes, and nobody has looked at the stop reason.</p></div></details></div>
+<div class="qa"><h3>8. Your service works in tests. With 200 users at the same time, it becomes slow and returns many 503s. How do you investigate?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I separate three causes. First, a blocked event loop: then the health check is slow too, and the CPU is idle. I look for synchronous calls in async functions. Second, limits at Claude: then the log shows rate limit errors, and the time to first token grows only for calls that were repeated. Third, our own pool or proxy is too small. A load test with 10, 50 and 200 callers against a mock shows the first and third without costing anything. If the rate limit is the cause, I cap the number of simultaneous calls, let the rest wait briefly, and then answer `503` with `Retry-After`. I also check that only one layer repeats requests, because retries on two layers multiply the load.</p><h4>Likely follow-up</h4><p><strong>Why not simply let everyone wait?</strong> A long queue means that people leave before their turn, and we still pay for their replies. A quick and honest &quot;busy&quot; is better after a short wait.</p><h4>A weak answer</h4><p>&quot;I add more servers.&quot;</p><p>More servers send more requests to the same rate limit. That can make the errors worse.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<p>Ten questions. Choose an answer to see the explanation.</p>
+<fieldset class="q" data-right="3"><legend>1. An <code>async def</code> function calls <code>Anthropic().messages.create(...)</code>. What happens while Claude works?</legend><label><input type="radio" name="q1" value="0"> <span>Other requests continue as usual</span></label><label><input type="radio" name="q1" value="1"> <span>Python raises an error</span></label><label><input type="radio" name="q1" value="2"> <span>FastAPI moves the call to a thread</span></label><label><input type="radio" name="q1" value="3"> <span>The whole event loop stands still</span></label><p class="why" hidden aria-live="polite"><strong></strong> Without <code>await</code>, the function never gives the loop back. FastAPI uses threads only for functions with a plain <code>def</code>.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>2. Where should the <code>AsyncAnthropic</code> client be created?</legend><label><input type="radio" name="q2" value="0"> <span>In every request</span></label><label><input type="radio" name="q2" value="1"> <span>In the lifespan function, once</span></label><label><input type="radio" name="q2" value="2"> <span>In the browser</span></label><label><input type="radio" name="q2" value="3"> <span>After each error</span></label><p class="why" hidden aria-live="polite"><strong></strong> One client means one connection pool. The lifespan function also closes it at the end.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>3. <code>timeout=60</code>, <code>max_retries=2</code>, and one repair. What limits a triage to 90 seconds?</legend><label><input type="radio" name="q3" value="0"> <span><code>timeout=60</code></span></label><label><input type="radio" name="q3" value="1"> <span><code>max_retries=2</code></span></label><label><input type="radio" name="q3" value="2"> <span><code>asyncio.timeout(90)</code> around everything</span></label><label><input type="radio" name="q3" value="3"> <span>The browser</span></label><p class="why" hidden aria-live="polite"><strong></strong> The SDK's timeout counts for each attempt. Up to six attempts are possible. Only a deadline around the whole job limits the sum.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>4. A stream was answered with <code>200</code>. What do you know?</legend><label><input type="radio" name="q4" value="0"> <span>The stream has started</span></label><label><input type="radio" name="q4" value="1"> <span>The reply is complete</span></label><label><input type="radio" name="q4" value="2"> <span>Claude did not refuse</span></label><label><input type="radio" name="q4" value="3"> <span>No tokens were used</span></label><p class="why" hidden aria-live="polite"><strong></strong> The status is sent before the first word. Everything after that has to be reported inside the stream.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>5. Which ending raises an exception in the Python SDK?</legend><label><input type="radio" name="q5" value="0"> <span><code>max_tokens</code></span></label><label><input type="radio" name="q5" value="1"> <span>A refusal in the middle</span></label><label><input type="radio" name="q5" value="2"> <span>An error event from Claude</span></label><label><input type="radio" name="q5" value="3"> <span>A connection that closes politely too early</span></label><p class="why" hidden aria-live="polite"><strong></strong> The other three end the loop normally. You find them only if you check <code>stop_reason</code>.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>6. Claude answers <code>401</code> to your service. What should your caller get?</legend><label><input type="radio" name="q6" value="0"> <span><code>401</code></span></label><label><input type="radio" name="q6" value="1"> <span>Claude's original message</span></label><label><input type="radio" name="q6" value="2"> <span><code>503</code> with <code>Retry-After</code></span></label><label><input type="radio" name="q6" value="3"> <span><code>500</code> with <code>our_fault</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> Your key is wrong, and the caller cannot fix that. A <code>401</code> would send their users to the login page.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>7. In the middle of a stream, Claude reports a rate limit. How do you recognize it?</legend><label><input type="radio" name="q7" value="0"> <span><code>except anthropic.RateLimitError</code></span></label><label><input type="radio" name="q7" value="1"> <span><code>e.status_code == 429</code></span></label><label><input type="radio" name="q7" value="2"> <span><code>e.type == "rate_limit_error"</code></span></label><label><input type="radio" name="q7" value="3"> <span>The stream says it in the text</span></label><p class="why" hidden aria-live="polite"><strong></strong> The stream has the status <code>200</code>, so class and status do not help. The type inside the error does.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>8. Why does ResolveDesk open Claude's stream before it sends its own <code>200</code>?</legend><label><input type="radio" name="q8" value="0"> <span>So that early failures still get a real status code</span></label><label><input type="radio" name="q8" value="1"> <span>To save tokens</span></label><label><input type="radio" name="q8" value="2"> <span>Because FastAPI requires it</span></label><label><input type="radio" name="q8" value="3"> <span>To hide the thinking</span></label><p class="why" hidden aria-live="polite"><strong></strong> Before the <code>200</code>, a <code>503</code> with <code>Retry-After</code> is still possible. The SDK can also repeat the request at that point.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>9. The connection closes after a complete sentence, without <code>done</code>. What does the client do?</legend><label><input type="radio" name="q9" value="0"> <span>Accepts the text</span></label><label><input type="radio" name="q9" value="1"> <span>Accepts it if it ends with a full stop</span></label><label><input type="radio" name="q9" value="2"> <span>Marks it as incomplete and removes it</span></label><label><input type="radio" name="q9" value="3"> <span>Adds the missing words</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only <code>done</code> means complete. A sentence can be complete while the answer is not.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>10. A user closes the page after three words. What should happen?</legend><label><input type="radio" name="q10" value="0"> <span>Nothing, Claude finishes the reply anyway</span></label><label><input type="radio" name="q10" value="1"> <span>The service closes its stream to Claude and logs that the cost is unknown</span></label><label><input type="radio" name="q10" value="2"> <span>The service sends the rest by email</span></label><label><input type="radio" name="q10" value="3"> <span>The service starts the request again</span></label><p class="why" hidden aria-live="polite"><strong></strong> Nobody will read the rest. The final token count arrives only at the end, so for this call you do not have it.</p></fieldset>
+<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
+<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
+<h3>Key rules</h3>
+<ol>
+<li>Inside <code>async def</code>, everything that waits needs <code>await</code>.</li>
+<li>One client for the whole program, created at the start.</li>
+<li>If a setting is missing, do not start.</li>
+<li>Put a deadline around the whole job. The SDK's timeout covers one attempt.</li>
+<li>Translate every failure in one place. The caller gets a code and <code>retry</code>, the log gets the cause.</li>
+<li>Stream for people. Send JSON to programs in one piece.</li>
+<li>Open Claude's stream before you send your own <code>200</code>.</li>
+<li>The <code>200</code> of a stream means "started". Only <code>done</code> means complete.</li>
+<li>Check <code>stop_reason</code> before you send <code>done</code>.</li>
+<li>When the reader leaves, stop Claude too.</li>
+</ol>
+<h3>Decision table</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Overload or rate limit before the stream</td>
+<td><code>503</code>, <code>Retry-After</code>, <code>retry: true</code></td>
+</tr>
+<tr>
+<td>Overload in the middle of the stream</td>
+<td><code>error</code> event with <code>busy</code>. The caller clears the text</td>
+</tr>
+<tr>
+<td><code>max_tokens</code> or refusal</td>
+<td><code>needs_person</code>, <code>retry: false</code></td>
+</tr>
+<tr>
+<td>Stream closed, no <code>done</code></td>
+<td>Incomplete. Throw it away</td>
+</tr>
+<tr>
+<td>Spend limit reached or wrong API key</td>
+<td><code>500</code>, <code>our_fault</code>, alarm</td>
+</tr>
+<tr>
+<td>Job takes too long</td>
+<td><code>504</code> after your own deadline</td>
+</tr>
+<tr>
+<td>Waiting time grows with the number of callers, CPU idle</td>
+<td>Look for a blocking call</td>
+</tr>
+<tr>
+<td>All text arrives at once</td>
+<td>Look for a proxy that collects it</td>
+</tr>
+<tr>
+<td>Library has no async version</td>
+<td><code>await asyncio.to_thread(...)</code></td>
+</tr>
+<tr>
+<td>Too many calls at once</td>
+<td>Limit with slots, then <code>503</code></td>
+</tr>
+</tbody>
+</table></div></section></article></div>
+<section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
+<div><h2 id="lab-h">The F5 lab is on GitHub</h2>
+<p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming/F5_code">Open the F5 lab</a></p>
+<p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming/F5_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 1 - Fundamental/F5- FastAPI Service and Streaming/F5_code</a></p></div>
+<div><h3>You build it in 8 steps</h3><ol><li>Set up</li><li>See a blocked event loop</li><li>Start the app properly</li><li>Write the error contract</li><li>End the stream honestly</li><li>Write a client that does not trust silence</li><li>Measure, leave early, read the documentation</li><li>Optional: the real API</li></ol></div>
+<div><h3>Then you break it</h3><ul><li>The green tick on half an answer</li><li>One line that freezes everyone</li><li>A retry that cannot work</li></ul><h3>And solve a challenge</h3><p>On a busy day, 500 people click "Draft a reply" at once. Async code happily opens 500 calls to Claude, and most of them hit the rate limit. Let only a few run at the same time. The others wait briefly and then hear "busy".</p></div>
+</div></section>
+<nav class="near container" aria-label="Other modules"><a href="f4.html"><span>Previous</span><b>F4. Structured output</b></a><a href="f6.html"><span>Next</span><b>F6. Images and PDFs</b></a></nav>
+</main>
+<footer class="foot container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<p>All shops, people, orders and incidents in the lessons are invented.</p>
+<nav aria-label="Footer"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">Repository</a></nav></footer>
+<script src="assets/site.js"></script>
+<script>
+
+// --- diagram: loop
+(() => {
+  const lab = $("#loop-lab"), WAIT = 5;
+  function draw() {
+    const wrong = $("select", lab).value === "wrong", t = Number($("input", lab).value);
+    $("output", lab).textContent = `${t} s`;
+    const states = [0, 1, 2].map(i => {
+      const start = wrong ? i * WAIT : 0;
+      return t >= start + WAIT ? "answered" : t >= start ? "waiting for Claude" : "not even sent";
+    });
+    $("[data-v=calls]", lab).innerHTML = states.map((s, i) => `<li class="${s === "answered" ? "read" : s === "not even sent" ? "missed" : ""}"><span>Caller ${i + 1}</span><span>${s}</span></li>`).join("");
+    const open = states.some(s => s !== "answered"), stuck = wrong && open;
+    $("[data-v=rest]", lab).innerHTML = [["Health check", stuck ? "no answer" : "ok"], ["New requests", stuck ? "nobody looks" : "accepted"], ["Other streams", stuck ? "frozen" : "running"]]
+      .map(([n, s]) => `<li class="${stuck ? "missed" : "read"}"><span>${n}</span><span>${s}</span></li>`).join("");
+    const said = $(".said", lab), count = states.filter(s => s === "answered").length;
+    said.classList.toggle("bad", stuck);
+    said.textContent = !open ? (wrong ? "Finished after 15 seconds. Each call waited for the one before." : t >= WAIT ? "Finished after 5 seconds. All three waited at the same time." : "")
+      : stuck ? `Caller ${count + 1} holds the event loop. The CPU does nothing, and nobody else gets a turn.`
+      : "Three requests are on their way. The event loop is free for everything else.";
+  }
+  lab.addEventListener("input", draw);
+  draw();
+})();
+
+// --- diagram: endings
+(() => {
+  const lab = $("#end-lab"), WORDS = ["You will get", "a full refund", "only if the parcel", "was returned."];
+  // [pieces that arrive, what Claude's side does, what the SDK shows, code for the caller]
+  const ENDS = {
+    done: [4, "stop_reason: end_turn", "", ""],
+    limit: [2, "stop_reason: max_tokens", "no exception", "needs_person"],
+    refusal: [2, "stop_reason: refusal", "no exception", "needs_person"],
+    error: [2, "error: overloaded_error", "an exception", "busy"],
+    drop: [2, "connection lost", "an exception", "busy"],
+    silent: [2, "connection closed, no stop_reason", "no exception", "busy"],
+  };
+  let step = 0;
+  function draw() {
+    const [kind, who] = $$("select", lab).map(s => s.value), [n, ending, sdk, code] = ENDS[kind], last = n + 3;
+    const rows = [["200 OK", "started"], ...WORDS.slice(0, n).map(w => ["delta", w]), ["from Claude", ending]];
+    // Without a check of stop_reason, everything that raises no exception is called done.
+    const saysDone = kind === "done" || who === "naive" && sdk === "no exception";
+    rows.push(saysDone ? ["done", "complete"] : ["error", code]);
+    $("[data-v=events]", lab).innerHTML = rows.slice(0, step).map(([a, b], i) => `<li class="${a === "error" || i === n + 1 && kind !== "done" ? "missed" : "read"}"><span>${a}</span><span>${b}</span></li>`).join("") || "<li><span>Nothing yet</span></li>";
+    const text = WORDS.slice(0, Math.max(0, Math.min(step - 1, n))).join(" "), over = step === last, wrong = over && saysDone && kind !== "done";
+    const button = !over ? "off" : saysDone ? "on" : "off";
+    $("[data-v=screen]", lab).innerHTML = `<li><span>${over && !saysDone ? "(text removed)" : text || "(empty)"}</span></li><li class="${wrong ? "missed" : button === "on" ? "read" : ""}"><span>Button "Send"</span><span>${button}</span></li>`;
+    const said = $(".said", lab); said.classList.toggle("bad", wrong);
+    said.textContent = step === 0 ? "Press Next event." : step === 1 ? "The status is out. It cannot be changed any more."
+      : step <= n + 1 ? "A piece of text. It reads well, and nobody can tell whether it is all." : step === n + 2
+      ? (kind === "done" ? "Claude says that the answer is finished." : `This is the end, and the SDK shows ${sdk}.`)
+      : wrong ? "The server never looked at stop_reason and promised a full refund." : saysDone ? "Checked and complete. Now the reply may be sent."
+      : `The reply is marked as incomplete.${who === "naive" ? " This ending raises an exception, so even simple code notices it." : ""}`;
+    $("[data-do=next]", lab).disabled = step === last; $("[data-do=back]", lab).disabled = step === 0;
+  }
+  lab.addEventListener("change", () => { step = 0; draw(); });
+  lab.addEventListener("click", e => {
+    const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
+    step = what === "reset" ? 0 : step + (what === "next" ? 1 : -1); draw();
+  });
+  draw();
+})();
+</script>
+</body>
+</html>

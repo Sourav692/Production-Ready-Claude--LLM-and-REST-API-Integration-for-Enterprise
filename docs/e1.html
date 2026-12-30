@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E1. LLM gateway and fallback | ResolveDesk</title>
+<meta name="description" content="Put one door in front of all models, so that an outage, a bill or a contract never surprises you.">
+<meta property="og:title" content="E1. LLM gateway and fallback | ResolveDesk">
+<meta property="og:description" content="Put one door in front of all models, so that an outage, a bill or a contract never surprises you.">
+<link rel="canonical" href="https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/e1.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%23d9261c' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Radio+Canada+Big:wght@400;700&family=Radio+Canada:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<nav aria-label="Site"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">GitHub</a></nav></header>
+<main id="main">
+<div class="intro container"><div><h1>E1. LLM gateway and fallback</h1><p class="lead">Put one door in front of all models, so that an outage, a bill or a contract never surprises you.</p></div>
+<p class="without">Without it, a silent fallback doubles the bill.</p></div>
+<div class="container"><figure class="map" data-map="level-3" data-step="0"><figcaption>E1 in level 3, expert</figcaption></figure></div>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. Which failures can another model solve?</a></li><li><a href="#lesson-2">Lesson 2. The circuit breaker</a></li><li><a href="#lesson-3">Lesson 3. A fallback that everybody can see</a></li><li><a href="#lesson-4">Lesson 4. Check the money before the call</a></li><li><a href="#lesson-5">Lesson 5. Another provider, if the contract allows it</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<p>Until now, every program of ResolveDesk calls Claude directly, with one fixed model. If that model is overloaded, ResolveDesk stands still. In this module, all calls go through one door, the gateway. It decides which model answers, stops asking a sick model, checks the budget before each call, and knows which company may see the data of which customer.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<tbody>
+<tr>
+<td><strong>You will be able to</strong></td>
+<td>Say which failures another model can solve. Build a circuit breaker with a single test request. Fall back to a second model without hiding it. Reserve money before a call. Add a second provider with a different API, but only for customers who have agreed. Explain in an interview whether to build or buy a gateway.</td>
+</tr>
+<tr>
+<td><strong>Before you start</strong></td>
+<td>Modules F1 to F6 and I1 to I8. You need structured output (F4), the agent loop (I1), errors and retries (I2), the queue and the worker (I4) and traces (I6).</td>
+</tr>
+<tr>
+<td><strong>Time</strong></td>
+<td>About 5.5 hours: 1.5 hours for the lessons, 2 hours for the lab, 30 minutes for the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz.</td>
+</tr>
+<tr>
+<td><strong>ResolveDesk milestone</strong></td>
+<td>The app and the worker keep answering while a model is down. The trace shows which model has answered. Each tenant has a daily limit.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Words used throughout:</p>
+<ul>
+<li><strong>Gateway:</strong> one piece of code, or one service, that all calls to a model pass through.</li>
+<li><strong>Fallback:</strong> a second choice that answers when the first one cannot.</li>
+<li><strong>Provider:</strong> the company or machine that runs a model. For us: Claude, and Ollama on our own machine.</li>
+<li><strong>Tenant:</strong> one customer company of ours, here a shop. Its data must stay separate from that of others.</li>
+<li><strong>Circuit breaker:</strong> a switch that stops requests to a service that keeps failing.</li>
+<li><strong>Cooldown:</strong> the pause before we test a broken service again.</li>
+<li><strong>Route:</strong> the list of models, in the order in which we ask them.</li>
+<li><strong>Ledger:</strong> the table of what was spent.</li>
+<li><strong>Drill:</strong> a planned exercise, like a fire drill.</li>
+</ul></section>
+<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p>This is an invented incident. You will reproduce its parts in the lab.</p>
+<p>On the Friday before a big sale, the model of a support system becomes overloaded. The API answers with status <code>529</code>. The team has a fallback, written in spring. It catches every exception and asks a larger model.</p>
+<p>The fallback works. Nobody notices it, because it writes nothing to the log. Each request still tries the first model, waits, tries again, and then moves on. Tickets become slow. On Monday, the first model is well again, but a changed setting now makes it refuse every request with <code>400</code>. The fallback hides that as well. Two weeks later, the bill is twice as high as planned.</p>
+<p>During the same weekend, the larger model was overloaded for an hour too. The last entry in the list was a provider that someone had tried in a test. Tickets of a hospital went there. The contract with the hospital names one provider, and it is not this one.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Missing idea</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A wrong request was sent to a second model</td>
+<td>Only some failures are worth a second model</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Each ticket waited for a sick model</td>
+<td>A circuit breaker</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Nobody knew that the larger model was answering</td>
+<td>A fallback has to be visible</td>
+<td>3</td>
+</tr>
+<tr>
+<td>The bill was the first alarm</td>
+<td>Check the money before the call</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Data went to an unapproved company</td>
+<td>The contract decides about the route</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. Which failures can another model solve?</h2>
+<h3>The idea</h3>
+<p>A fallback asks somebody else the same question. This helps only if the first one was unable to answer. If the question itself is wrong, the second one says the same, and you have paid with time.</p>
+<p><strong>Think of a doctor's practice.</strong> If the doctor is ill, you go to the one next door. If you have forgotten your insurance card, the doctor next door will send you home as well.</p>
+<h3>Step by step</h3>
+<p>Ask three questions about each failure:</p>
+<ol>
+<li><strong>Would the same request to another model probably work?</strong> If yes, the failure is temporary for us, and we fall back.</li>
+<li><strong>Does it say that the model is sick?</strong> This decides about the breaker in lesson 2.</li>
+<li><strong>Did it cost money?</strong> This decides about the ledger in lesson 4.</li>
+</ol>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Another model?</th>
+<th>Is the model sick?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>529</code>, overloaded</td>
+<td>yes</td>
+<td>yes</td>
+<td>Too many requests from all customers</td>
+</tr>
+<tr>
+<td><code>500</code>, <code>504</code></td>
+<td>yes</td>
+<td>yes</td>
+<td>A problem on the other side</td>
+</tr>
+<tr>
+<td>No connection, no answer in time</td>
+<td>yes</td>
+<td>yes</td>
+<td>We cannot know more</td>
+</tr>
+<tr>
+<td><code>429</code>, rate limit</td>
+<td>yes</td>
+<td>no</td>
+<td>We were too fast. The model is fine</td>
+</tr>
+<tr>
+<td><code>429</code>, spend cap</td>
+<td><strong>no</strong></td>
+<td>no</td>
+<td>True for every Claude model until next month</td>
+</tr>
+<tr>
+<td><code>400</code>, wrong request</td>
+<td>no</td>
+<td>no</td>
+<td>Our mistake</td>
+</tr>
+<tr>
+<td><code>401</code>, <code>403</code></td>
+<td>no</td>
+<td>no</td>
+<td>Our key</td>
+</tr>
+<tr>
+<td><code>stop_reason: "refusal"</code></td>
+<td>no</td>
+<td>no</td>
+<td>This is an answer, with status <code>200</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The codes are described in the <a href="https://platform.claude.com/docs/en/api/errors">error documentation</a>. <a href="https://platform.claude.com/docs/en/api/rate-limits">Rate limits</a> are counted per model, or per group of models. That is why another model can help after a <code>429</code>. The same page describes the monthly spend cap. When your organization reaches it, each request gets a <code>429</code> until the first day of the next month, 00:00 UTC. A limit that you have set yourself gives a <code>400</code>.</p>
+<p>For refusals, the API has <a href="https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback">its own fallback on the server</a>. It is meant for refusals and does not help in an outage. We leave refusals to F3: a person looks.</p>
+<h3>Worked example</h3>
+<p>The first model is asked, and its answer decides:</p>
+<figure class="code"><figcaption><span>Three failures, three results</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>529, 529        claude-opus-5-6 answers
+400             stop. "Something is wrong on our side."
+429 spend cap   stop. "Something is wrong on our side."</code></pre></figure>
+<p>The two <code>529</code> in the first line are one call. The SDK repeats once by itself before the gateway hears of a failure.</p>
+<h3>In production</h3>
+<p><strong>Repeats multiply.</strong> The SDK repeats <a href="https://platform.claude.com/docs/en/api/errors">twice by default</a>, so one call is up to three attempts. With three models, that makes nine. We set <code>max_retries=1</code>: one repeat catches a short hiccup, and after that the next model is quicker than more waiting. With <code>max_retries=0</code>, each hiccup would move a ticket to a model that costs twice as much.</p>
+<p><strong>Time adds up as well.</strong> The app stops each request after 90 seconds. With 60 seconds for each attempt, the time would be over before the second model has a chance. Our gateway gives each model 40 seconds, including its repeat. Two silent models leave 10 seconds for the third, and that is often too short for a small machine.</p>
+<p><strong>A sudden move can fail too.</strong> The documentation on rate limits also asks you to <a href="https://platform.claude.com/docs/en/api/rate-limits">move heavy traffic between models gradually</a>, because a steep increase can cause a <code>429</code>. In an outage, you cannot choose. Find out before how much the second model allows you.</p>
+<h3>Check yourself</h3>
+<details><summary>A request is too long for the model and gets a 400. Should the gateway try a model with a larger window?</summary><div><p>Not on its own. The gateway cannot tell from the status whether the length or something else is wrong. If you know that long requests occur, choose the model before the call, by the length. That is a rule for the route and no fallback.</p></div></details>
+<details><summary>Why does a 429 for the rate limit lead to another model, but not count as a failure of the first?</summary><div><p>The model works. It has answered other requests in the same minute, and only our quota is used up for the moment. If it counted, a short peak would close the way to a healthy model for 30 seconds, and all traffic would move to the dearer one.</p></div></details></section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. The circuit breaker</h2>
+<h3>The idea</h3>
+<p>During an outage, asking the sick model has two costs. Each ticket waits for the failure, and the model gets even more requests while it tries to recover. A circuit breaker remembers the last results. After several failures in a row, it stops asking for a while.</p>
+<p><strong>Think of the fuse in your home.</strong> When something is wrong, it cuts the power. You do not try the kettle every second to find out if it works again.</p>
+<p>It has <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker">three states</a>:</p>
+<ul>
+<li><strong>Closed:</strong> requests pass. This is the normal state, like a closed electric circuit.</li>
+<li><strong>Open:</strong> requests do not pass, and nobody waits.</li>
+<li><strong>Half-open:</strong> the pause is over, and a few requests may test the service. We allow one.</li>
+</ul>
+<h3>Step by step</h3>
+<ol>
+<li>Count failures that come one after another. A success sets the count to zero.</li>
+<li>At five failures, open the breaker for 30 seconds.</li>
+<li>After 30 seconds, let <strong>one</strong> request through. The others still go to the second model.</li>
+<li>If it succeeds, close the breaker. If it fails, wait another 30 seconds.</li>
+</ol>
+<p>Step 3 is often forgotten. If all requests may pass after 30 seconds, a hundred waiting tickets hit a model that has just recovered.</p>
+<h3>Worked example</h3>
+<p>Try it. Start with the first setting and read the rows for tickets 7 to 16. Then switch the breaker off. Then let Sonnet not answer at all.</p>
+<style>
+#gateway-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#gateway-lab .rows { max-height: none; }
+#gateway-lab .rows li { display: grid; grid-template-columns: 4rem minmax(0, 1fr) 5rem; gap: var(--space-sm); padding: var(--space-2xs) var(--space-xs); }
+#gateway-lab .rows span { min-width: 0; overflow-wrap: anywhere; }
+#gateway-lab li.head { color: var(--color-muted); }
+#gateway-lab li.fail b { color: var(--color-accent); }
+</style>
+<div class="lab" id="gateway-lab">
+  <div class="controls">
+    <label>What happens to Sonnet at ticket 3? <select data-k="trouble"><option value="529">Overloaded, status 529</option><option value="hang">It does not answer</option><option value="429">Our rate limit is reached, 429</option><option value="spent">Our monthly spend cap is reached, 429</option><option value="400">Our request is wrong, 400</option></select></label>
+    <label>Is Opus down too? <select data-k="both"><option value="no">No</option><option value="yes">Yes, the same way</option></select></label>
+    <label>Circuit breaker? <select data-k="breaker"><option value="yes">Yes: 5 failures, then 30 seconds</option><option value="no">No</option></select></label>
+    <label>Has this tenant approved Ollama? <select data-k="local"><option value="no">No</option><option value="yes">Yes</option></select></label>
+  </div>
+  <p class="said" aria-live="polite"></p>
+  <ul class="rows"></ul>
+  <p>The trouble lasts from ticket 3 to ticket 14. One ticket comes after the other, with 5 seconds between them. The times are assumptions: 2 seconds for an answer from Claude, 6 for one from Ollama, 0.5 for a refusal with one repeat, and 40 until we give up a silent model.</p>
+</div>
+
+<p>Three things to find in it:</p>
+<ul>
+<li>With a <code>529</code>, the breaker saves half of the failed requests, but little time. If the model does not answer at all, it saves 40 seconds for each ticket.</li>
+<li>For a rate limit, the breaker changes nothing. That is intended.</li>
+<li>With both models down and no approval for Ollama, more tickets wait <strong>with</strong> the breaker than without. The models are back at ticket 15, and the breaker finds out only after its pause. This is the price. The tickets are in the queue and not lost.</li>
+</ul>
+<h3>In production</h3>
+<ul>
+<li><strong>Five and 30 seconds are a start.</strong> Little traffic needs a lower number. If a service usually needs minutes to recover, take a longer pause.</li>
+<li><strong>Each process has its own breaker.</strong> With ten workers, there are ten counts and ten tests. For most systems that is good enough. A shared breaker needs a shared store, and this store can fail too.</li>
+<li><strong>An opened breaker is news.</strong> Log each change of the state, and set an alarm on it.</li>
+<li><strong>Counting in a row misses something.</strong> If every second request fails, the count never reaches five. You solve this in the <a href="#lab">challenge</a>.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>The test request never reports a result, because its customer closes the browser. What happens?</summary><div><p>Our breaker moves the time for the next test forward when it lets the test through. If no result comes, another request may test 30 seconds later. An implementation with a flag "test is running" would need extra care. If nobody clears the flag, the model stays locked out for ever.</p></div></details>
+<details><summary>Why is one breaker for all Claude models a bad idea?</summary><div><p>An overload often concerns one model. With a common breaker, failures of Sonnet would also close the way to Opus, which is healthy. The fallback would then have nobody to ask. One breaker for each model is the simplest rule that works.</p></div></details></section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. A fallback that everybody can see</h2>
+<h3>The idea</h3>
+<p>A different model means a different price, different speed and different answers. If this happens in silence, you find out from the bill or from complaints. So each answer needs three facts: which model gave it, instead of which one, and why.</p>
+<p><strong>Think of a substitute teacher.</strong> The lesson takes place, and that is good. But the school writes it down, and the parents learn who was there.</p>
+<h3>Step by step</h3>
+<ol>
+<li><strong>Log</strong> each fallback with the reasons for all models that were skipped.</li>
+<li><strong>Write</strong> the model and the reason into the span of the trace.</li>
+<li><strong>Calculate the cost</strong> with the model in the answer, <code>msg.model</code>, and not with the constant in your code.</li>
+<li><strong>Stay with one model inside a tool loop.</strong> Fall back at the beginning of a loop, and not between a tool call and its result.</li>
+<li><strong>Never start a stream again</strong> after its first word. Somebody has already read it.</li>
+</ol>
+<h3>Worked example</h3>
+<figure class="code"><figcaption><span>One ticket while Sonnet is down</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>gateway fallback to=claude-opus-5-6 because=['claude-sonnet-5-6: 529']
+claude request_id=req_mock_0033 model=claude-opus-5-6 ... cost=$0.004084 seconds=0.5</code></pre></figure>
+<p>The same ticket costs <code>$0.002042</code> with Sonnet. <a href="https://platform.claude.com/docs/en/about-claude/pricing">Opus 5.6 costs</a> 4 dollars for a million input tokens and 20 for output, and Sonnet 5.6 costs 2 and 10. So this fallback doubles the price. A program that calculates with a fixed model would have reported <code>$0.002042</code>.</p>
+<h3>In production</h3>
+<p><strong>Why the loop stays on its model.</strong> The API accepts a change. But <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking">thinking blocks belong to a model</a>. If the new model cannot read them, the API leaves them out without an error. Opus 5.6 can read those of Sonnet 5.6, and Sonnet 5.6 cannot read those of Opus 5.6. For the documentation, a <a href="https://platform.claude.com/docs/en/build-with-claude/thinking/reference/tool-use">tool loop is one turn</a>, and changing in the middle loses its plan. The <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">prompt cache</a> belongs to one model too, so the whole prompt is paid for again. If the model fails in the middle of a loop, our loop ends and the job is tried again later. The idempotency key of I2 makes sure that a refund is not paid twice.</p>
+<p><strong>The second model needs its own check.</strong> Prompts are tuned for one model. Step 7 of the lab has a small drill for it, and module E4 brings a real evaluation.</p>
+<p><strong>Data rules differ between models as well.</strong> <a href="https://platform.claude.com/docs/en/models/opus-5-6/overview">Opus 5.6 requires that Anthropic may keep the data for 30 days</a>. An organization with zero data retention gets a <code>400</code> unless Anthropic has allowed it. Then this fallback fails exactly on the day you need it.</p>
+<h3>Check yourself</h3>
+<details><summary>Your fallback model answers with 400, while the first one was overloaded. Which error should the caller see?</summary><div><p>The first one, <code>529</code>. It is temporary, and the queue will try again later. If the caller sees the <code>400</code>, the job counts as "our mistake" and is given up, although it would work in ten minutes. The log needs both reasons, since the <code>400</code> shows that the fallback itself is broken.</p></div></details>
+<details><summary>Why does the cost belong to msg.model and not to the model in the request?</summary><div><p>The gateway changes the model after the request was built. The answer names the one that did the work. It also protects you from another trap: a price table that lacks the second model fails in the middle of an outage. Our gateway checks all prices when it starts.</p></div></details></section>
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Check the money before the call</h2>
+<h3>The idea</h3>
+<p>After a call, you know its exact cost. But then the money is gone. If you check only "how much have we spent so far?", 50 calls at the same time all see the same small number, and all of them pass.</p>
+<p>The solution is a reservation. Before the call, we write down the most that it can cost. After it, we replace this with the real cost.</p>
+<p><strong>Think of a hotel.</strong> It blocks an amount on your card when you arrive. When you leave, you pay the real bill, and the rest is released.</p>
+<h3>Step by step</h3>
+<ol>
+<li><strong>Estimate the most.</strong> The answer has an exact upper limit, <code>max_tokens</code>. For the prompt, we take one token for three bytes of text, which is usually too high, and the price for writing it to the cache.</li>
+<li><strong>Check and reserve in one step.</strong> One SQL statement adds the row only if the sum stays within the limit.</li>
+<li><strong>Call.</strong></li>
+<li><strong>Settle</strong> the row with the real cost. A clear refusal such as <code>529</code> is settled with 0.</li>
+<li><strong>After a timeout, leave the reservation.</strong> The model may have worked, and we may be paying for an answer that we never saw.</li>
+</ol>
+<h3>Worked example</h3>
+<p>A ticket for triage has about 390 input tokens and may have 4,096 output tokens.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Sonnet 5.6</th>
+<th>Opus 5.6</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reserved before the call</td>
+<td>about $0.042</td>
+<td>about $0.083</td>
+</tr>
+<tr>
+<td>Settled after it</td>
+<td>$0.002042</td>
+<td>$0.004084</td>
+</tr>
+</tbody>
+</table></div>
+<p>The reservation is 20 times the real cost. With a limit of 5 cents for a day, five tickets pass. For the sixth, $0.0102 are spent and $0.0417 would be needed, and that is over the limit. With 5 dollars, you do not notice the difference, unless a hundred calls run at once.</p>
+<h3>In production</h3>
+<ul>
+<li><strong>A smaller <code>max_tokens</code> makes the reservation smaller.</strong> Do not set it too low, because an answer that is cut off is paid for and useless.</li>
+<li><strong>This is a guess for the prompt.</strong> The <a href="https://platform.claude.com/docs/en/build-with-claude/token-counting">token counting</a> endpoint gives a better number and needs one more request.</li>
+<li><strong>We found no sentence in the documentation about whether failed requests are billed.</strong> Our ledger assumes that a request with an error status costs nothing. Compare the ledger with the cost report in the Console once a month.</li>
+<li><strong>Keep the limit in the Console too.</strong> It protects you from mistakes in your own gateway, and from programs that go around it.</li>
+<li><strong>Decide what happens at the limit.</strong> For us, it stops the ticket, and a person looks. Warn at 80 percent, so that somebody can act before it stops.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>The app and the worker are two processes. Why is a sum in a Python variable not enough?</summary><div><p>Each process would have its own sum, and each could spend the whole limit. After a restart, the sum would be 0. The table in SQLite is shared by both, as long as they run on the same machine. With several machines, you need a database on a server.</p></div></details>
+<details><summary>A provider hangs for an hour, and every call ends with a timeout. What happens to the limit?</summary><div><p>Each timeout leaves its reservation, about 4 cents for Sonnet and 8 for Opus. The breaker helps here: after five failures, only one request in 30 seconds gets through. Otherwise the reservations would use up the limit although no answer came. You will see this in <a href="#lab">Break it on purpose</a>.</p></div></details></section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. Another provider, if the contract allows it</h2>
+<h3>The idea</h3>
+<p>A second Claude model does not help if the whole API cannot be reached. For that, you need another provider. The technical part is an adapter, as in I7: another request, another answer, other errors. The harder part is permission. A ticket contains personal data, and the contract with the customer says who may process it.</p>
+<p><strong>Think of a house key.</strong> Your neighbour is nearby and helpful. A tradesman to whom you gave your key still may not hand it to the neighbour without asking you.</p>
+<h3>Step by step</h3>
+<ol>
+<li><strong>Write down for each tenant which providers are approved.</strong> This list is in code or configuration that people review.</li>
+<li><strong>Take the tenant from your own trusted setting,</strong> and never from the ticket, the request or the model.</li>
+<li><strong>Check before each request.</strong> If a provider is missing from the list, skip it, even if nobody else is left.</li>
+<li><strong>If nobody is left, let the work wait.</strong> The queue from I4 does that already.</li>
+<li><strong>Translate</strong> the request, the answer and the errors. Say no to what the second provider cannot do.</li>
+</ol>
+<h3>Worked example</h3>
+<p>The same ticket, the same outage of both Claude models, two tenants:</p>
+<figure class="code"><figcaption><span>demo_shop has approved only Claude</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>gateway found no model tenant=demo_shop because=['claude-sonnet-5-6: 529', 'claude-opus-5-6: 529', 'ollama/gemma4:e2b: not approved']
+The assistant is busy. Please try again in a minute.</code></pre></figure>
+<figure class="code"><figcaption><span>second_shop has approved our own machine too</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>gateway fallback to=ollama/gemma4:e2b because=['claude-sonnet-5-6: 529', 'claude-opus-5-6: 529']
+{"category": "billing", "priority": 3, "order_id": "ord_0001", ...}</code></pre></figure>
+<p>The second answer has priority 3, and Claude says 2. In our mock, we built this in on purpose. A small model is often weaker, and the drill has to show you by how much.</p>
+<p><a href="https://docs.ollama.com/api/chat">Ollama</a> runs open models on your own computer. Four details would break a simple adapter:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Detail</th>
+<th>What happens otherwise</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stream</code> is <code>true</code> by default</td>
+<td>You get many JSON lines instead of one object</td>
+</tr>
+<tr>
+<td>The context is <a href="https://docs.ollama.com/faq">4,096 tokens by default</a></td>
+<td>A long prompt is cut without an error</td>
+</tr>
+<tr>
+<td>The schema goes into <code>format</code>, and <a href="https://docs.ollama.com/capabilities/structured-outputs">the documentation advises</a> to show it in the prompt too</td>
+<td>You get prose instead of JSON</td>
+</tr>
+<tr>
+<td>Names that end in <code>cloud</code> <a href="https://docs.ollama.com/cloud">run on the servers of Ollama</a></td>
+<td>The data leaves your machine although the provider is still called "ollama"</td>
+</tr>
+</tbody>
+</table></div>
+<h3>In production</h3>
+<ul>
+<li><strong>Our own machine is a provider like any other.</strong> It needs approval too, because the answers have another quality.</li>
+<li><strong>Not everything can move.</strong> Our adapter handles text and JSON. It refuses tools, files and streams. The refund agent waits for Claude, since a weak model should not move money.</li>
+<li><strong>Claude on a cloud platform</strong> such as Amazon Bedrock or Google Cloud is another option for the second provider. The models are the same, and you need a separate contract, login and test.</li>
+<li><strong>Build or buy?</strong> Products such as <a href="https://docs.litellm.ai/">LiteLLM</a> offer routing, keys and budgets for many providers. They save work if many teams and providers are involved. They also become a new part that can fail and that sees all your data. For one app and two providers, a few hundred lines of your own are enough. In both cases, the contract list and the choice of the model stay yours.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>A manager says: &quot;It is an emergency, send the tickets to the other provider for one hour.&quot; What do you answer?</summary><div><p>That only the customer can approve this. An hour is enough to break the contract, and data that was sent cannot be called back. The tickets are in the queue, and the customers can be told that answers take longer. After the incident, ask the customer for approval of a second provider in advance.</p></div></details>
+<details><summary>Why does the tenant not come from the request, for example from a header?</summary><div><p>Whoever sends the request could choose the rules. A header <code>X-Tenant: second_shop</code> would open the way to another provider. The tenant must follow from something that we have checked ourselves. Until E3, this is a setting of the program. In E3, it comes from the verified login.</p></div></details></section>
+<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<p><code>gateway.py</code> is the door. <code>spend.py</code> keeps the ledger, <code>tenants.py</code> holds the contracts, and <code>local_model.py</code> translates for Ollama. Three programs help you to test: <code>mock_ollama.py</code>, <code>outage.py</code> and <code>drill.py</code>.</p>
+<p>The gateway has <code>messages.create()</code> and <code>messages.stream()</code> like the client of the SDK. Almost all existing code therefore stays as it is. It gets a gateway where it had a client before.</p>
+<h3>Temporary or not</h3>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">SPENT</span> <span class="o">=</span> <span class="p">(</span><span class="n">anthropic</span><span class="o">.</span><span class="n">EnforcedSpendLimitReachedError</span><span class="p">,</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">ContractSpendLimitReachedError</span><span class="p">)</span>
+<span class="n">EXPECTED</span> <span class="o">=</span> <span class="p">(</span><span class="n">anthropic</span><span class="o">.</span><span class="n">APIError</span><span class="p">,</span> <span class="n">httpx2</span><span class="o">.</span><span class="n">TransportError</span><span class="p">,</span> <span class="ne">TimeoutError</span><span class="p">,</span> <span class="n">spend</span><span class="o">.</span><span class="n">OverBudget</span><span class="p">,</span> <span class="n">ProviderDown</span><span class="p">,</span> <span class="n">CannotDo</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">temporary</span><span class="p">(</span><span class="n">e</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""May another model do better? Not if the request is wrong, the key is wrong or the money is gone."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">SPENT</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span>  <span class="c1"># a 429 that is true for every Claude model, until next month</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIStatusError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">e</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">429</span> <span class="ow">or</span> <span class="n">e</span><span class="o">.</span><span class="n">status_code</span> <span class="o">&gt;=</span> <span class="mi">500</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="n">anthropic</span><span class="o">.</span><span class="n">APIConnectionError</span><span class="p">,</span> <span class="n">httpx2</span><span class="o">.</span><span class="n">TransportError</span><span class="p">,</span> <span class="ne">TimeoutError</span><span class="p">,</span> <span class="n">ProviderDown</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">healthy</span><span class="p">(</span><span class="n">e</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Does the model itself work? A 429 or 400 is an answer, and says nothing bad about the model."""</span>
+    <span class="k">return</span> <span class="ow">not</span> <span class="n">temporary</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">RateLimitError</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">why</span><span class="p">(</span><span class="n">e</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""For the log and the trace. Our own exceptions have safe texts. Others may quote the customer."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="n">ProviderDown</span><span class="p">,</span> <span class="n">CannotDo</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="s2">"status_code"</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span></code></pre></figure>
+<p><code>SPENT</code> comes first, because these errors are also <code>APIStatusError</code> with the status <code>429</code>. <code>why</code> never writes the text of a foreign exception into the log, since it could quote the customer.</p>
+<p><strong>What breaks if you change it:</strong> with <code>except Exception</code>, a programming error in your own code would look like an outage and be sent to three models.</p>
+<h3>The breaker</h3>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Breaker</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Closed: everything passes. Open: nothing passes. After the cooldown, one request at a time may test the model."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">threshold</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span> <span class="n">cooldown</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">30</span><span class="p">,</span> <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooldown</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span> <span class="o">=</span> <span class="n">threshold</span><span class="p">,</span> <span class="n">cooldown</span><span class="p">,</span> <span class="n">clock</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">failures</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># one after another</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">open_until</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># None: the breaker is closed</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">allow</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">open_until</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">open_until</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">open_until</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooldown</span>  <span class="c1"># this request is the test. The others wait for its result</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ok</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">ok</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">failures</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">open_until</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="kc">None</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">failures</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">failures</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">open_until</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooldown</span></code></pre></figure>
+<p>There is no variable for "half-open". <code>allow</code> moves <code>open_until</code> forward when it lets the test through, and that alone keeps the others waiting. The clock is a parameter, which lets the tests jump 30 seconds ahead.</p>
+<p><strong>What breaks if you change it:</strong> if <code>allow</code> returns <code>True</code> without moving the time, all requests pass after the pause.</p>
+<h3>One model after the other</h3>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">first</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">send</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">Awaitable</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Ask one model after the other. Gives the first answer, and the row with its reservation."""</span>
+    <span class="k">if</span> <span class="n">body</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">breakers</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">body</span><span class="p">[</span><span class="s1">'model'</span><span class="p">]</span><span class="si">}</span><span class="s2"> is not in the route"</span><span class="p">)</span>
+    <span class="n">models</span> <span class="o">=</span> <span class="p">[</span><span class="n">body</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">in_tool_loop</span><span class="p">(</span><span class="n">body</span><span class="p">):</span>  <span class="c1"># in the middle of a loop, the model stays</span>
+        <span class="n">models</span> <span class="o">+=</span> <span class="p">[</span><span class="n">model</span> <span class="k">for</span> <span class="n">model</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">route</span> <span class="k">if</span> <span class="n">model</span> <span class="o">!=</span> <span class="n">body</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]]</span>
+    <span class="n">trouble</span><span class="p">,</span> <span class="n">error</span> <span class="o">=</span> <span class="p">[],</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">models</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">provider_of</span><span class="p">(</span><span class="n">model</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">tenant</span><span class="o">.</span><span class="n">approved</span><span class="p">:</span>
+            <span class="n">trouble</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: not approved"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">breakers</span><span class="p">[</span><span class="n">model</span><span class="p">]</span><span class="o">.</span><span class="n">allow</span><span class="p">():</span>
+            <span class="n">trouble</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: breaker open"</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">answer</span><span class="p">,</span> <span class="n">row</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">one</span><span class="p">({</span><span class="o">**</span><span class="n">body</span><span class="p">,</span> <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">},</span> <span class="n">send</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">EXPECTED</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">spend</span><span class="o">.</span><span class="n">OverBudget</span><span class="p">):</span>
+                <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"gateway limit </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">e</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">trouble</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">temporary</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
+                <span class="k">raise</span>  <span class="c1"># our own mistake. Another model would say the same</span>
+            <span class="n">trouble</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">why</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">temporary</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
+                <span class="n">error</span> <span class="o">=</span> <span class="n">error</span> <span class="ow">or</span> <span class="n">e</span>  <span class="c1"># a broken fallback must not hide that the first failure will pass</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">trouble</span><span class="p">:</span>  <span class="c1"># never fall back in silence</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"gateway fallback to=</span><span class="si">%s</span><span class="s2"> because=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">trouble</span><span class="p">)</span>
+            <span class="n">note</span><span class="p">({</span><span class="s2">"resolvedesk.fallback"</span><span class="p">:</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">trouble</span><span class="p">)})</span>
+        <span class="k">return</span> <span class="n">answer</span><span class="p">,</span> <span class="n">row</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"gateway found no model tenant=</span><span class="si">%s</span><span class="s2"> because=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tenant</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">trouble</span><span class="p">)</span>
+    <span class="n">note</span><span class="p">({</span><span class="s2">"resolvedesk.fallback"</span><span class="p">:</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">trouble</span><span class="p">)})</span>
+    <span class="k">raise</span> <span class="n">error</span> <span class="ow">or</span> <span class="n">Unavailable</span><span class="p">(</span><span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">trouble</span><span class="p">))</span></code></pre></figure>
+<p><code>trouble</code> collects one reason for each model that was skipped. <code>error</code> keeps the first temporary failure. An error that is not temporary stops everything only if it comes from the first model that was asked. If it comes later, the fallback is broken, and the first failure is still the important one.</p>
+<p><strong>What breaks if you change it:</strong> if you raise <code>e</code> in the last line and not <code>error</code>, an overload becomes "our mistake", and the queue gives up jobs. You will try this in the lab.</p>
+<h3>Reserve, ask, report</h3>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">one</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">send</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">dict</span><span class="p">],</span> <span class="n">Awaitable</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Reserve the money, ask one model, and tell the breaker."""</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">body</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">spend</span><span class="o">.</span><span class="n">reserve</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">db</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tenant</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">most</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">body</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">tenant</span><span class="o">.</span><span class="n">dollars_a_day</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout</span><span class="p">(</span><span class="n">MODEL_SECONDS</span><span class="p">):</span>
+            <span class="n">answer</span> <span class="o">=</span> <span class="k">await</span> <span class="n">send</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">EXPECTED</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">CannotDo</span><span class="p">):</span>  <span class="c1"># then nobody asked the model</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">healthy</span><span class="p">(</span><span class="n">e</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="p">(</span><span class="n">anthropic</span><span class="o">.</span><span class="n">APIStatusError</span><span class="p">,</span> <span class="n">ProviderDown</span><span class="p">,</span> <span class="n">CannotDo</span><span class="p">))</span> <span class="ow">or</span> <span class="n">never_arrived</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
+            <span class="n">spend</span><span class="o">.</span><span class="n">settle</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">db</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>  <span class="c1"># refused, so not paid. After a timeout, we cannot know</span>
+        <span class="k">raise</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">answer</span><span class="p">,</span> <span class="n">row</span></code></pre></figure>
+<p>The order matters. First the money, then the request, then the breaker, then the ledger. <code>asyncio.timeout</code> limits the time for one model together with its repeat.</p>
+<h3>The most that a call can cost</h3>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">most</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The most that this request can cost. The guess for the prompt is rough, the limit for the answer is exact."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">body</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tools"</span><span class="p">),</span> <span class="n">body</span><span class="p">[</span><span class="s2">"system"</span><span class="p">],</span> <span class="n">body</span><span class="p">[</span><span class="s2">"messages"</span><span class="p">]],</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                      <span class="n">default</span><span class="o">=</span><span class="k">lambda</span> <span class="n">block</span><span class="p">:</span> <span class="n">block</span><span class="o">.</span><span class="n">model_dump</span><span class="p">())</span>
+    <span class="n">text</span><span class="p">,</span> <span class="n">files</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">subn</span><span class="p">(</span><span class="sa">r</span><span class="s1">'"data": "[^"]{100,}"'</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>  <span class="c1"># pictures are not paid by the letter</span>
+    <span class="n">tokens</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span> <span class="o">//</span> <span class="mi">3</span> <span class="o">+</span> <span class="n">files</span> <span class="o">*</span> <span class="mi">15_000</span>
+    <span class="k">return</span> <span class="n">price</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">body</span><span class="p">[</span><span class="s2">"max_tokens"</span><span class="p">],</span> <span class="n">written</span><span class="o">=</span><span class="n">tokens</span><span class="p">)</span>  <span class="c1"># as if all of it was written to the cache</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">never_arrived</span><span class="p">(</span><span class="n">e</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">__cause__</span><span class="p">,</span> <span class="n">httpx2</span><span class="o">.</span><span class="n">ConnectError</span><span class="p">)</span></code></pre></figure>
+<p>The regular expression removes the long text of pictures and PDFs. A picture with 6 MB has 8 million letters in base64, and it does not cost 8 million tokens. We count 15,000 for each file. For a long PDF this is too low, and <code>settle</code> corrects it afterwards.</p>
+<h3>The public side</h3>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">body</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">provider_of</span><span class="p">(</span><span class="n">body</span><span class="p">[</span><span class="s2">"model"</span><span class="p">])</span> <span class="o">==</span> <span class="s2">"ollama"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="k">await</span> <span class="n">ask_local</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">local</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">message</span><span class="p">(</span><span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">))</span>  <span class="c1"># a web page instead of JSON is a failure</span>
+
+    <span class="n">msg</span><span class="p">,</span> <span class="n">row</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">settle</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">msg</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">msg</span>
+
+<span class="nd">@asynccontextmanager</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stream</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">body</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="n">AsyncMessageStream</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Falls back only until the stream begins. After that, somebody has already read the first words."""</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">AsyncExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">stack</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncMessageStream</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">provider_of</span><span class="p">(</span><span class="n">body</span><span class="p">[</span><span class="s2">"model"</span><span class="p">])</span> <span class="o">==</span> <span class="s2">"ollama"</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">CannotDo</span><span class="p">(</span><span class="s2">"no streams"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="k">await</span> <span class="n">stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">stream</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">))</span>
+
+        <span class="n">stream</span><span class="p">,</span> <span class="n">row</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">first</span><span class="p">(</span><span class="n">body</span><span class="p">,</span> <span class="n">send</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">stream</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="n">msg</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">_current_snapshot_or_none</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">msg</span> <span class="ow">and</span> <span class="n">msg</span><span class="o">.</span><span class="n">stop_reason</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">settle</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">msg</span><span class="p">)</span></code></pre></figure>
+<p>A stream can move to another model only until it begins. After that, a failure reaches the reader as in F5. If the reader leaves early, no final usage arrives, and the reservation stays.</p>
+<figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@asynccontextmanager</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">connect</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="n">Gateway</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""For every program that talks to a model. max_retries=1: one repeat for a hiccup, then the next model."""</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="p">(</span><span class="n">AsyncAnthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="n">MODEL_SECONDS</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">middleware</span><span class="o">=</span><span class="p">[</span><span class="n">guard_claude</span><span class="p">])</span> <span class="k">as</span> <span class="n">client</span><span class="p">,</span>
+                <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">(</span><span class="n">base_url</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"OLLAMA_URL"</span><span class="p">,</span> <span class="s2">"http://127.0.0.1:11434"</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">MODEL_SECONDS</span><span class="p">)</span> <span class="k">as</span> <span class="n">local</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">spend</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">Gateway</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">local</span><span class="p">,</span> <span class="n">db</span><span class="p">,</span> <span class="n">tenants</span><span class="o">.</span><span class="n">current</span><span class="p">())</span></code></pre></figure>
+<p>All programs use <code>connect()</code>. It is the only place that builds a client and sets its time and repeats.</p>
+<h3>The ledger</h3>
+<figure class="code"><figcaption><span>solution/spend.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">RESERVE</span> <span class="o">=</span> <span class="s2">"""INSERT INTO spend (tenant, day, model, dollars)</span>
+<span class="s2">SELECT :tenant, :day, :model, :most</span>
+<span class="s2">WHERE (SELECT coalesce(sum(dollars), 0) FROM spend WHERE tenant = :tenant AND day = :day) + :most &lt;= :limit"""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">reserve</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">tenant</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">most</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Take the most that this call can cost, or raise. One statement, so two programs cannot both take the last dollar."""</span>
+    <span class="k">with</span> <span class="n">db</span><span class="p">:</span>
+        <span class="n">row</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">RESERVE</span><span class="p">,</span> <span class="p">{</span><span class="s2">"tenant"</span><span class="p">:</span> <span class="n">tenant</span><span class="p">,</span> <span class="s2">"day"</span><span class="p">:</span> <span class="n">today</span><span class="p">(),</span> <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span> <span class="s2">"most"</span><span class="p">:</span> <span class="n">most</span><span class="p">,</span> <span class="s2">"limit"</span><span class="p">:</span> <span class="n">limit</span><span class="p">})</span>
+    <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">rowcount</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">OverBudget</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tenant</span><span class="si">}</span><span class="s2">: $</span><span class="si">{</span><span class="n">most</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> more would go over $</span><span class="si">{</span><span class="n">limit</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> for today"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">row</span><span class="o">.</span><span class="n">lastrowid</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">settle</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">dollars</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Now we know the cost. A row that nobody settles keeps its full amount."""</span>
+    <span class="k">with</span> <span class="n">db</span><span class="p">:</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE spend SET dollars = ?, settled = 1 WHERE id = ?"</span><span class="p">,</span> <span class="p">(</span><span class="n">dollars</span><span class="p">,</span> <span class="n">row</span><span class="p">))</span></code></pre></figure>
+<p><code>INSERT ... SELECT ... WHERE</code> checks and writes in one statement. SQLite allows one writer at a time, so two programs cannot both take the last dollar.</p>
+<p><strong>What breaks if you change it:</strong> with a <code>SELECT</code> and an <code>INSERT</code> afterwards, another program can write between the two.</p>
+<h3>The contracts</h3>
+<figure class="code"><figcaption><span>solution/tenants.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="sd">"""Who our customers are, and what they have agreed to. It is code that people review, and never part of a request.</span>
+
+<span class="sd">Until module E3, one program works for one shop. The setting TENANT says for which one."""</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Tenant</span><span class="p">:</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">approved</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>  <span class="c1"># the companies and machines that may see this tenant's data. It is in the contract</span>
+    <span class="n">dollars_a_day</span><span class="p">:</span> <span class="nb">float</span>
+
+
+<span class="n">TENANTS</span> <span class="o">=</span> <span class="p">{</span><span class="n">tenant</span><span class="o">.</span><span class="n">name</span><span class="p">:</span> <span class="n">tenant</span> <span class="k">for</span> <span class="n">tenant</span> <span class="ow">in</span> <span class="p">(</span>
+    <span class="n">Tenant</span><span class="p">(</span><span class="s2">"demo_shop"</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"claude"</span><span class="p">}),</span> <span class="mf">5.00</span><span class="p">),</span>
+    <span class="n">Tenant</span><span class="p">(</span><span class="s2">"second_shop"</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"ollama"</span><span class="p">}),</span> <span class="mf">5.00</span><span class="p">),</span>
+<span class="p">)}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">current</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Tenant</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""An unknown name stops the program at the start. There is no default policy."""</span>
+    <span class="k">return</span> <span class="n">TENANTS</span><span class="p">[</span><span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"TENANT"</span><span class="p">,</span> <span class="s2">"demo_shop"</span><span class="p">)]</span></code></pre></figure>
+<p><code>frozenset</code> and <code>frozen=True</code> prevent that a request changes the policy by accident. An unknown name stops the program when it starts.</p>
+<h3>The adapter for Ollama</h3>
+<figure class="code"><figcaption><span>solution/local_model.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">text_only</span><span class="p">(</span><span class="n">message</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The text of one message. It may hold plain dicts, or blocks from the SDK. Thinking blocks stay behind."""</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">message</span><span class="p">[</span><span class="s2">"content"</span><span class="p">],</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">message</span><span class="p">[</span><span class="s2">"content"</span><span class="p">]</span>
+    <span class="n">blocks</span> <span class="o">=</span> <span class="p">[</span><span class="n">block</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">block</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">block</span><span class="o">.</span><span class="n">model_dump</span><span class="p">()</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">message</span><span class="p">[</span><span class="s2">"content"</span><span class="p">]]</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">block</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"text"</span><span class="p">,</span> <span class="s2">"thinking"</span><span class="p">)</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">blocks</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">CannotDo</span><span class="p">(</span><span class="s2">"only text"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">block</span><span class="p">[</span><span class="s2">"text"</span><span class="p">]</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">blocks</span> <span class="k">if</span> <span class="n">block</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"text"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">to_ollama</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">body</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tools"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">CannotDo</span><span class="p">(</span><span class="s2">"no tools"</span><span class="p">)</span>
+    <span class="n">system</span> <span class="o">=</span> <span class="n">body</span><span class="p">[</span><span class="s2">"system"</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">body</span><span class="p">[</span><span class="s2">"system"</span><span class="p">],</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">body</span><span class="p">[</span><span class="s2">"system"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"text"</span><span class="p">]</span>
+    <span class="n">schema</span> <span class="o">=</span> <span class="p">(</span><span class="n">body</span><span class="p">[</span><span class="s2">"output_config"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"format"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"schema"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">schema</span><span class="p">:</span>  <span class="c1"># the docs of Ollama advise to show the schema in the prompt too</span>
+        <span class="n">system</span> <span class="o">+=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">Answer with JSON that fits this schema:</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">schema</span><span class="p">)</span>
+    <span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"system"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">system</span><span class="p">},</span>
+                <span class="o">*</span><span class="p">({</span><span class="s2">"role"</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"role"</span><span class="p">],</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">text_only</span><span class="p">(</span><span class="n">m</span><span class="p">)}</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">body</span><span class="p">[</span><span class="s2">"messages"</span><span class="p">])]</span>
+    <span class="n">room</span> <span class="o">=</span> <span class="n">CONTEXT</span> <span class="o">-</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"content"</span><span class="p">]</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">messages</span><span class="p">)</span> <span class="o">//</span> <span class="mi">3</span>  <span class="c1"># a rough guess, rather too high</span>
+    <span class="k">if</span> <span class="n">room</span> <span class="o">&lt;</span> <span class="mi">500</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CannotDo</span><span class="p">(</span><span class="s2">"too long"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"ollama/"</span><span class="p">),</span> <span class="s2">"messages"</span><span class="p">:</span> <span class="n">messages</span><span class="p">,</span> <span class="s2">"stream"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"think"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"options"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"num_ctx"</span><span class="p">:</span> <span class="n">CONTEXT</span><span class="p">,</span> <span class="s2">"num_predict"</span><span class="p">:</span> <span class="nb">min</span><span class="p">(</span><span class="n">room</span><span class="p">,</span> <span class="n">body</span><span class="p">[</span><span class="s2">"max_tokens"</span><span class="p">])},</span>
+            <span class="o">**</span><span class="p">({</span><span class="s2">"format"</span><span class="p">:</span> <span class="n">schema</span><span class="p">}</span> <span class="k">if</span> <span class="n">schema</span> <span class="k">else</span> <span class="p">{})}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">to_message</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">answer</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+    <span class="n">msg</span> <span class="o">=</span> <span class="n">Message</span><span class="o">.</span><span class="n">model_validate</span><span class="p">({</span>
+        <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"msg_local"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"message"</span><span class="p">,</span> <span class="s2">"role"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span> <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">,</span>
+        <span class="s2">"content"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">answer</span><span class="p">[</span><span class="s2">"message"</span><span class="p">][</span><span class="s2">"content"</span><span class="p">]}],</span>
+        <span class="s2">"stop_reason"</span><span class="p">:</span> <span class="n">STOPS</span><span class="p">[</span><span class="n">answer</span><span class="p">[</span><span class="s2">"done_reason"</span><span class="p">]],</span> <span class="s2">"stop_sequence"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>  <span class="c1"># any other reason is a failure</span>
+        <span class="s2">"usage"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"input_tokens"</span><span class="p">:</span> <span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"prompt_eval_count"</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="s2">"output_tokens"</span><span class="p">:</span> <span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"eval_count"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)}})</span>
+    <span class="n">msg</span><span class="o">.</span><span class="n">_request_id</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">msg</span></code></pre></figure>
+<p><code>to_message</code> builds a real <code>Message</code> of the SDK. The rest of ResolveDesk checks <code>stop_reason</code>, reads the text and counts tokens as always. An unknown <code>done_reason</code> is a failure and not "probably fine".</p>
+<figure class="code"><figcaption><span>solution/local_model.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ask_local</span><span class="p">(</span><span class="n">http</span><span class="p">:</span> <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""body is a request for Claude, with one of our names for a local model."""</span>
+    <span class="n">model</span> <span class="o">=</span> <span class="n">body</span><span class="p">[</span><span class="s2">"model"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">model</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"cloud"</span><span class="p">):</span>  <span class="c1"># such as gemma4:31b-cloud. Ollama would send the text to its own servers</span>
+        <span class="k">raise</span> <span class="n">CannotDo</span><span class="p">(</span><span class="s2">"not a local model"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">answer</span> <span class="o">=</span> <span class="k">await</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/api/chat"</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">to_ollama</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">body</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">answer</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">429</span> <span class="ow">or</span> <span class="n">answer</span><span class="o">.</span><span class="n">status_code</span> <span class="o">&gt;=</span> <span class="mi">500</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">ProviderDown</span><span class="p">(</span><span class="sa">f</span><span class="s2">"status </span><span class="si">{</span><span class="n">answer</span><span class="o">.</span><span class="n">status_code</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">answer</span><span class="o">.</span><span class="n">status_code</span> <span class="o">!=</span> <span class="mi">200</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">CannotDo</span><span class="p">(</span><span class="sa">f</span><span class="s2">"status </span><span class="si">{</span><span class="n">answer</span><span class="o">.</span><span class="n">status_code</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>  <span class="c1"># 404: nobody has pulled this model</span>
+        <span class="k">return</span> <span class="n">to_message</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">answer</span><span class="o">.</span><span class="n">json</span><span class="p">())</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">httpx</span><span class="o">.</span><span class="n">TransportError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProviderDown</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span></code></pre></figure>
+<p><code>404</code> means that nobody has pulled this model. This is our own mistake. Another attempt would not help, so it does not count for the breaker.</p>
+<h3>Small changes in the old files</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>first_call.py</code></td>
+<td><code>request(..., model=MODEL)</code>. Cost and span use <code>msg.model</code></td>
+</tr>
+<tr>
+<td><code>agent.py</code></td>
+<td>After each answer: <code>options["model"] = msg.model</code>. The loop stays on its model</td>
+</tr>
+<tr>
+<td><code>repair.py</code></td>
+<td>The statistics use the price of <code>msg.model</code></td>
+</tr>
+<tr>
+<td><code>app.py</code>, <code>worker.py</code></td>
+<td><code>gateway.connect()</code> in place of <code>AsyncAnthropic(...)</code>. <code>OverBudget</code> needs a person</td>
+</tr>
+<tr>
+<td><code>refund_job.py</code></td>
+<td>The tenant in the idempotency key comes from <code>tenants.py</code></td>
+</tr>
+<tr>
+<td><code>show_trace.py</code></td>
+<td>Shows <code>model=</code> and <code>instead_of=</code></td>
+</tr>
+<tr>
+<td><code>mock_claude.py</code></td>
+<td>A model can be down: <code>python mock_claude.py down claude-sonnet-5-6</code></td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
+<h3>Fall back for every exception</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">try</span><span class="p">:</span>
+    <span class="k">return</span> <span class="k">await</span> <span class="n">ask</span><span class="p">(</span><span class="n">SONNET</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span>
+<span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+    <span class="k">return</span> <span class="k">await</span> <span class="n">ask</span><span class="p">(</span><span class="n">OPUS</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span></code></pre></figure>
+<p>A <code>400</code> gets a second <code>400</code>, or worse: the dearer model accepts it, and nobody repairs the request. A typing error in your own code is hidden as well.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">except</span> <span class="n">EXPECTED</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">trouble</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">temporary</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
+        <span class="k">raise</span></code></pre></figure>
+<h3>Treat every 429 the same</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="n">e</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">429</span> <span class="ow">or</span> <span class="n">e</span><span class="o">.</span><span class="n">status_code</span> <span class="o">&gt;=</span> <span class="mi">500</span></code></pre></figure>
+<p>A spend cap also has the status <code>429</code>. It holds for all models until the next month.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="n">SPENT</span><span class="p">):</span>
+    <span class="k">return</span> <span class="kc">False</span></code></pre></figure>
+<h3>Fall back without a trace</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">answer</span> <span class="o">=</span> <span class="k">await</span> <span class="n">ask</span><span class="p">(</span><span class="n">OPUS</span><span class="p">,</span> <span class="n">body</span><span class="p">)</span>
+<span class="k">return</span> <span class="n">answer</span></code></pre></figure>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"gateway fallback to=</span><span class="si">%s</span><span class="s2"> because=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">trouble</span><span class="p">)</span>
+<span class="n">note</span><span class="p">({</span><span class="s2">"resolvedesk.fallback"</span><span class="p">:</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">trouble</span><span class="p">)})</span>
+<span class="k">return</span> <span class="n">answer</span><span class="p">,</span> <span class="n">row</span></code></pre></figure>
+<p>Without the note, cost and quality change, and nobody knows since when.</p>
+<h3>Let everybody test after the pause</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="n">clock</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">open_until</span></code></pre></figure>
+<p>After the pause, this is true for all waiting requests at the same moment.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="bp">self</span><span class="o">.</span><span class="n">open_until</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">cooldown</span>  <span class="c1"># this request is the test</span>
+<span class="k">return</span> <span class="kc">True</span></code></pre></figure>
+<h3>Check the budget and write it down later</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">spent_today</span><span class="p">(</span><span class="n">tenant</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">limit</span><span class="p">:</span>
+    <span class="n">msg</span> <span class="o">=</span> <span class="k">await</span> <span class="n">call</span><span class="p">()</span>
+    <span class="n">add</span><span class="p">(</span><span class="n">tenant</span><span class="p">,</span> <span class="n">cost</span><span class="p">(</span><span class="n">msg</span><span class="p">))</span></code></pre></figure>
+<p>While the first call is running, 49 others see the old sum.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">row</span> <span class="o">=</span> <span class="n">spend</span><span class="o">.</span><span class="n">reserve</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">tenant</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">most</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">body</span><span class="p">),</span> <span class="n">limit</span><span class="p">)</span>
+<span class="n">msg</span> <span class="o">=</span> <span class="k">await</span> <span class="n">call</span><span class="p">()</span>
+<span class="n">spend</span><span class="o">.</span><span class="n">settle</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">cost</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">usage</span><span class="p">))</span></code></pre></figure>
+<h3>Decide about data during the outage</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">providers</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"ollama"</span><span class="p">,</span> <span class="s2">"whoever-answers"</span><span class="p">]</span></code></pre></figure>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">provider_of</span><span class="p">(</span><span class="n">model</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">tenant</span><span class="o">.</span><span class="n">approved</span><span class="p">:</span>
+    <span class="n">trouble</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">: not approved"</span><span class="p">)</span>
+    <span class="k">continue</span></code></pre></figure>
+<p>The list of approved providers comes from the contract. It is the same on a good day and on a bad one.</p></section>
+<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
+<p>Answer aloud first, in about 60 seconds. Then compare.</p>
+<div class="qa"><h3>1. What is an LLM gateway, and why would you want one?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It is one place that all calls to a model pass through. It can be a module in my code or a separate service. Without it, each part of the system has its own client, its own retries and its own idea of what a call costs. With it, I decide in one place which model answers, what happens in an outage, how much each tenant may spend, and which provider may see which data. I also get one log line and one span for every call. In our project, it has the same two methods as the client of the SDK. Almost no other code had to change.</p><h4>Likely follow-up</h4><p><strong>What is the danger of a gateway?</strong> It is a single point of failure. A mistake in it hits every feature. So it stays small, has many tests with failures on purpose, and does not contain business rules. If it is a separate service, it needs several copies and its own monitoring.</p><h4>A weak answer</h4><p>&quot;It is a proxy that lets us switch to another vendor easily.&quot;</p><p>Switching is the smallest part. It leaves out budgets, permissions and visibility, which are the reasons companies pay for a gateway.</p></div></details></div>
+<div class="qa"><h3>2. When do you fall back to another model, and when not?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I ask whether another model could do better with the same request. For 529, other 5xx codes, connection errors and timeouts, the answer is yes. For a 429 because of the rate limit, it is also yes, since limits are counted per model or model group. For 400, 401 and 403, it is no, because the mistake is on our side. There is one trap. A spend cap also comes as 429, and it holds for all models of the organization until next month. The Python SDK has its own exception class for it. A refusal is an answer with status 200 and not an outage.</p><h4>Likely follow-up</h4><p><strong>What if the fallback itself returns a 400?</strong> Then two things are true: the first model has a temporary problem, and our fallback is broken. The caller gets the first error, because the job can be repeated later. The log gets both, and somebody repairs the fallback.</p><h4>A weak answer</h4><p>&quot;We catch any exception and try the next model.&quot;</p><p>Wrong requests are sent several times, programming errors look like outages, and nobody repairs the cause.</p></div></details></div>
+<div class="qa"><h3>3. Explain a circuit breaker with its three states.</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It protects us and the other service during an outage. Closed is the normal state, and requests pass. After some failures in a row, for example five, it opens. Now requests are not sent at all, so nobody waits for a failure that we can predict. After a pause, for example 30 seconds, it is half-open. One request may pass as a test. If it succeeds, the breaker closes. If it fails, the pause begins again. I keep one breaker for each model, since one can be overloaded while another works.</p><h4>Likely follow-up</h4><p><strong>Why only one test request?</strong> If all waiting requests may pass after the pause, a service that has just recovered gets the full load at once and may fail again. One request is enough to find out.</p><h4>A weak answer</h4><p>&quot;It retries with longer and longer pauses.&quot;</p><p>That is backoff. It concerns one request. A breaker remembers the results of all requests and stops new ones.</p></div></details></div>
+<div class="qa"><h3>4. Your SDK retries, your gateway falls back and your queue retries too. How do you keep this under control?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The numbers multiply, so each level gets one task. The SDK repeats once, for a short hiccup. The gateway goes to the next model, for an outage of one model. The queue repeats after minutes, for an outage of everything. Then I calculate the worst case: two attempts times two models are four requests for each call. I do the same with time. Our app has 90 seconds, so each model gets 40, including its repeat. With the default of the SDK, two repeats and a long timeout, the deadline would be over before the second model is asked. The breaker reduces the number of attempts further during a long outage.</p><h4>Likely follow-up</h4><p><strong>Why not set the retries of the SDK to zero?</strong> It is possible. Then every short network problem moves a request to the fallback, which costs twice as much and gives slightly different answers. One repeat is a good price for avoiding that.</p><h4>A weak answer</h4><p>&quot;More retries make the system more reliable.&quot;</p><p>During an overload, they add load and waiting time, and with three levels one ticket can cause dozens of requests.</p></div></details></div>
+<div class="qa"><h3>5. How do you enforce a daily spending limit per tenant?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I check before the call. The exact cost is known only afterwards, so I reserve the most that the call can cost: an estimate for the prompt, and max_tokens for the answer. Checking and writing happen in one SQL statement. Otherwise 50 parallel calls would all see the same old sum. After the call, I replace the reservation by the real cost, with the price of the model that answered. A clear error status is settled with zero. After a timeout, the reservation stays, because the work may have been billed. The ledger is in a database, so the app and the worker see the same sum.</p><h4>Likely follow-up</h4><p><strong>The reservation is 20 times the real cost. Isn&#x27;t that a problem?</strong> Only near the limit or with many parallel calls. If it hurts, I lower max_tokens for tasks with short answers, or I count the tokens exactly before the call. I don&#x27;t reserve an average, because then the limit is no limit.</p><h4>A weak answer</h4><p>&quot;We sum up the usage every night and send a warning.&quot;</p><p>A loop that runs wild can spend the monthly budget before the night. That is a report and no limit.</p></div></details></div>
+<div class="qa"><h3>6. What can go wrong if you change the model in the middle of an agent's tool loop?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The API allows it, and that makes it dangerous. The new model may be unable to read the thinking blocks of the old one. The API then drops them without an error, and the agent loses its plan between a tool call and its result. The prompt cache belongs to one model, so the whole prompt is paid for again. And a second model may choose other tools. So I fall back only at the start of a loop. After the first answer, the loop is pinned to the model in that answer. If this model fails later, the loop ends, and the queue starts the job again. Refunds have an idempotency key, so the restart does not pay twice.</p><h4>Likely follow-up</h4><p><strong>And with streaming?</strong> The same idea. Before the first word, I may change the model. After it, the user has already read a part, and a second model would write something different. I show an error and offer a new attempt.</p><h4>A weak answer</h4><p>&quot;All models have the same API, so you can switch at any time.&quot;</p><p>The format is the same, but the hidden state is not: thinking blocks and cache belong to a model.</p></div></details></div>
+<div class="qa"><h3>7. At 10:00, your main model returns 529 for every request. Tell me what your system does, and what you do.</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The first five requests each try once more and then move to the second model. After that, the breaker is open and new tickets go to the second model at once. Every 30 seconds, one request tests the first model. An alarm fires because a breaker opened. I look at three things: the status page of the provider, the share of answers from the fallback, and the spending, since the second model costs twice as much. I also check that the second model&#x27;s rate limit is enough for all our traffic. If it fails too, tenants with an approved second provider go there, and the jobs of all others wait in the queue. When the model is back, the breaker closes by itself. Afterwards I check a sample of the answers from the fallback, and if jobs died after their last attempt, I start them again.</p><h4>Likely follow-up</h4><p><strong>What do you tell a customer whose data may not go to another provider?</strong> That tickets are accepted and answered later, and roughly when. Nothing is lost. Then I offer to agree on a second provider in advance, for the next time.</p><h4>A weak answer</h4><p>&quot;I would change the model name in the configuration and restart.&quot;</p><p>That is a manual fallback. It needs a person who is awake, and it leaves out limits, contracts and the way back.</p></div></details></div>
+<div class="qa"><h3>8. Your company has twelve teams that use three LLM providers. Do you build or buy a gateway?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I would start with the requirements and not with the product. Twelve teams need separate keys, budgets, logs without personal data, and one place to switch a model off. That is more than I want to maintain, so I would first test an existing product, open source or paid. I check five things: where it runs and who can read the prompts, whether it passes new features through unchanged, such as thinking blocks and caching, what happens if the gateway itself is down, how much time it adds, and how hard it is to leave. The rules about which tenant may use which provider stay with us, whatever we buy. For one app with two providers, I would write it myself, as in my project, because a small module is easier to understand than another service.</p><h4>Likely follow-up</h4><p><strong>How would you find out if a product damages a feature?</strong> I send the same requests directly and through the product and compare the raw answers: content blocks, usage, stop reason and errors. I include a tool loop with thinking, a long cached prompt and a stream that breaks. This test stays in our pipeline for each update.</p><h4>A weak answer</h4><p>&quot;Buy, because we should not build infrastructure.&quot;</p><p>It names no requirement and no risk. An interviewer wants to hear what you would check, and when your answer would be different.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<fieldset class="q" data-right="2"><legend>1. Which failure should lead to another model?</legend><label><input type="radio" name="q1" value="0"> <span>400, because the request is too long</span></label><label><input type="radio" name="q1" value="1"> <span>401, because the key is wrong</span></label><label><input type="radio" name="q1" value="2"> <span>529, because the model is overloaded</span></label><label><input type="radio" name="q1" value="3"> <span>A refusal with status 200</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only the overload concerns this one model. The others are our own mistakes, or an answer.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>2. The API answers with 429 because the monthly spend cap is reached. What does the gateway do?</legend><label><input type="radio" name="q2" value="0"> <span>It stops, and a person looks</span></label><label><input type="radio" name="q2" value="1"> <span>It asks the next Claude model</span></label><label><input type="radio" name="q2" value="2"> <span>It waits for retry-after</span></label><label><input type="radio" name="q2" value="3"> <span>It opens the breaker</span></label><p class="why" hidden aria-live="polite"><strong></strong> The cap holds for all Claude models of the organization until the next month.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>3. What does a rate limit (429) mean for the circuit breaker?</legend><label><input type="radio" name="q3" value="0"> <span>It counts as a failure</span></label><label><input type="radio" name="q3" value="1"> <span>It opens it at once</span></label><label><input type="radio" name="q3" value="2"> <span>It counts twice</span></label><label><input type="radio" name="q3" value="3"> <span>It does not count as a failure</span></label><p class="why" hidden aria-live="polite"><strong></strong> The model has answered that we are too fast. It works.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>4. The pause of an open breaker is over. How many requests may pass?</legend><label><input type="radio" name="q4" value="0"> <span>All that are waiting</span></label><label><input type="radio" name="q4" value="1"> <span>One, as a test</span></label><label><input type="radio" name="q4" value="2"> <span>Five</span></label><label><input type="radio" name="q4" value="3"> <span>None until a person closes it</span></label><p class="why" hidden aria-live="polite"><strong></strong> A model that is recovering should not get the full load at once.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>5. Sonnet returns 529, and then Opus returns 400. What does the caller get?</legend><label><input type="radio" name="q5" value="0"> <span>The 400, because it came last</span></label><label><input type="radio" name="q5" value="1"> <span>An empty answer</span></label><label><input type="radio" name="q5" value="2"> <span>The 529, because it will pass</span></label><label><input type="radio" name="q5" value="3"> <span>Both, as a list</span></label><p class="why" hidden aria-live="polite"><strong></strong> With the 529, the queue tries again later. With the 400, the job would be given up. The log has both.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>6. Why is the cost calculated with msg.model?</legend><label><input type="radio" name="q6" value="0"> <span>The gateway may have changed the model</span></label><label><input type="radio" name="q6" value="1"> <span>It is shorter</span></label><label><input type="radio" name="q6" value="2"> <span>The request has no model</span></label><label><input type="radio" name="q6" value="3"> <span>The price depends on the time of day</span></label><p class="why" hidden aria-live="polite"><strong></strong> The answer names the model that did the work, and its price can be twice as high.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>7. When do you check the daily limit?</legend><label><input type="radio" name="q7" value="0"> <span>At midnight</span></label><label><input type="radio" name="q7" value="1"> <span>After each call</span></label><label><input type="radio" name="q7" value="2"> <span>Once an hour</span></label><label><input type="radio" name="q7" value="3"> <span>Before each call, with the most that it can cost</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only a check before the call can prevent the spending.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>8. A call ends with a timeout. What happens to its reservation?</legend><label><input type="radio" name="q8" value="0"> <span>It is deleted</span></label><label><input type="radio" name="q8" value="1"> <span>It stays, because the call may have been billed</span></label><label><input type="radio" name="q8" value="2"> <span>It is doubled</span></label><label><input type="radio" name="q8" value="3"> <span>It moves to the next day</span></label><p class="why" hidden aria-live="polite"><strong></strong> We do not know if the model has worked. An open row is visible in the ledger and can be compared with the bill.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>9. Both Claude models are down. The tenant has approved only Claude, and Ollama is running. What happens to a job?</legend><label><input type="radio" name="q9" value="0"> <span>It goes to Ollama, because it is an emergency</span></label><label><input type="radio" name="q9" value="1"> <span>It goes to Ollama without the name of the customer</span></label><label><input type="radio" name="q9" value="2"> <span>It is deleted</span></label><label><input type="radio" name="q9" value="3"> <span>It waits in the queue</span></label><p class="why" hidden aria-live="polite"><strong></strong> An emergency does not change the contract. Removing the name is not enough, since the text can contain other personal data.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>10. An agent's second call in a tool loop fails with 529. What does our gateway do?</legend><label><input type="radio" name="q10" value="0"> <span>It ends the loop with the error, and the job is tried again later</span></label><label><input type="radio" name="q10" value="1"> <span>It continues with Opus</span></label><label><input type="radio" name="q10" value="2"> <span>It repeats the tool</span></label><label><input type="radio" name="q10" value="3"> <span>It asks all models at once</span></label><p class="why" hidden aria-live="polite"><strong></strong> In a tool loop, the model stays. The new attempt starts from the beginning, and the idempotency key protects the refund.</p></fieldset>
+<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
+<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
+<h3>Key rules</h3>
+<ol>
+<li>Fall back only if another model could do better: <code>429</code> for the rate, <code>5xx</code>, no connection, no answer.</li>
+<li>A spend cap has the status <code>429</code> too. Another Claude model does not help.</li>
+<li>A <code>429</code> says nothing bad about the model. It does not count for the breaker.</li>
+<li>After the pause, one request tests the model. The others keep waiting.</li>
+<li>One breaker for each model.</li>
+<li>Each fallback goes into the log and the trace, with the reason.</li>
+<li>The cost belongs to the model in the answer.</li>
+<li>A tool loop stays with its model. A stream is never started again after its first word.</li>
+<li>A broken fallback must not hide that the first failure is temporary.</li>
+<li>Reserve the most that a call can cost, in one statement. Settle it afterwards.</li>
+<li>After a timeout, the reservation stays.</li>
+<li>The contract decides which provider may see the data. If nobody is left, the work waits.</li>
+<li>Test the fallback every week, before you need it.</li>
+</ol>
+<h3>Decision table</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>529</code>, <code>500</code>, <code>504</code>, no connection</td>
+<td>Next model, and count it for the breaker</td>
+</tr>
+<tr>
+<td><code>429</code>, rate limit</td>
+<td>Next model, and do not count it</td>
+</tr>
+<tr>
+<td><code>429</code>, spend cap. Or <code>400</code>, <code>401</code>, <code>403</code></td>
+<td>Stop. A person looks</td>
+</tr>
+<tr>
+<td>Refusal with status <code>200</code></td>
+<td>Not an outage. A person looks</td>
+</tr>
+<tr>
+<td>Failure in the middle of a tool loop</td>
+<td>End the loop, try the job again later</td>
+</tr>
+<tr>
+<td>Stream breaks after the first word</td>
+<td>Tell the reader. Do not start again</td>
+</tr>
+<tr>
+<td>All approved models are down</td>
+<td>Leave the job in the queue. For a waiting person: "busy"</td>
+</tr>
+<tr>
+<td>Second provider lacks a feature</td>
+<td>Refuse before you send, and go on</td>
+</tr>
+<tr>
+<td>Limit for today is reached</td>
+<td>Send nothing, tell a person</td>
+</tr>
+<tr>
+<td>One app, one or two providers</td>
+<td>Your own small gateway</td>
+</tr>
+<tr>
+<td>Many teams, many providers, own keys for each team</td>
+<td>A product or a central service</td>
+</tr>
+</tbody>
+</table></div></section></article></div>
+<section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
+<div><h2 id="lab-h">The E1 lab is on GitHub</h2>
+<p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback/E1_code">Open the E1 lab</a></p>
+<p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback/E1_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 3 - Expert/E1- LLM Gateway and Fallback/E1_code</a></p></div>
+<div><h3>You build it in 8 steps</h3><ol><li>Set up and see the outage</li><li>Judge a failure, and build the breaker</li><li>Ask one model after the other</li><li>Reserve the money</li><li>A second provider</li><li>Show the model and its price</li><li>The app, the worker and the drill</li><li>Optional: the real API</li></ol></div>
+<div><h3>Then you break it</h3><ul><li>Let the fallback hide the outage</li><li>Fall back in silence</li><li>A silent model uses up the budget</li></ul><h3>And solve a challenge</h3><p>Our breaker counts failures that come one after another. A model with a failure rate of 50 percent answers in between, and the count starts again. The breaker never opens.</p></div>
+</div></section>
+<nav class="near container" aria-label="Other modules"><a href="i8.html"><span>Previous</span><b>I8. Legacy systems: SOAP and files</b></a><a href="e2.html"><span>Next</span><b>E2. Security</b></a></nav>
+</main>
+<footer class="foot container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<p>All shops, people, orders and incidents in the lessons are invented.</p>
+<nav aria-label="Footer"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">Repository</a></nav></footer>
+<script src="assets/site.js"></script>
+<script>
+// --- diagram: gateway
+(() => {
+  const lab = $("#gateway-lab");
+  // [simulate]
+  const TICKETS = 18, FROM = 3, TO = 14, PAUSE = 5, THRESHOLD = 5, COOLDOWN = 30;
+  // The same rules as Breaker in gateway.py. Without a breaker, every request passes.
+  function makeBreaker(on) {
+    let failures = 0, until = null;
+    return {
+      allow(now) {
+        if (!on || until === null) return true;
+        if (now < until) return false;
+        until = now + COOLDOWN;
+        return true;
+      },
+      record(ok, now) {
+        if (ok) { failures = 0; until = null; }
+        else if (++failures >= THRESHOLD) until = now + COOLDOWN;
+      },
+    };
+  }
+  // Gives one row for each ticket: {ticket, path: [[model, result]], answer, seconds}
+  function simulate(trouble, both, breaker, local) {
+    const breakers = { Sonnet: makeBreaker(breaker), Opus: makeBreaker(breaker) }, rows = [];
+    let now = 0;
+    for (let ticket = 1; ticket <= TICKETS; ticket++) {
+      const start = now, path = [], bad = ticket >= FROM && ticket <= TO;
+      let answer = null, stop = false;
+      for (const model of ["Sonnet", "Opus"]) {
+        if (!breakers[model].allow(now)) { path.push([model, "breaker open"]); continue; }
+        if (!bad || (model === "Opus" && !both)) {
+          now += 2; breakers[model].record(true, now); path.push([model, "answers"]); answer = model; break;
+        }
+        now += { hang: 40, 529: 0.5, 429: 0.5, spent: 0.1, 400: 0.1 }[trouble];
+        breakers[model].record(trouble !== "529" && trouble !== "hang", now);
+        path.push([model, { hang: "no answer", spent: "429, spend cap" }[trouble] ?? trouble]);
+        if (trouble === "spent" || trouble === "400") { stop = true; break; }
+      }
+      if (!answer && !stop) {
+        if (local) { now += 6; path.push(["Ollama", "answers"]); answer = "Ollama"; }
+        else path.push(["Ollama", "not approved"]);
+      }
+      rows.push({ ticket, path, answer, stop, seconds: now - start });
+      now += PAUSE;
+    }
+    return rows;
+  }
+  function sums(rows) {
+    const hit = (model) => rows.filter(r => r.path.some(([m, what]) => m === model && !["answers", "breaker open"].includes(what))).length;
+    return { answered: rows.filter(r => r.answer).length, waiting: rows.filter(r => !r.answer && !r.stop).length,
+      person: rows.filter(r => r.stop).length, sick: hit("Sonnet"), slowest: Math.max(...rows.map(r => r.seconds)) };
+  }
+  // [/simulate]
+  function draw() {
+    const [trouble, both, breaker, local] = $$("select", lab).map(s => s.value), said = $(".said", lab);
+    const rows = simulate(trouble, both === "yes", breaker === "yes", local === "yes"), sum = sums(rows);
+    said.classList.toggle("bad", sum.answered < TICKETS);
+    said.textContent = `${sum.answered} of ${TICKETS} tickets get an answer.`
+      + (sum.waiting ? ` ${sum.waiting} wait in the queue until a model is back.` : "")
+      + (sum.person ? ` ${sum.person} need a person. Another Claude model would say the same, so the gateway does not ask.` : "")
+      + ` Sonnet fails ${sum.sick} requests. The slowest ticket takes ${sum.slowest} seconds.`;
+    $(".rows", lab).innerHTML = `<li class="head"><span>Ticket</span><span>Who is asked</span><span>Seconds</span></li>` +
+      rows.map(r => `<li class="${r.answer ? "" : "fail"}"><span>${r.ticket}</span><span>${r.path.map(([m, what]) => what === "answers" ? `<b>${m} answers</b>` : `${m}: ${what}`).join(", then ")}${r.answer ? "" : `. <b>${r.stop ? "Needs a person" : "Goes back to the queue"}</b>`}</span><span>${r.seconds.toFixed(1)}</span></li>`).join("");
+  }
+  lab.addEventListener("change", draw); draw();
+})();
+</script>
+</body>
+</html>

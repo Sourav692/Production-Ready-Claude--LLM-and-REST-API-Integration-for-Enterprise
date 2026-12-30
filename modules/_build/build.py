@@ -227,4 +227,5 @@ def build() -> None:
     print(*(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted(OUT.iterdir())), sep="\n")
 
 
-build()
+if __name__ == "__main__":  # site/build.py imports this file for its parser
+    build()

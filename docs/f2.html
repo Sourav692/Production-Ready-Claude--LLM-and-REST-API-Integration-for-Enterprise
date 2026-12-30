@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F2. Authentication | ResolveDesk</title>
+<meta name="description" content="Put a login on the Orders API, then keep 50 requests logged in with a single token.">
+<meta property="og:title" content="F2. Authentication | ResolveDesk">
+<meta property="og:description" content="Put a login on the Orders API, then keep 50 requests logged in with a single token.">
+<link rel="canonical" href="https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/f2.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%23d9261c' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Radio+Canada+Big:wght@400;700&family=Radio+Canada:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<nav aria-label="Site"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">GitHub</a></nav></header>
+<main id="main">
+<div class="intro container"><div><h1>F2. Authentication</h1><p class="lead">Put a login on the Orders API, then keep 50 requests logged in with a single token.</p></div>
+<p class="without">Without it, 50 requests see an expired token and lock themselves out.</p></div>
+<div class="container"><figure class="map" data-map="level-1" data-step="1"><figcaption>F2 in level 1, fundamental</figcaption></figure></div>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. Keys and secrets</a></li><li><a href="#lesson-2">Lesson 2. Trade the secret for a token</a></li><li><a href="#lesson-3">Lesson 3. What is inside a token, and what to check</a></li><li><a href="#lesson-4">Lesson 4. Fifty requests, one refresh</a></li><li><a href="#lesson-5">Lesson 5. Acting for a person</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview preparation</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<p>In F1 you built an Orders API that anybody could use. Now you put a login on it. A program proves who it is, receives a <strong>token</strong> (a short text that proves the login already happened) and sends that token with every call. Tokens here live for 60 seconds, and 50 requests must be able to share one without a single visible failure.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<tbody>
+<tr>
+<td><strong>You will be able to</strong></td>
+<td>Choose between an API key, client credentials and a user login. Check a token properly. Share and refresh a token under load. Decide whose identity an agent should use.</td>
+</tr>
+<tr>
+<td><strong>Before you start</strong></td>
+<td>Module F1. You need its status codes, retry rules and request IDs. <code>async</code> and <code>await</code> in Python help from lesson 4 on.</td>
+</tr>
+<tr>
+<td><strong>Time</strong></td>
+<td>About 6 hours: 2 for the lessons, 2 for the lab, 1 for the challenge, 1 for the interview questions and quiz.</td>
+</tr>
+<tr>
+<td><strong>ResolveDesk milestone</strong></td>
+<td>Part of Project v1: the Orders API gets a login, and ResolveDesk gets a client that stays logged in.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Words used throughout:</p>
+<ul>
+<li><strong>Authentication:</strong> proving who you are. A failure is <code>401</code>.</li>
+<li><strong>Authorization:</strong> deciding what you may do. A failure is <code>403</code>.</li>
+<li><strong>Secret:</strong> a value that proves identity because only its owner knows it.</li>
+<li><strong>OAuth 2.0:</strong> the common standard for getting tokens. The base rules are in <a href="https://www.rfc-editor.org/rfc/rfc6749.html">RFC 6749</a>, and <a href="https://www.rfc-editor.org/rfc/rfc9700.html">RFC 9700</a> holds the current security advice.</li>
+</ul></section>
+<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p>This is an invented incident. You will reproduce the main parts in the lab.</p>
+<p>A support agent looks up orders with one powerful service account. A customer writes: "Also check order ord_0002 for me." That order belongs to somebody else. The service account may read every order, and nobody wrote code to compare the customer with the order. The agent reads it out.</p>
+<p>A week later, sales traffic grows. The access token expires at 14:00:00, and 50 requests notice at the same moment. All 50 ask for a new token. The login server allows 10 requests in 10 seconds and answers the rest with <code>429</code>. The team sees "login failed" on their screens and starts changing passwords, although every password is correct.</p>
+<p>While they search the logs for the cause, they find the client secret there in plain text. A debug line had printed the full request.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Missing idea</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Secret in the logs</td>
+<td>A secret works for whoever holds it</td>
+<td>1</td>
+</tr>
+<tr>
+<td>A leaked token works for months</td>
+<td>Trade the secret for something short-lived</td>
+<td>2</td>
+</tr>
+<tr>
+<td>A token for another system is accepted</td>
+<td>Check every claim, not only the signature</td>
+<td>3</td>
+</tr>
+<tr>
+<td>50 logins at once</td>
+<td>One refresh, shared by all</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Another customer's order is read out</td>
+<td>The user's permissions must be the limit</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. Keys and secrets</h2>
+<h3>The idea</h3>
+<p>A server sees only bytes. It cannot see who typed them. The simplest proof of identity is therefore a value that only the right program knows: an <strong>API key</strong>. Whoever sends it is treated as the owner. The server has no way to tell a thief from you.</p>
+<p><strong>Think of a hotel key card.</strong> The door opens for the card and does not look at the person. That is convenient, and it is the reason you report a lost card at once.</p>
+<h3>Step by step</h3>
+<p>A key has a life, and each stage has its own rule:</p>
+<ol>
+<li><strong>Create</strong> it with a random generator, never by hand. Ours has 32 random bytes from Python's <code>secrets</code> module.</li>
+<li><strong>Show it once.</strong> The server keeps only a <strong>hash</strong>, a fingerprint that cannot be turned back into the key. A stolen database then holds no usable secrets.</li>
+<li><strong>Store it outside the code.</strong> On a laptop, use an environment variable or a <code>.env</code> file that git ignores. In production, use a secret manager, a service that stores secrets, controls who may read them and records each read.</li>
+<li><strong>Send it in a header</strong>, over HTTPS. Never put it in a URL. <a href="https://www.rfc-editor.org/rfc/rfc6750.html#section-5.3">RFC 6750</a> warns that URLs end up in browser history and server logs.</li>
+<li><strong>Rotate it</strong>, which means replacing it. To avoid downtime, old and new must both work for a while.</li>
+</ol>
+<p>Rotation in detail:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Old secret</th>
+<th>New secret</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Create the new secret</td>
+<td>Works</td>
+<td>Works</td>
+</tr>
+<tr>
+<td>2. Give it to every running copy of the client</td>
+<td>Works</td>
+<td>Works</td>
+</tr>
+<tr>
+<td>3. Check in the logs that nobody uses the old one</td>
+<td>Works</td>
+<td>Works</td>
+</tr>
+<tr>
+<td>4. Remove the old secret</td>
+<td>Refused</td>
+<td>Works</td>
+</tr>
+</tbody>
+</table></div>
+<p>If the server allows only one secret, step 1 breaks every client that has not been updated yet.</p>
+<h3>Worked example</h3>
+<figure class="code"><figcaption><span>python orders_auth.py add resolvedesk orders:read refunds:write</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>ORDERS_CLIENT_ID=resolvedesk
+ORDERS_CLIENT_SECRET=&lt;43 random characters&gt;
+Copy the secret now. Only its hash was saved.</code></pre></figure>
+<p>Run it a second time and you get a second secret. Both work until you run <code>python orders_auth.py revoke-old resolvedesk</code>.</p>
+<h3>In production</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th>API key</th>
+<th>Short-lived token (lesson 2)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Setup</td>
+<td>One value</td>
+<td>A login step and a refresh</td>
+</tr>
+<tr>
+<td>If it leaks</td>
+<td>Works until somebody notices</td>
+<td>Works for minutes</td>
+</tr>
+<tr>
+<td>Limits</td>
+<td>Often broad</td>
+<td>Per token: scope, audience, time</td>
+</tr>
+<tr>
+<td>Good for</td>
+<td>Simple service-to-service calls</td>
+<td>Most other cases</td>
+</tr>
+</tbody>
+</table></div>
+<p>The Claude API shows where the industry is heading. It accepts a key or an access token in <a href="https://platform.claude.com/docs/en/api/overview#authentication"><code>Authorization: Bearer</code></a>, and calls the older <code>x-api-key</code> header a legacy fallback. For servers with an identity provider, its docs recommend <a href="https://platform.claude.com/docs/en/manage-claude/workload-identity-federation">Workload Identity Federation</a>, which replaces stored keys with tokens that expire.</p>
+<p>A fast hash such as SHA-256 is fine for our secret, because nobody can guess 32 random bytes. It is not fine for passwords. People choose guessable ones, so passwords need a deliberately slow hash such as Argon2.</p>
+<h3>Check yourself</h3>
+<details><summary>A key was pushed to a public git repository. You delete the file and push again. Are you safe?</summary><div><p>No. The key is still in the git history, and automated scanners may already have copied it. Revoke the key first and create a new one. Cleaning the history comes later and does not replace that.</p></div></details>
+<details><summary>Why does the server compare hashes with `hmac.compare_digest` and not with `==`?</summary><div><p><code>==</code> can stop at the first different character, so its running time says something about how much matched. <code>compare_digest</code> is designed to avoid that. With hashed random secrets the practical risk is small, and the safe version costs nothing.</p></div></details></section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. Trade the secret for a token</h2>
+<h3>The idea</h3>
+<p>If you send your secret with every request, it passes through every system on the way, thousands of times a day. Send it rarely instead. Show it once to a <strong>token endpoint</strong>, get a token that works for a short time, and use the token everywhere else.</p>
+<p>When both sides are programs and no person is involved, this is the <strong>client credentials</strong> flow of OAuth 2.0.</p>
+<p><strong>Think of a visitor badge.</strong> You show your passport once at reception. The badge opens the doors you need, for today only. If you lose the badge, your passport is still safe.</p>
+<h3>Step by step</h3>
+<ol>
+<li>The client sends <code>POST /oauth/token</code> with <code>grant_type=client_credentials</code>. Its ID and secret travel in an HTTP <strong>Basic</strong> header, which is the two values joined with <code>:</code> and encoded as Base64. <a href="https://www.rfc-editor.org/rfc/rfc6749.html#section-2.3.1">RFC 6749</a> requires servers to support this form and advises against putting the secret in the body.</li>
+<li>The server checks the secret, the <strong>grant type</strong> (which kind of login this is) and the requested <strong>scopes</strong>.</li>
+<li>The server returns an access token, its type <code>Bearer</code>, and <code>expires_in</code> in seconds.</li>
+<li>The client sends <code>Authorization: Bearer &lt;token&gt;</code> with each API call.</li>
+<li>Before the token expires, the client repeats step 1. This flow normally has <a href="https://www.rfc-editor.org/rfc/rfc6749.html#section-4.4.3">no refresh token</a>, because the client can always log in again.</li>
+</ol>
+<p>A <strong>scope</strong> names one kind of permission. Ours are <code>orders:read</code> and <code>refunds:write</code>. A nightly report needs only the first. Then a bug in the report cannot refund anyone.</p>
+<h3>Worked example</h3>
+<p>The secret is shortened here. Note the form encoding: token endpoints take <code>application/x-www-form-urlencoded</code>, not JSON.</p>
+<figure class="code"><figcaption><span>Request</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>POST /oauth/token HTTP/1.1
+Authorization: Basic cmVzb2x2ZWRlc2s6...
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&amp;scope=orders%3Aread</code></pre></figure>
+<figure class="code"><figcaption><span>Response (token shortened)</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"access_token"</span><span class="p">:</span><span class="s2">"eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0K2p3dCJ9.eyJzdWIi..."</span><span class="p">,</span><span class="nt">"token_type"</span><span class="p">:</span><span class="s2">"Bearer"</span><span class="p">,</span><span class="nt">"expires_in"</span><span class="p">:</span><span class="mi">60</span><span class="p">,</span><span class="nt">"scope"</span><span class="p">:</span><span class="s2">"orders:read"</span><span class="p">}</span></code></pre></figure>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What the client did wrong</th>
+<th>Status</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wrong secret or unknown client</td>
+<td><code>401</code></td>
+<td><code>{"error":"invalid_client"}</code></td>
+</tr>
+<tr>
+<td>Asked for a scope it does not have</td>
+<td><code>400</code></td>
+<td><code>{"error":"invalid_scope"}</code></td>
+</tr>
+<tr>
+<td>Used <code>grant_type=password</code></td>
+<td><code>400</code></td>
+<td><code>{"error":"unsupported_grant_type"}</code></td>
+</tr>
+<tr>
+<td>More than 10 requests in 10 seconds</td>
+<td><code>429</code></td>
+<td><code>{"error":"too_many_requests"}</code>, with <code>Retry-After</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>An unknown client and a wrong secret get the same answer. A stranger learns nothing about which names exist.</p>
+<h3>In production</h3>
+<p>Token life is a trade-off. Short tokens limit the damage of a leak. They also mean more logins and a stronger dependence on the login server. We use 60 seconds so that you see many refreshes in one lab. Longer lives are usual: Claude's federation rules allow <a href="https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#federation-rules">60 seconds to 24 hours, with one hour as the default</a>.</p>
+<p>The token request is a <code>POST</code>. Is it safe to retry? Yes. A repeat makes one more token, which changes nothing that matters. This is F1's rule applied with thought: look at the effect, not only at the method.</p>
+<p>A stored client secret is still a long-lived secret. RFC 9700 <a href="https://www.rfc-editor.org/rfc/rfc9700.html#section-2.5">recommends</a> that clients prove themselves with a private key that never leaves them. The flow stays the same and only step 1 changes.</p>
+<h3>Check yourself</h3>
+<details><summary>The reporting job has only `orders:read` and sends a refund. Which status, and should the client get a new token?</summary><div><p><code>403</code>. The server knows who it is, and that identity may not do this. A new token would carry the same scopes, so asking for one is pointless.</p></div></details>
+<details><summary>Why does the token response carry `Cache-Control: no-store`?</summary><div><p>A proxy or a browser cache might otherwise keep the response, and the token inside it, on disk. The OAuth standard requires this header on responses that contain tokens.</p></div></details></section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. What is inside a token, and what to check</h2>
+<h3>The idea</h3>
+<p>The API has to decide quickly whether a token is genuine. It could ask the login server each time, which adds a network call to every request. A <strong>JWT</strong> (JSON Web Token) avoids that. It carries its own facts plus a <strong>signature</strong>, a value that only the holder of the signing key can produce. Change one letter of the facts and the signature no longer matches.</p>
+<p><strong>Think of a cheque.</strong> Anyone can read the name, the amount and the date. The signature is what the bank checks. A good signature is not enough, though. The bank also checks that the cheque is for this bank and is not out of date.</p>
+<h3>Step by step</h3>
+<p>A JWT has three parts with dots between them: <code>header.payload.signature</code>. The first two are JSON in Base64. That is an <strong>encoding, not encryption</strong>, so anyone who holds the token can read them.</p>
+<p>The facts are called <strong>claims</strong>. An API must check these four things:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Check</th>
+<th>Question</th>
+<th>Without it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Signature</td>
+<td>Did our login server make this, unchanged?</td>
+<td>Anyone writes their own token</td>
+</tr>
+<tr>
+<td><code>exp</code></td>
+<td>Is it still valid?</td>
+<td>A leaked token works forever</td>
+</tr>
+<tr>
+<td><code>iss</code> (issuer)</td>
+<td>Which login server made it?</td>
+<td>A token from a system you do not trust may pass</td>
+</tr>
+<tr>
+<td><code>aud</code> (audience)</td>
+<td>Which API is it for?</td>
+<td>A token given to the billing system opens the order system</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three more rules are easy to miss:</p>
+<ul>
+<li><strong>You choose the algorithm.</strong> The token's header names one, but the header comes from the sender. Pass a fixed list, <code>algorithms=["HS256"]</code>. <a href="https://www.rfc-editor.org/rfc/rfc8725.html#section-3.1">RFC 8725</a> requires libraries to offer this. It also defeats the classic attack where the header says <code>none</code>.</li>
+<li><strong>A missing claim must fail.</strong> "If <code>exp</code> is there, check it" lets a token without <code>exp</code> live forever. List the claims you require.</li>
+<li><strong>Check the kind of token.</strong> Login systems also issue ID tokens, which describe a user to an app. Our tokens carry <code>typ: at+jwt</code>, and <a href="https://www.rfc-editor.org/rfc/rfc9068.html#section-4">RFC 9068</a> tells APIs to refuse any other type.</li>
+</ul>
+<h3>Try it: switch a check off</h3>
+<p>Pick a token, then remove checks one at a time and watch who gets in.</p>
+<div class="lab" id="jwt-lab">
+  <div class="controls">
+    <label>Token <select data-k="token"><option value="good">Good token</option><option value="edited">Someone edited the scope</option><option value="none">Header says alg: none</option><option value="expired">Expired an hour ago</option><option value="iss">From the staging login</option><option value="aud">Issued for the billing API</option></select></label>
+  </div>
+  <div class="buttons" role="group" aria-label="Checks the API makes"><button type="button" class="btn" data-check="sig" aria-pressed="true">Signature</button><button type="button" class="btn" data-check="alg" aria-pressed="true">Fixed algorithm</button><button type="button" class="btn" data-check="exp" aria-pressed="true">exp</button><button type="button" class="btn" data-check="iss" aria-pressed="true">iss</button><button type="button" class="btn" data-check="aud" aria-pressed="true">aud</button><button type="button" class="btn" data-do="reset">All checks on</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Token</h4><ul class="rows" data-v="token"></ul></div><div><h4>Checks</h4><ul class="rows" data-v="checks"></ul></div></div>
+</div>
+
+<h3>Worked example</h3>
+<p>This is the middle part of a real token from the lab, decoded with nothing but Base64:</p>
+<figure class="code"><figcaption><span>Payload</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"sub"</span><span class="p">:</span><span class="w"> </span><span class="s2">"resolvedesk"</span><span class="p">,</span><span class="w"> </span><span class="nt">"client_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"resolvedesk"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scope"</span><span class="p">:</span><span class="w"> </span><span class="s2">"orders:read refunds:write"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"iss"</span><span class="p">:</span><span class="w"> </span><span class="s2">"http://127.0.0.1:9001"</span><span class="p">,</span><span class="w"> </span><span class="nt">"aud"</span><span class="p">:</span><span class="w"> </span><span class="s2">"orders-api"</span><span class="p">,</span>
+<span class="w"> </span><span class="nt">"iat"</span><span class="p">:</span><span class="w"> </span><span class="mi">1798230996</span><span class="p">,</span><span class="w"> </span><span class="nt">"exp"</span><span class="p">:</span><span class="w"> </span><span class="mi">1798231056</span><span class="p">,</span><span class="w"> </span><span class="nt">"jti"</span><span class="p">:</span><span class="w"> </span><span class="s2">"8080ce0f0d014109942463e354a1b3c6"</span><span class="p">}</span></code></pre></figure>
+<p><code>exp</code> minus <code>iat</code> (issued at) is 60 seconds. <code>sub</code> is the <strong>subject</strong>, whoever the token speaks for. Here it equals <code>client_id</code>, because the program acts for itself. In lesson 5 it will be a customer.</p>
+<h3>In production</h3>
+<p><strong>One shared key or two keys?</strong> Our lab signs with HS256, where the same key makes and checks signatures. That works because one program does both. If ten services checked tokens this way, each of them could also create tokens. With several services, use an asymmetric algorithm such as RS256 or ES256. The login server keeps the private key, and everyone else gets a public key that can only check.</p>
+<p><strong>A valid JWT cannot easily be taken back.</strong> The API does not ask anyone, so it accepts the token until <code>exp</code>. That is the main reason for short lives. If you need to cut somebody off within seconds, you need a lookup on each request or a list of blocked <code>jti</code> values.</p>
+<p><strong>Clocks differ.</strong> Two servers can disagree by a few seconds. Libraries offer a <strong>leeway</strong> for this. <a href="https://www.rfc-editor.org/rfc/rfc7519.html#section-4.1.4">RFC 7519</a> allows a small one, usually no more than a few minutes. For a 60-second token even one minute would double its life. The lab has a single clock and uses none.</p>
+<h3>Check yourself</h3>
+<details><summary>May you put a customer&#x27;s phone number in a JWT, since it is signed?</summary><div><p>No. The signature stops changes. It does not stop reading. Anyone who gets the token, or a log that contains it, can decode the payload. Put an ID in it and keep personal data in the database.</p></div></details>
+<details><summary>A token has a perfect signature and is not expired, but `aud` is `billing-api`. Why refuse it?</summary><div><p>It was given to somebody for use with billing. If the orders API accepts it, then the billing system, or anyone who steals a token from it, can act on orders. Refusing it keeps a problem in one system from spreading.</p></div></details></section>
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Fifty requests, one refresh</h2>
+<h3>The idea</h3>
+<p>A cached token is shared by many requests, and for all of them it expires at the same moment. If each one fixes the problem alone, the login server is hit by a burst exactly when everyone depends on it. This is called a <strong>stampede</strong>. The fix is that one request does the work and the others wait for its result.</p>
+<p><strong>Think of an office where the coffee runs out.</strong> Without a rule, twelve people walk to the shop. With a rule, one goes and the others wait. The rule needs a second half: when you reach the front of the queue, look into the cupboard before you leave. Coffee may already be there.</p>
+<h3>Step by step</h3>
+<p>Our <code>TokenCache</code> does this:</p>
+<ol>
+<li><strong>Quick look.</strong> If the token is good, return it. No lock is needed for the normal case.</li>
+<li><strong>Take the lock.</strong> An <code>asyncio.Lock</code> lets one task through and makes the others wait.</li>
+<li><strong>Look again.</strong> While this task waited, another may have brought a token. This second look is what turns 50 logins into one.</li>
+<li><strong>Fetch</strong>, with a few retries, because a repeated login does no harm.</li>
+<li><strong>If it fails, remember that for 5 seconds.</strong> Otherwise the 49 waiting tasks would each try in turn, against a server that is already in trouble.</li>
+</ol>
+<p>Two more habits keep a <code>401</code> away from the user:</p>
+<ul>
+<li><strong>Refresh early.</strong> We replace a 60-second token after 50 seconds. A token that is valid when you send it could otherwise expire on the way.</li>
+<li><strong>Repeat once after a <code>401</code>.</strong> A token can become invalid before its time, for example when the server changes its signing key. Get a new one and send the request again, <strong>once</strong>. This is safe even for a refund, because a <code>401</code> is given before any work starts. If the second answer is <code>401</code> too, the token was not the problem.</li>
+</ul>
+<h3>Try it: five requests, one expired token</h3>
+<p>The login server in this picture allows three requests at a time. Choose how the client behaves and step through it.</p>
+<div class="lab" id="refresh-lab">
+  <div class="controls">
+    <label>Client <select data-k="client"><option value="none">No lock</option><option value="lock">Lock only</option><option value="look">Lock and second look</option><option value="full">Also remember a failure</option></select></label>
+    <label>Login server <select data-k="login"><option value="up">Works</option><option value="down">Is down</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next step</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="stage"><svg viewBox="0 0 360 232" role="img" aria-label="Five requests and the login server"></svg>
+    <dl class="ledger"><dt>Logins sent</dt><dd data-v="calls"></dd><dt>Requests with a token</dt><dd data-v="done"></dd><dt>Result</dt><dd data-v="result"></dd></dl></div>
+</div>
+
+<h3>Worked example</h3>
+<p>These are real runs of the lab. Fifty requests start together with no token:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Client</th>
+<th>Token endpoint answers</th>
+<th>What the callers saw</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No lock</td>
+<td>30 × <code>200</code>, 90 × <code>429</code></td>
+<td>29 fine, 20 login errors, 1 × <code>503</code></td>
+<td>28 s</td>
+</tr>
+<tr>
+<td>Lock and second look</td>
+<td>1 × <code>200</code></td>
+<td>49 fine, 1 × <code>503</code></td>
+<td>8 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>The one <code>503</code> in each row comes from F1's planned failures. <code>CRMClient</code> tries four times and then gives up. It has nothing to do with the login. Your numbers will vary a little.</p>
+<h3>In production</h3>
+<ul>
+<li><strong>One lock covers one process.</strong> Ten copies of your service hold ten tokens and make ten refreshes. That is normally fine. A shared cache in Redis would reduce it, and would also put a live token in one more place.</li>
+<li><strong>The Claude SDK does the same job for you.</strong> With federation, it starts trying to refresh <a href="https://platform.claude.com/docs/en/manage-claude/workload-identity-federation#token-lifetime-and-refresh">120 seconds before expiry</a> and keeps using the old token if that fails. From 30 seconds before expiry, a failed refresh is an error. Our client has only one limit. If you run it against a login server that is sometimes down, add the second one.</li>
+<li><strong>Measure time with a clock that cannot jump.</strong> <code>time.time()</code> changes when the computer corrects its clock. <code>time.monotonic()</code> only moves forward.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>You have a lock but forgot the second look. How many logins do 50 waiting requests cause?</summary><div><p>Fifty. They no longer happen at the same time, which makes it worse in one way: they form a queue, and the last request waits for all the others. The lock gives order. The second look removes the work.</p></div></details>
+<details><summary>Why must the client count the token&#x27;s age from before it sent the login request?</summary><div><p><code>expires_in</code> is counted from when the server made the token. The reply then needs time to travel. If you start counting on arrival, you believe the token lives longer than it does.</p></div></details></section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. Acting for a person</h2>
+<h3>The idea</h3>
+<p>So far a program spoke for itself. An agent often works <strong>for somebody</strong>. Then two questions matter: which program is calling, and on whose behalf? If the API knows only the program, it can only apply the program's rights, and those are usually far wider than any single customer's.</p>
+<p><strong>Think of a hotel's cleaning staff.</strong> Their card opens every room. When a guest asks "please fetch my bag from room 12", the employee can do it. The card will not stop them if room 12 is somebody else's. Give the helper a copy of the guest's own card, and the wrong door stays shut without anybody having to think.</p>
+<h3>Step by step</h3>
+<p>A person must log in without giving their password to your app. The standard way is the <strong>authorization code</strong> flow with <strong>PKCE</strong> (say "pixy", Proof Key for Code Exchange, <a href="https://www.rfc-editor.org/rfc/rfc7636.html">RFC 7636</a>):</p>
+<ol>
+<li>The app invents a long random text, the <strong>verifier</strong>, and keeps it. It computes the <strong>challenge</strong>, a SHA-256 hash of it.</li>
+<li>The app sends the person's browser to the login server with the challenge.</li>
+<li>The person logs in <strong>there</strong> and agrees. The app never sees the password.</li>
+<li>The login server sends the browser back to the app with a <strong>code</strong>, which works once and only for a short time.</li>
+<li>The app sends the code and the verifier to the token endpoint. The server hashes the verifier and compares.</li>
+</ol>
+<ol class="turns"><li><b>App</b> creates a verifier, and sends the browser to the login page with the challenge and a random state</li><li><b>Person</b> logs in at the login server and agrees</li><li><b>Login server</b> sends the browser back to the app with a code and the same state</li><li><b>App</b> checks the state, then sends the code and the verifier straight to the login server</li><li><b>Login server</b> hashes the verifier, compares it with the challenge, and returns a token for this person</li></ol>
+<p>The code travels through the browser, where other software may see it. Without the verifier, which never went through the browser, a stolen code is useless. The random <strong>state</strong> value lets the app check that the answer belongs to a login it started.</p>
+<p>PKCE began as protection for apps that cannot keep a secret, such as phone apps. RFC 9700 now <a href="https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1.1">requires it for those and recommends it for the rest</a>. The same document says that the older password grant <a href="https://www.rfc-editor.org/rfc/rfc9700.html#section-2.4">must not be used</a>.</p>
+<h3>Worked example</h3>
+<p>The standard gives an example pair, which you can check with four lines of Python:</p>
+<figure class="code"><figcaption><span>PKCE by hand</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">base64</span><span class="o">,</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="n">verifier</span> <span class="o">=</span> <span class="s2">"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"</span>
+<span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">verifier</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">digest</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64encode</span><span class="p">(</span><span class="n">digest</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="sa">b</span><span class="s2">"="</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">())</span></code></pre></figure>
+<figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM</code></pre></figure>
+<p>With a customer's token, the same API gives different answers:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Token of the ResolveDesk service</th>
+<th>Token of <code>cust_001</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /v1/orders/ord_0001</code> (theirs)</td>
+<td><code>200</code></td>
+<td><code>200</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/orders/ord_0002</code> (not theirs)</td>
+<td><code>200</code></td>
+<td><code>404</code></td>
+</tr>
+<tr>
+<td><code>GET /v1/orders</code></td>
+<td>All 250 orders</td>
+<td>Their 13 orders</td>
+</tr>
+<tr>
+<td><code>GET /v1/orders?customer_id=cust_002</code></td>
+<td>That customer's orders</td>
+<td><code>403</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>ord_0002</code> gives <code>404</code> and not <code>403</code>. A <code>403</code> would confirm that the order exists.</p>
+<h3>In production</h3>
+<p><strong>Whose identity should an agent use?</strong> For a user's data, use the user's token. If a trick in a message makes the model ask for another customer's order, the API refuses, whatever the model believes.</p>
+<p>Sometimes only a service account is available, for example for a nightly job or an old system. Then your own code must compare the user with the record <strong>on every call</strong>. The user's identity comes from your verified session. It never comes from the model, the message or a tool argument.</p>
+<p>Between the two there is <strong>token exchange</strong> (<a href="https://www.rfc-editor.org/rfc/rfc8693.html">RFC 8693</a>). A service trades a user's token for a new one that names both the user and the service. Logs then show who asked and who acted. Many identity providers have a version of it, often called "on behalf of".</p>
+<h3>Check yourself</h3>
+<details><summary>The model calls `get_order(order_id=&quot;ord_0002&quot;, customer_id=&quot;cust_002&quot;)` during a chat with `cust_001`. Which value do you trust?</summary><div><p>Only the customer from your verified session, <code>cust_001</code>. Remove <code>customer_id</code> from the tool's inputs, so the model cannot supply it at all. The order ID may come from the model, because the API checks who owns that order.</p></div></details>
+<details><summary>Someone steals the code from the browser&#x27;s address bar. Why can they not use it?</summary><div><p>They also need the verifier, which stayed in the app and was never sent through the browser. The server stored the challenge with the code and will refuse a verifier that does not match.</p></div></details></section>
+<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<p>This is the complete lab solution. Read it once for the reasons, then close it before you start the lab. The project has two halves: <code>orders_auth.py</code> is the server side and <code>token_client.py</code> is the client side. <code>orders_api.py</code> from F1 changes in a few places only.</p>
+<h3>Settings</h3>
+<figure class="code"><figcaption><span>solution/orders_auth.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hmac</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">secrets</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">deque</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">closing</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">threading</span><span class="w"> </span><span class="kn">import</span> <span class="n">Lock</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_qsl</span><span class="p">,</span> <span class="n">unquote_plus</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">uuid4</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">jwt</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">APIRouter</span><span class="p">,</span> <span class="n">Depends</span><span class="p">,</span> <span class="n">HTTPException</span><span class="p">,</span> <span class="n">Request</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">JSONResponse</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.security</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span><span class="n">HTTPAuthorizationCredentials</span><span class="p">,</span> <span class="n">HTTPBasic</span><span class="p">,</span>
+                              <span class="n">HTTPBasicCredentials</span><span class="p">,</span> <span class="n">HTTPBearer</span><span class="p">)</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"uvicorn.error"</span><span class="p">)</span>
+<span class="n">ISSUER</span> <span class="o">=</span> <span class="s2">"http://127.0.0.1:9001"</span>
+<span class="n">AUDIENCE</span> <span class="o">=</span> <span class="s2">"orders-api"</span>
+<span class="n">PUBLIC_PATHS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"/oauth/token"</span><span class="p">}</span>  <span class="c1"># everything else needs a token</span>
+<span class="n">WINDOW</span> <span class="o">=</span> <span class="mi">10</span>  <span class="c1"># seconds, for the token endpoint's rate limit</span>
+
+
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">AuthState</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Environment variables set it at startup. repr=False keeps the key out of logs."""</span>
+    <span class="n">signing_key</span><span class="p">:</span> <span class="nb">bytes</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="p">(</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"ORDERS_SIGNING_KEY"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="ow">or</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_bytes</span><span class="p">(</span><span class="mi">32</span><span class="p">)))</span>
+    <span class="n">token_seconds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+        <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"ORDERS_TOKEN_SECONDS"</span><span class="p">,</span> <span class="s2">"60"</span><span class="p">)))</span>
+    <span class="n">token_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span>
+        <span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"ORDERS_TOKEN_LIMIT"</span><span class="p">,</span> <span class="s2">"10"</span><span class="p">)))</span>
+    <span class="n">calls</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">deque</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">lock</span><span class="p">:</span> <span class="n">Lock</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">Lock</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong><code>PUBLIC_PATHS</code></strong> lists what is open. Everything else is closed. The opposite, a list of what is closed, fails on the day somebody forgets to add a route.</li>
+<li><strong><code>signing_key</code></strong> is random at each start unless you set <code>ORDERS_SIGNING_KEY</code>. Restarting the server therefore ends every session. That is handy here, because it shows what a key change looks like.</li>
+<li><strong><code>repr=False</code></strong> keeps the key out of <code>print(state)</code> and out of error reports that show variables this way.</li>
+</ul>
+<h3>Clients and their secrets</h3>
+<figure class="code"><figcaption><span>solution/orders_auth.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">clients_db</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">:</span>
+    <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE IF NOT EXISTS clients (client_id TEXT NOT NULL, "</span>
+               <span class="s2">"secret_hash TEXT NOT NULL, scopes TEXT NOT NULL)"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">db</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">hashed</span><span class="p">(</span><span class="n">secret</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A fast hash is fine for a long random secret. It is not fine for passwords."""</span>
+    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">secret</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">add_client</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">client_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">scopes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a new secret. Older secrets of this client keep working."""</span>
+    <span class="k">if</span> <span class="n">client_id</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"cust_"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cust_ names belong to customers"</span><span class="p">)</span>  <span class="c1"># see read_token</span>
+    <span class="n">secret</span> <span class="o">=</span> <span class="n">secrets</span><span class="o">.</span><span class="n">token_urlsafe</span><span class="p">(</span><span class="mi">32</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">clients_db</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO clients VALUES (?, ?, ?)"</span><span class="p">,</span>
+                   <span class="p">(</span><span class="n">client_id</span><span class="p">,</span> <span class="n">hashed</span><span class="p">(</span><span class="n">secret</span><span class="p">),</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">scopes</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">secret</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">revoke_old</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">client_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Keep only the newest secret."""</span>
+    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">clients_db</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+            <span class="s2">"DELETE FROM clients WHERE client_id = ? AND rowid &lt; "</span>
+            <span class="s2">"(SELECT MAX(rowid) FROM clients WHERE client_id = ?)"</span><span class="p">,</span>
+            <span class="p">(</span><span class="n">client_id</span><span class="p">,</span> <span class="n">client_id</span><span class="p">))</span><span class="o">.</span><span class="n">rowcount</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_secrets</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">client_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">clients_db</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT secret_hash, scopes FROM clients WHERE client_id = ?"</span><span class="p">,</span>
+                          <span class="p">(</span><span class="n">client_id</span><span class="p">,))</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span></code></pre></figure>
+<ul>
+<li><strong>Several rows per client</strong> are what makes rotation without downtime possible.</li>
+<li><strong>The name check</strong> looks odd. <code>read_token</code> below treats a token as "the program itself" when <code>sub</code> equals <code>client_id</code>. If a program could register under the name <code>cust_001</code>, the two would be mixed up. RFC 9700 <a href="https://www.rfc-editor.org/rfc/rfc9700.html#section-4.15">describes this attack</a>.</li>
+<li><strong><code>?</code> parameters</strong> keep the client ID, which comes from outside, from being read as SQL.</li>
+</ul>
+<h3>Checking the client</h3>
+<figure class="code"><figcaption><span>solution/orders_auth.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">OAuthError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">error</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">headers</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="n">error</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span> <span class="o">=</span> <span class="n">status</span><span class="p">,</span> <span class="n">error</span><span class="p">,</span> <span class="n">headers</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_rate</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">AuthState</span><span class="p">,</span> <span class="n">client_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">state</span><span class="o">.</span><span class="n">lock</span><span class="p">:</span>  <span class="c1"># FastAPI runs these functions in several threads</span>
+        <span class="n">calls</span> <span class="o">=</span> <span class="n">state</span><span class="o">.</span><span class="n">calls</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">client_id</span><span class="p">,</span> <span class="n">deque</span><span class="p">())</span>
+        <span class="k">while</span> <span class="n">calls</span> <span class="ow">and</span> <span class="n">calls</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="n">now</span> <span class="o">-</span> <span class="n">WINDOW</span><span class="p">:</span>
+            <span class="n">calls</span><span class="o">.</span><span class="n">popleft</span><span class="p">()</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">calls</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">state</span><span class="o">.</span><span class="n">token_limit</span><span class="p">:</span>
+            <span class="n">wait</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">calls</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">WINDOW</span> <span class="o">-</span> <span class="n">now</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="k">raise</span> <span class="n">OAuthError</span><span class="p">(</span><span class="mi">429</span><span class="p">,</span> <span class="s2">"too_many_requests"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"Retry-After"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">wait</span><span class="p">)})</span>
+        <span class="n">calls</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">now</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">client_credentials</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">form</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+                       <span class="n">basic</span><span class="p">:</span> <span class="n">HTTPBasicCredentials</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A program proves who it is with its own ID and secret."""</span>
+    <span class="n">bad_client</span> <span class="o">=</span> <span class="n">OAuthError</span><span class="p">(</span><span class="mi">401</span><span class="p">,</span> <span class="s2">"invalid_client"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"WWW-Authenticate"</span><span class="p">:</span> <span class="s2">"Basic"</span><span class="p">})</span>
+    <span class="k">if</span> <span class="n">basic</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">bad_client</span>
+    <span class="n">client_id</span><span class="p">,</span> <span class="n">secret</span> <span class="o">=</span> <span class="n">unquote_plus</span><span class="p">(</span><span class="n">basic</span><span class="o">.</span><span class="n">username</span><span class="p">),</span> <span class="n">unquote_plus</span><span class="p">(</span><span class="n">basic</span><span class="o">.</span><span class="n">password</span><span class="p">)</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">find_secrets</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">db_path</span><span class="p">,</span> <span class="n">client_id</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">known</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">bad_client</span>
+    <span class="n">check_rate</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">auth</span><span class="p">,</span> <span class="n">client_id</span><span class="p">)</span>  <span class="c1"># before the check: slows guessing</span>
+    <span class="k">for</span> <span class="n">secret_hash</span><span class="p">,</span> <span class="n">scopes</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">hmac</span><span class="o">.</span><span class="n">compare_digest</span><span class="p">(</span><span class="n">secret_hash</span><span class="p">,</span> <span class="n">hashed</span><span class="p">(</span><span class="n">secret</span><span class="p">)):</span>
+            <span class="n">allowed</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">scopes</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+            <span class="k">break</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">bad_client</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"scope"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="ow">or</span> <span class="n">allowed</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span> <span class="o">&lt;=</span> <span class="n">allowed</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">OAuthError</span><span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="s2">"invalid_scope"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"sub"</span><span class="p">:</span> <span class="n">client_id</span><span class="p">,</span> <span class="s2">"client_id"</span><span class="p">:</span> <span class="n">client_id</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">wanted</span><span class="p">))}</span>
+
+
+<span class="n">GRANTS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"client_credentials"</span><span class="p">:</span> <span class="n">client_credentials</span><span class="p">}</span></code></pre></figure>
+<ul>
+<li><strong><code>check_rate</code> runs before the comparison.</strong> Wrong guesses count, which slows down anyone trying secrets. The standard <a href="https://www.rfc-editor.org/rfc/rfc6749.html#section-2.3.1">requires protection against guessing</a>. The cost is that somebody who knows your client ID can use up your limit. Real systems also limit by network address.</li>
+<li><strong><code>unquote_plus</code></strong> is there because OAuth form-encodes the ID and secret before they go into the Basic header. Ours contain no special characters, but other clients' secrets may.</li>
+<li><strong><code>wanted &lt;= allowed</code></strong> is Python's test for "is a subset of". A client may ask for less than it has, never for more.</li>
+<li><strong><code>GRANTS</code></strong> maps a grant type to its function. The challenge adds a second one.</li>
+</ul>
+<h3>The token endpoint</h3>
+<figure class="code"><figcaption><span>solution/orders_auth.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">router</span> <span class="o">=</span> <span class="n">APIRouter</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">make_token</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">AuthState</span><span class="p">,</span> <span class="n">claims</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">())</span>
+    <span class="k">return</span> <span class="n">jwt</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span>
+        <span class="p">{</span><span class="o">**</span><span class="n">claims</span><span class="p">,</span> <span class="s2">"iss"</span><span class="p">:</span> <span class="n">ISSUER</span><span class="p">,</span> <span class="s2">"aud"</span><span class="p">:</span> <span class="n">AUDIENCE</span><span class="p">,</span> <span class="s2">"iat"</span><span class="p">:</span> <span class="n">now</span><span class="p">,</span>
+         <span class="s2">"exp"</span><span class="p">:</span> <span class="n">now</span> <span class="o">+</span> <span class="n">state</span><span class="o">.</span><span class="n">token_seconds</span><span class="p">,</span> <span class="s2">"jti"</span><span class="p">:</span> <span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">},</span>
+        <span class="n">state</span><span class="o">.</span><span class="n">signing_key</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="s2">"HS256"</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"typ"</span><span class="p">:</span> <span class="s2">"at+jwt"</span><span class="p">})</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">form_pairs</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+    <span class="k">return</span> <span class="n">parse_qsl</span><span class="p">((</span><span class="k">await</span> <span class="n">request</span><span class="o">.</span><span class="n">body</span><span class="p">())</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">))</span>
+
+
+<span class="nd">@router</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/oauth/token"</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">token</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">pairs</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">form_pairs</span><span class="p">)],</span>
+          <span class="n">basic</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">HTTPBasicCredentials</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+                           <span class="n">Depends</span><span class="p">(</span><span class="n">HTTPBasic</span><span class="p">(</span><span class="n">auto_error</span><span class="o">=</span><span class="kc">False</span><span class="p">))]):</span>
+    <span class="n">form</span><span class="p">,</span> <span class="n">state</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">pairs</span><span class="p">),</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">auth</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">form</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pairs</span><span class="p">):</span>  <span class="c1"># the same field twice</span>
+            <span class="k">raise</span> <span class="n">OAuthError</span><span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="s2">"invalid_request"</span><span class="p">)</span>
+        <span class="n">grant</span> <span class="o">=</span> <span class="n">GRANTS</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">form</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"grant_type"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">grant</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">OAuthError</span><span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="s2">"unsupported_grant_type"</span><span class="p">)</span>
+        <span class="n">claims</span> <span class="o">=</span> <span class="n">grant</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">form</span><span class="p">,</span> <span class="n">basic</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">OAuthError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"no token given: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">e</span><span class="o">.</span><span class="n">error</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">({</span><span class="s2">"error"</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">error</span><span class="p">},</span> <span class="n">e</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="n">e</span><span class="o">.</span><span class="n">headers</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">"access_token"</span><span class="p">:</span> <span class="n">make_token</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">claims</span><span class="p">),</span> <span class="s2">"token_type"</span><span class="p">:</span> <span class="s2">"Bearer"</span><span class="p">,</span>
+         <span class="s2">"expires_in"</span><span class="p">:</span> <span class="n">state</span><span class="o">.</span><span class="n">token_seconds</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">:</span> <span class="n">claims</span><span class="p">[</span><span class="s2">"scope"</span><span class="p">]},</span>
+        <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Cache-Control"</span><span class="p">:</span> <span class="s2">"no-store"</span><span class="p">})</span></code></pre></figure>
+<ul>
+<li><strong><code>parse_qsl</code></strong> reads the form body with the standard library. FastAPI's own <code>Form</code> needs one more package.</li>
+<li><strong>The duplicate check</strong> matters because two programs may pick different values when a field appears twice. The standard forbids repeated fields.</li>
+<li><strong>Error bodies use <code>error</code></strong>, not FastAPI's <code>detail</code>, because OAuth clients look for that name.</li>
+</ul>
+<h3>Checking a token</h3>
+<figure class="code"><figcaption><span>solution/orders_auth.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Caller</span><span class="p">:</span>
+    <span class="n">client_id</span><span class="p">:</span> <span class="nb">str</span>           <span class="c1"># the program</span>
+    <span class="n">customer_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>  <span class="c1"># the person it acts for, or None for the program itself</span>
+    <span class="n">scopes</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_token</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">AuthState</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Caller</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise jwt.InvalidTokenError unless every check passes."""</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">jwt</span><span class="o">.</span><span class="n">decode_complete</span><span class="p">(</span>
+        <span class="n">text</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">signing_key</span><span class="p">,</span>
+        <span class="n">algorithms</span><span class="o">=</span><span class="p">[</span><span class="s2">"HS256"</span><span class="p">],</span>  <span class="c1"># our choice, never the token's</span>
+        <span class="n">issuer</span><span class="o">=</span><span class="n">ISSUER</span><span class="p">,</span> <span class="n">audience</span><span class="o">=</span><span class="n">AUDIENCE</span><span class="p">,</span>
+        <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"require"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"exp"</span><span class="p">,</span> <span class="s2">"iss"</span><span class="p">,</span> <span class="s2">"aud"</span><span class="p">,</span> <span class="s2">"sub"</span><span class="p">,</span> <span class="s2">"client_id"</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">]})</span>
+    <span class="k">if</span> <span class="n">found</span><span class="p">[</span><span class="s2">"header"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"typ"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"at+jwt"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">jwt</span><span class="o">.</span><span class="n">InvalidTokenError</span><span class="p">(</span><span class="s2">"not an access token"</span><span class="p">)</span>
+    <span class="n">claims</span> <span class="o">=</span> <span class="n">found</span><span class="p">[</span><span class="s2">"payload"</span><span class="p">]</span>
+    <span class="n">is_program</span> <span class="o">=</span> <span class="n">claims</span><span class="p">[</span><span class="s2">"sub"</span><span class="p">]</span> <span class="o">==</span> <span class="n">claims</span><span class="p">[</span><span class="s2">"client_id"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">Caller</span><span class="p">(</span><span class="n">client_id</span><span class="o">=</span><span class="n">claims</span><span class="p">[</span><span class="s2">"client_id"</span><span class="p">],</span>
+                  <span class="n">customer_id</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">is_program</span> <span class="k">else</span> <span class="n">claims</span><span class="p">[</span><span class="s2">"sub"</span><span class="p">],</span>
+                  <span class="n">scopes</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">claims</span><span class="p">[</span><span class="s2">"scope"</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span>
+
+
+<span class="n">Bearer</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">HTTPAuthorizationCredentials</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+                   <span class="n">Depends</span><span class="p">(</span><span class="n">HTTPBearer</span><span class="p">(</span><span class="n">auto_error</span><span class="o">=</span><span class="kc">False</span><span class="p">))]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">current_caller</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">bearer</span><span class="p">:</span> <span class="n">Bearer</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Caller</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># scope["path"] is the path the router uses</span>
+    <span class="k">if</span> <span class="n">request</span><span class="o">.</span><span class="n">scope</span><span class="p">[</span><span class="s2">"path"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">PUBLIC_PATHS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">bearer</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">401</span><span class="p">,</span> <span class="s2">"Token required"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"WWW-Authenticate"</span><span class="p">:</span> <span class="s2">"Bearer"</span><span class="p">})</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">read_token</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">auth</span><span class="p">,</span> <span class="n">bearer</span><span class="o">.</span><span class="n">credentials</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">jwt</span><span class="o">.</span><span class="n">InvalidTokenError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"token refused: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">)</span>  <span class="c1"># the reason, never the token</span>
+        <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">401</span><span class="p">,</span> <span class="s2">"Invalid token"</span><span class="p">,</span> <span class="p">{</span>
+            <span class="s2">"WWW-Authenticate"</span><span class="p">:</span> <span class="s1">'Bearer error="invalid_token"'</span><span class="p">})</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span></code></pre></figure>
+<ul>
+<li><strong><code>issuer=ISSUER</code> is easy to lose.</strong> If you leave it out, PyJWT does not complain. It stops comparing the issuer. You will try this in the lab.</li>
+<li><strong><code>require</code></strong> makes a missing claim an error.</li>
+<li><strong>The person is the default.</strong> If <code>sub</code> is anything other than the program's own ID, the caller is treated as a person with narrow rights. A strange token gets less access, not more.</li>
+<li><strong>The log line</strong> contains the kind of error and never the token. The client gets only <code>invalid_token</code>, as <a href="https://www.rfc-editor.org/rfc/rfc6750.html#section-3.1">RFC 6750</a> defines it.</li>
+</ul>
+<h3>Scopes</h3>
+<figure class="code"><figcaption><span>solution/orders_auth.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">needs</span><span class="p">(</span><span class="n">scope</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Caller</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="n">caller</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Caller</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">current_caller</span><span class="p">)])</span> <span class="o">-&gt;</span> <span class="n">Caller</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">scope</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">caller</span><span class="o">.</span><span class="n">scopes</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"This token lacks </span><span class="si">{</span><span class="n">scope</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="p">{</span>
+                <span class="s2">"WWW-Authenticate"</span><span class="p">:</span> <span class="sa">f</span><span class="s1">'Bearer error="insufficient_scope", scope="</span><span class="si">{</span><span class="n">scope</span><span class="si">}</span><span class="s1">"'</span><span class="p">})</span>
+        <span class="k">return</span> <span class="n">caller</span>
+    <span class="k">return</span> <span class="n">check</span></code></pre></figure>
+<p><code>needs("orders:read")</code> builds a check for one scope. A route asks for it and receives the caller in return, which means you cannot use the caller and forget the check.</p>
+<h3>The door in <code>orders_api.py</code></h3>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">app</span> <span class="o">=</span> <span class="n">FastAPI</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s2">"Mock Orders API"</span><span class="p">,</span> <span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="n">Depends</span><span class="p">(</span><span class="n">current_caller</span><span class="p">)])</span>
+<span class="n">app</span><span class="o">.</span><span class="n">include_router</span><span class="p">(</span><span class="n">router</span><span class="p">)</span>
+<span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">auth</span> <span class="o">=</span> <span class="n">AuthState</span><span class="p">()</span></code></pre></figure>
+<p><code>dependencies=[...]</code> on the app applies to every route, including ones written next year.</p>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">Reader</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Caller</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">needs</span><span class="p">(</span><span class="s2">"orders:read"</span><span class="p">))]</span>
+<span class="n">Refunder</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Caller</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">needs</span><span class="p">(</span><span class="s2">"refunds:write"</span><span class="p">))]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">own_list</span><span class="p">(</span><span class="n">q</span><span class="p">:</span> <span class="n">ListQuery</span><span class="p">,</span> <span class="n">caller</span><span class="p">:</span> <span class="n">Caller</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ListQuery</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A person sees only their own orders. A program sees all."""</span>
+    <span class="k">if</span> <span class="n">caller</span><span class="o">.</span><span class="n">customer_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">q</span><span class="o">.</span><span class="n">customer_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">caller</span><span class="o">.</span><span class="n">customer_id</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span> <span class="s2">"You can only list your own orders"</span><span class="p">)</span>
+        <span class="n">q</span><span class="o">.</span><span class="n">customer_id</span> <span class="o">=</span> <span class="n">caller</span><span class="o">.</span><span class="n">customer_id</span>
+    <span class="k">return</span> <span class="n">q</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">own_order</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">,</span> <span class="n">caller</span><span class="p">:</span> <span class="n">Caller</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">caller</span><span class="o">.</span><span class="n">customer_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">]):</span>
+        <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="s2">"Order not found"</span><span class="p">)</span>  <span class="c1"># do not confirm that it exists</span>
+    <span class="k">return</span> <span class="n">row</span></code></pre></figure>
+<ul>
+<li><strong><code>own_list</code> changes the filter before the query runs.</strong> Reading everything and filtering afterwards would break the page size and would need care in every new route.</li>
+<li><strong>A person who asks for another customer gets <code>403</code>.</strong> Silently returning their own orders instead would answer a different question than the one they asked.</li>
+</ul>
+<p>The routes then ask for <code>caller: Reader</code> or <code>caller: Refunder</code> and call these two helpers. Nothing else from F1 changes.</p>
+<h3>The token cache</h3>
+<figure class="code"><figcaption><span>solution/token_client.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncGenerator</span><span class="p">,</span> <span class="n">AsyncIterator</span><span class="p">,</span> <span class="n">Callable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">asynccontextmanager</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"resolvedesk.auth"</span><span class="p">)</span>
+<span class="n">RETRYABLE</span> <span class="o">=</span> <span class="p">{</span><span class="mi">429</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">502</span><span class="p">,</span> <span class="mi">503</span><span class="p">,</span> <span class="mi">504</span><span class="p">}</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TokenError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""No usable token. The message never holds a token or a secret."""</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">TokenCache</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One token for the whole process, fetched by one task at a time."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">http</span><span class="p">:</span> <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">,</span> <span class="n">client_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">client_secret</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+                 <span class="n">scope</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">early</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+                 <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_http</span> <span class="o">=</span> <span class="n">http</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_login</span> <span class="o">=</span> <span class="p">(</span><span class="n">client_id</span><span class="p">,</span> <span class="n">client_secret</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_scope</span> <span class="o">=</span> <span class="n">scope</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_early</span> <span class="o">=</span> <span class="n">early</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span> <span class="o">=</span> <span class="n">clock</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_token</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_at</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_blocked_until</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">calls</span> <span class="o">=</span> <span class="n">Counter</span><span class="p">()</span>  <span class="c1"># answers from the token endpoint, by status code</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_good</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rejected</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_token</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">rejected</span><span class="p">)</span>
+                <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span><span class="p">()</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_at</span><span class="p">)</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rejected</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""`rejected` is a token the API has just refused, whatever the clock says."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_good</span><span class="p">(</span><span class="n">rejected</span><span class="p">):</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_token</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_good</span><span class="p">(</span><span class="n">rejected</span><span class="p">):</span>  <span class="c1"># another task may have fetched it meanwhile</span>
+                <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">()</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_token</span></code></pre></figure>
+<ul>
+<li><strong><code>_good</code> answers one question</strong>: may I use this token now? It is false when there is no token, when the token is old, and when it is the one the API has just refused.</li>
+<li><strong><code>rejected</code></strong> prevents a second stampede. Fifty requests get <code>401</code> with the same old token. The first one fetches a new token. The other 49 then find a token that differs from the one they complain about, and use it.</li>
+</ul>
+<figure class="code"><figcaption><span>solution/token_client.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">_fetch</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Asking twice only makes a second token, so a retry is safe."""</span>
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span><span class="p">()</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_blocked_until</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">TokenError</span><span class="p">(</span><span class="s2">"Login failed a moment ago, not trying again yet"</span><span class="p">)</span>
+    <span class="n">problem</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">):</span>
+        <span class="n">asked_at</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span><span class="p">()</span>  <span class="c1"># before the call: the token ages in transit</span>
+        <span class="n">wait</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="mi">2</span><span class="o">**</span><span class="n">attempt</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">r</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">_http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/oauth/token"</span><span class="p">,</span> <span class="n">auth</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_login</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"grant_type"</span><span class="p">:</span> <span class="s2">"client_credentials"</span><span class="p">,</span> <span class="s2">"scope"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_scope</span><span class="p">})</span>
+        <span class="k">except</span> <span class="n">httpx</span><span class="o">.</span><span class="n">TransportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">calls</span><span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">status_code</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">200</span><span class="p">:</span>
+                <span class="k">try</span><span class="p">:</span>
+                    <span class="n">token</span><span class="p">,</span> <span class="n">seconds</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">json</span><span class="p">()[</span><span class="s2">"access_token"</span><span class="p">],</span> <span class="nb">float</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">json</span><span class="p">()[</span><span class="s2">"expires_in"</span><span class="p">])</span>
+                <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+                    <span class="n">problem</span> <span class="o">=</span> <span class="s2">"unreadable answer"</span>
+                    <span class="k">break</span>
+                <span class="c1"># a very short token is used for half its life</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_refresh_at</span> <span class="o">=</span> <span class="n">asked_at</span> <span class="o">+</span> <span class="nb">max</span><span class="p">(</span><span class="n">seconds</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_early</span><span class="p">,</span> <span class="n">seconds</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_token</span> <span class="o">=</span> <span class="n">token</span>
+                <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"new token, valid for </span><span class="si">%.0f</span><span class="s2"> s"</span><span class="p">,</span> <span class="n">seconds</span><span class="p">)</span>
+                <span class="k">return</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"status </span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">status_code</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">status_code</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">RETRYABLE</span><span class="p">:</span>  <span class="c1"># a wrong secret stays wrong</span>
+                <span class="k">break</span>
+            <span class="n">header</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"retry-after"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">header</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+                <span class="n">wait</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">wait</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">header</span><span class="p">),</span> <span class="mi">30</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">attempt</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">wait</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">_blocked_until</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span><span class="p">()</span> <span class="o">+</span> <span class="mi">5</span>  <span class="c1"># waiting tasks fail now, not in turn</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"could not get a token: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="n">TokenError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Could not get a token: </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong><code>problem</code> holds a status or an error name.</strong> The secret is never part of a message.</li>
+<li><strong>A <code>401</code> from the login is not retried.</strong> A wrong secret stays wrong, and repeated attempts can lock an account.</li>
+<li><strong><code>seconds / 2</code></strong> protects against very short tokens. With <code>expires_in: 8</code> and <code>early=10</code>, the token would otherwise count as old on arrival, and every request would log in.</li>
+</ul>
+<h3>Attaching the token</h3>
+<figure class="code"><figcaption><span>solution/token_client.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">BearerAuth</span><span class="p">(</span><span class="n">httpx</span><span class="o">.</span><span class="n">Auth</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Plug into httpx.AsyncClient(auth=...). The code that sends requests stays the same."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tokens</span><span class="p">:</span> <span class="n">TokenCache</span><span class="p">,</span> <span class="n">origin</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">tokens</span> <span class="o">=</span> <span class="n">tokens</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">origin</span> <span class="o">=</span> <span class="n">httpx</span><span class="o">.</span><span class="n">URL</span><span class="p">(</span><span class="n">origin</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">refused</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># 401 answers from the API</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">async_auth_flow</span><span class="p">(</span>
+            <span class="bp">self</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">httpx</span><span class="o">.</span><span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncGenerator</span><span class="p">[</span><span class="n">httpx</span><span class="o">.</span><span class="n">Request</span><span class="p">,</span> <span class="n">httpx</span><span class="o">.</span><span class="n">Response</span><span class="p">]:</span>
+        <span class="n">ours</span><span class="p">,</span> <span class="n">url</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">origin</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">url</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">url</span><span class="o">.</span><span class="n">scheme</span><span class="p">,</span> <span class="n">url</span><span class="o">.</span><span class="n">host</span><span class="p">,</span> <span class="n">url</span><span class="o">.</span><span class="n">port</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="n">ours</span><span class="o">.</span><span class="n">scheme</span><span class="p">,</span> <span class="n">ours</span><span class="o">.</span><span class="n">host</span><span class="p">,</span> <span class="n">ours</span><span class="o">.</span><span class="n">port</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">TokenError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Refusing to send the token to </span><span class="si">{</span><span class="n">url</span><span class="o">.</span><span class="n">host</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">token</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">tokens</span><span class="o">.</span><span class="n">get</span><span class="p">()</span>
+        <span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"Authorization"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">token</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="k">yield</span> <span class="n">request</span>
+        <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">401</span><span class="p">:</span>  <span class="c1"># refused before any work, so safe to repeat once</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">refused</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">token</span> <span class="o">=</span> <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">tokens</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">rejected</span><span class="o">=</span><span class="n">token</span><span class="p">)</span>
+            <span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"Authorization"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Bearer </span><span class="si">{</span><span class="n">token</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">yield</span> <span class="n">request</span>
+
+
+<span class="nd">@asynccontextmanager</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">orders_http</span><span class="p">(</span><span class="n">base</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"http://127.0.0.1:9001"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""An HTTP client that is already logged in. Pass it to CRMClient."""</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">(</span><span class="n">base_url</span><span class="o">=</span><span class="n">base</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span> <span class="k">as</span> <span class="n">login</span><span class="p">:</span>
+        <span class="n">tokens</span> <span class="o">=</span> <span class="n">TokenCache</span><span class="p">(</span><span class="n">login</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ORDERS_CLIENT_ID"</span><span class="p">],</span>
+                            <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ORDERS_CLIENT_SECRET"</span><span class="p">])</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">(</span><span class="n">base_url</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">base</span><span class="si">}</span><span class="s2">/v1"</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+                                     <span class="n">auth</span><span class="o">=</span><span class="n">BearerAuth</span><span class="p">(</span><span class="n">tokens</span><span class="p">,</span> <span class="n">base</span><span class="p">))</span> <span class="k">as</span> <span class="n">http</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">http</span></code></pre></figure>
+<ul>
+<li><strong><code>httpx.Auth</code></strong> is HTTPX's place for login code. <code>yield request</code> sends the request and gives back the response. Because the login lives here, the course's <code>crm_client.py</code> needs no change at all.</li>
+<li><strong>The origin check</strong> keeps the token at home. If a list response contains a link to another host and the client follows it, the token would go along. The course's <code>enterprise.py</code> has the same rule for pagination links.</li>
+<li><strong>Two HTTP clients</strong>, one for login and one for the API. The login client has no <code>auth</code>, so asking for a token never needs a token.</li>
+</ul></section>
+<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
+<h3>Reading a token without checking it</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">claims</span> <span class="o">=</span> <span class="n">jwt</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"verify_signature"</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
+<span class="n">customer</span> <span class="o">=</span> <span class="n">claims</span><span class="p">[</span><span class="s2">"sub"</span><span class="p">]</span></code></pre></figure>
+<p>Anyone can write a token that says <code>cust_001</code>. This line is useful for debugging and dangerous anywhere else.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">claims</span> <span class="o">=</span> <span class="n">jwt</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">algorithms</span><span class="o">=</span><span class="p">[</span><span class="s2">"HS256"</span><span class="p">],</span> <span class="n">issuer</span><span class="o">=</span><span class="n">ISSUER</span><span class="p">,</span> <span class="n">audience</span><span class="o">=</span><span class="n">AUDIENCE</span><span class="p">,</span>
+                    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"require"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"exp"</span><span class="p">,</span> <span class="s2">"iss"</span><span class="p">,</span> <span class="s2">"aud"</span><span class="p">,</span> <span class="s2">"sub"</span><span class="p">]})</span></code></pre></figure>
+<h3>Letting the token choose the algorithm</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">alg</span> <span class="o">=</span> <span class="n">jwt</span><span class="o">.</span><span class="n">get_unverified_header</span><span class="p">(</span><span class="n">token</span><span class="p">)[</span><span class="s2">"alg"</span><span class="p">]</span>
+<span class="n">claims</span> <span class="o">=</span> <span class="n">jwt</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">algorithms</span><span class="o">=</span><span class="p">[</span><span class="n">alg</span><span class="p">],</span> <span class="n">audience</span><span class="o">=</span><span class="n">AUDIENCE</span><span class="p">)</span></code></pre></figure>
+<p>The sender writes that header. Mixing algorithm families has led to forged tokens in real systems.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">claims</span> <span class="o">=</span> <span class="n">jwt</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">algorithms</span><span class="o">=</span><span class="p">[</span><span class="s2">"HS256"</span><span class="p">],</span> <span class="n">audience</span><span class="o">=</span><span class="n">AUDIENCE</span><span class="p">)</span></code></pre></figure>
+<h3>Logging the request</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"calling </span><span class="si">%s</span><span class="s2"> with </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="p">))</span></code></pre></figure>
+<p><code>dict(...)</code> contains the full <code>Authorization</code> header. Anyone who can read the logs can now use the API.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"calling </span><span class="si">%s</span><span class="s2">, request_id=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="n">request_id</span><span class="p">)</span></code></pre></figure>
+<p>HTTPX hides this header when you print <code>request.headers</code> itself. That protection is lost once you turn it into a <code>dict</code>.</p>
+<h3>Taking the customer from the request</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">get_orders</span><span class="p">(</span><span class="n">customer_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>  <span class="c1"># filled in by the model or the browser</span>
+    <span class="k">return</span> <span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/orders"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"customer_id"</span><span class="p">:</span> <span class="n">customer_id</span><span class="p">})</span></code></pre></figure>
+<p>A filter is a wish. It proves nothing about the person who sends it.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">get_orders</span><span class="p">(</span><span class="n">session</span><span class="p">):</span>  <span class="c1"># verified by your own login code</span>
+    <span class="k">return</span> <span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/orders"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"customer_id"</span><span class="p">:</span> <span class="n">session</span><span class="o">.</span><span class="n">customer_id</span><span class="p">})</span></code></pre></figure>
+<h3>Refreshing on every 401 without a limit</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">while</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">401</span><span class="p">:</span>
+    <span class="n">response</span> <span class="o">=</span> <span class="n">send</span><span class="p">(</span><span class="n">new_token</span><span class="p">())</span></code></pre></figure>
+<p>If the account is disabled or the audience is wrong, this never ends, and it floods the login server.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="mi">401</span><span class="p">:</span>
+    <span class="n">response</span> <span class="o">=</span> <span class="n">send</span><span class="p">(</span><span class="n">new_token</span><span class="p">())</span>  <span class="c1"># once; a second 401 goes to the caller</span></code></pre></figure></section>
+<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview preparation</h2>
+<p>Say each answer aloud in about 60 seconds before you open it.</p>
+<div class="qa"><h3>1. What is the difference between authentication and authorization?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Authentication answers who you are. Authorization answers what you may do. They fail differently. If a token is missing or expired, the API returns 401, and the client may get a new token and try once more. If the token is fine but lacks permission, the API returns 403, and a new token will not help. I keep them apart in code too. One function turns a token into a caller. Another checks that this caller has the scope, and that the record belongs to them.</p><h4>Likely follow-up</h4><p><strong>Why might an API return 404 when a user asks for someone else&#x27;s order?</strong> A 403 confirms that the order exists. With 404 the answer is the same for a foreign order and for one that does not exist, so nobody can search for valid IDs.</p><h4>A weak answer</h4><p>&quot;They are both about logging in. 401 and 403 mean access denied.&quot;</p><p>It misses that one can be fixed by a new token and the other cannot, which decides what the client should do.</p></div></details></div>
+<div class="qa"><h3>2. What must an API check in a JWT before it trusts it?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>First the signature, with an algorithm that my code fixes and never takes from the token&#x27;s header. Then exp, so that it is still valid. Then iss, so that it comes from the login server I trust. Then aud, so that it was meant for my API and not for another one. A missing claim must count as a failure. I also check the type, so that an ID token is not accepted as an access token. Only after that do I read the scopes and the subject.</p><h4>Likely follow-up</h4><p><strong>Is the content of a JWT secret?</strong> No. It is Base64, which anyone can decode. The signature shows that nobody changed it. Personal data does not belong in it.</p><h4>A weak answer</h4><p>&quot;I decode it and check that it has not expired.&quot;</p><p>Decoding proves nothing. Anyone can write a token with any user in it and a date in the future.</p></div></details></div>
+<div class="qa"><h3>3. When would you use an API key, and when OAuth client credentials?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A key is fine for simple service-to-service calls, especially when the provider offers nothing else. I keep it in a secret manager, give it the smallest rights and rotate it. With client credentials, the long-lived secret goes only to the token endpoint, and all other calls carry a token that lives for minutes and has limited scopes. A leaked token is then a small problem. The cost is a login step, a cache and a refresh. If the platform supports workload identity, I prefer that, because there is no stored secret at all.</p><h4>Likely follow-up</h4><p><strong>How do you rotate a secret without downtime?</strong> Two must work at the same time. I create the new one, roll it out, check in the logs that the old one is unused, and then revoke it.</p><h4>A weak answer</h4><p>&quot;OAuth is more secure, so I would always use OAuth.&quot;</p><p>It gives no reason and ignores the cost. A client secret in a public repository is as bad as a leaked key.</p></div></details></div>
+<div class="qa"><h3>4. Fifty concurrent requests find an expired token. What happens, and how do you prevent it?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Without care, all fifty ask for a new token. The login server limits them with 429, and requests fail although the credentials are right. I keep one cached token per process. If it is still good, I return it without a lock. If not, I take an asyncio.Lock, look at the cache again, and only then fetch. The second look matters, because the other 49 were waiting while the first one refreshed. I also refresh some seconds early, and I remember a failed login briefly so that the waiting requests do not each try again.</p><h4>Likely follow-up</h4><p><strong>What changes with ten processes?</strong> Each process has its own lock and token, so there are ten refreshes. That is usually fine. Adding some randomness to the refresh time spreads them. A shared cache is possible, but it puts a live token in one more system.</p><h4>A weak answer</h4><p>&quot;I add a lock around the refresh.&quot;</p><p>With a lock alone, the fifty requests refresh one after another. That is still fifty logins, and it is slower.</p></div></details></div>
+<div class="qa"><h3>5. Your client gets a 401 although its token has not expired. What do you do?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I get a new token and repeat the request once. The server may have changed its signing key or revoked the token. A repeat is safe even for a POST, because a 401 is given before any work is done. If the second answer is also 401, I stop and return the error, because the cause is something else: a wrong audience, a disabled client or a clock problem. Under load, I tell the cache which token was refused. Then the first request refreshes, and the others use the result.</p><h4>Likely follow-up</h4><p><strong>How do you find the cause?</strong> From the server&#x27;s log. It records the kind of failure, such as an expired token or a bad signature, with the request ID and without the token itself.</p><h4>A weak answer</h4><p>&quot;I retry with exponential backoff until it works.&quot;</p><p>Waiting does not repair a wrong credential, and repeated failed logins can lock the account.</p></div></details></div>
+<div class="qa"><h3>6. Explain authorization code with PKCE. What does PKCE protect against?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The app creates a random verifier and sends only its SHA-256 hash, the challenge, with the browser to the login page. The person logs in there, so the app never sees the password. The browser comes back with a short-lived code. The app then sends the code and the original verifier straight to the token endpoint, which hashes the verifier and compares. PKCE protects against a stolen code. The code travels through the browser and may leak, but without the verifier it is useless. I also check the state value and register the exact redirect address.</p><h4>Likely follow-up</h4><p><strong>Is PKCE needed when the app has a client secret?</strong> RFC 9700 recommends it there too. The secret proves which app is calling. PKCE proves that it is the same login attempt that started the flow.</p><h4>A weak answer</h4><p>&quot;PKCE encrypts the code so nobody can read it.&quot;</p><p>Nothing is encrypted. The code can be read, but it cannot be used without the verifier.</p></div></details></div>
+<div class="qa"><h3>7. Whose identity should an agent use to call an external API, its own or the user's?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>For the user&#x27;s data, the user&#x27;s delegated token. Then the API itself enforces what this person may see. If a prompt injection makes the model ask for another customer&#x27;s order, the API says no. For work that belongs to nobody in particular, such as a nightly sync, a service account with narrow scopes is right. If only a service account exists for user data, my code must check the user&#x27;s permission on every call, with the identity from the verified session. The model never supplies the user ID or the tenant.</p><h4>Likely follow-up</h4><p><strong>The user&#x27;s token expires in the middle of a long agent run. What then?</strong> If I hold a refresh token, stored encrypted on the server, I renew it. If not, I stop at a safe point, save the state and ask the user to log in again. I do not switch to the service account, because that would silently widen the rights.</p><h4>A weak answer</h4><p>&quot;The agent has a service account, and the system prompt tells it to look only at the user&#x27;s own data.&quot;</p><p>A prompt is not a permission check. One successful injection opens every customer&#x27;s data.</p></div></details></div>
+<div class="qa"><h3>8. You find an access token and a client secret in the application logs. What do you do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I treat both as leaked. First I limit the damage: I create a new client secret, roll it out and revoke the old one. The token expires on its own within minutes. If it lives longer, I revoke it or rotate the signing key. Then I check who could read those logs and whether the credentials were used from unusual places. Next I fix the cause, usually a line that logs whole requests or headers, and remove the values from the stored logs. Last, I add a test that runs the login with debug logging and fails if a secret appears.</p><h4>Likely follow-up</h4><p><strong>Why not only delete the log lines?</strong> Copies exist in backups, exports and other people&#x27;s searches. Deleting does not take back what somebody has read. Only revoking does.</p><h4>A weak answer</h4><p>&quot;I delete the logs and tell the team to be careful.&quot;</p><p>The secret still works, and nothing stops the same line from being written tomorrow.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<p>Ten questions. Choose an answer to see the explanation.</p>
+<fieldset class="q" data-right="1"><legend>1. A valid token lacks the scope <code>refunds:write</code>. What should the API answer to a refund?</legend><label><input type="radio" name="q1" value="0"> <span><code>401</code></span></label><label><input type="radio" name="q1" value="1"> <span><code>403</code></span></label><label><input type="radio" name="q1" value="2"> <span><code>404</code></span></label><label><input type="radio" name="q1" value="3"> <span><code>429</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> The caller is known, and may not do this. A <code>401</code> would tell the client to get a new token, which would have the same scopes.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>2. Which statement about a signed JWT is true?</legend><label><input type="radio" name="q2" value="0"> <span>Only the server can read its content</span></label><label><input type="radio" name="q2" value="1"> <span>Its content cannot be changed without breaking the signature</span></label><label><input type="radio" name="q2" value="2"> <span>It stays valid until the user logs out</span></label><label><input type="radio" name="q2" value="3"> <span>It must be stored in the database</span></label><p class="why" hidden aria-live="polite"><strong></strong> The signature shows changes. It does not hide anything, and without an extra lookup the token works until <code>exp</code>.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>3. Your API accepts a correctly signed, unexpired token with <code>aud: billing-api</code>. What is wrong?</legend><label><input type="radio" name="q3" value="0"> <span>Nothing, the signature is valid</span></label><label><input type="radio" name="q3" value="1"> <span>The token is too old</span></label><label><input type="radio" name="q3" value="2"> <span>A token meant for another system works on yours</span></label><label><input type="radio" name="q3" value="3"> <span>The scope is missing</span></label><p class="why" hidden aria-live="polite"><strong></strong> The audience names the API the token is for. Without that check, a leak in the billing system opens yours too.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>4. Fifty tasks wait for a lock, and each fetches a token once it gets the lock. How many logins?</legend><label><input type="radio" name="q4" value="0"> <span>1</span></label><label><input type="radio" name="q4" value="1"> <span>2</span></label><label><input type="radio" name="q4" value="2"> <span>10</span></label><label><input type="radio" name="q4" value="3"> <span>50</span></label><p class="why" hidden aria-live="polite"><strong></strong> The lock only puts them in a queue. Each one must look at the cache again after it gets the lock.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>5. Why take the algorithm from your own code and not from the token's header?</legend><label><input type="radio" name="q5" value="0"> <span>The sender controls the header</span></label><label><input type="radio" name="q5" value="1"> <span>The header is encrypted</span></label><label><input type="radio" name="q5" value="2"> <span>It is faster</span></label><label><input type="radio" name="q5" value="3"> <span>Headers have no algorithm field</span></label><p class="why" hidden aria-live="polite"><strong></strong> Whoever writes the token also writes its header. A header that says <code>none</code> would otherwise switch the check off.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>6. A refund <code>POST</code> gets <code>401</code>. The client fetches a new token and sends the refund once more. Is this safe?</legend><label><input type="radio" name="q6" value="0"> <span>No, a <code>POST</code> must never be repeated</span></label><label><input type="radio" name="q6" value="1"> <span>Only on weekdays with low traffic</span></label><label><input type="radio" name="q6" value="2"> <span>Yes, a <code>401</code> is given before any work is done</span></label><label><input type="radio" name="q6" value="3"> <span>Only if the refund is small</span></label><p class="why" hidden aria-live="polite"><strong></strong> The API refused the request at the door, so no refund was made. That differs from a timeout, where the work may be done.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>7. Where may a client secret appear?</legend><label><input type="radio" name="q7" value="0"> <span>In the URL of the token request</span></label><label><input type="radio" name="q7" value="1"> <span>In the system prompt</span></label><label><input type="radio" name="q7" value="2"> <span>In a debug log, if the log is internal</span></label><label><input type="radio" name="q7" value="3"> <span>In a secret manager and in the <code>Authorization</code> header to the token endpoint</span></label><p class="why" hidden aria-live="polite"><strong></strong> URLs and logs are read by many systems and people, and a prompt can be repeated by the model.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>8. What makes a stolen authorization code useless under PKCE?</legend><label><input type="radio" name="q8" value="0"> <span>It is encrypted</span></label><label><input type="radio" name="q8" value="1"> <span>The thief lacks the verifier</span></label><label><input type="radio" name="q8" value="2"> <span>The code contains the thief's address</span></label><label><input type="radio" name="q8" value="3"> <span>The browser deletes it</span></label><p class="why" hidden aria-live="polite"><strong></strong> The server hashes the verifier it receives and compares it with the challenge from the start of the login.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>9. An agent works for customer A. The model calls a tool with <code>customer_id</code> set to B. What decides whose data is read?</legend><label><input type="radio" name="q9" value="0"> <span>The model's argument</span></label><label><input type="radio" name="q9" value="1"> <span>The last message in the chat</span></label><label><input type="radio" name="q9" value="2"> <span>The identity in the verified session or the user's token</span></label><label><input type="radio" name="q9" value="3"> <span>The system prompt</span></label><p class="why" hidden aria-live="polite"><strong></strong> The model's output is untrusted input. Identity comes from your login code only.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>10. Why does the client replace a 60-second token after 50 seconds?</legend><label><input type="radio" name="q10" value="0"> <span>So that it does not expire on the way to the API</span></label><label><input type="radio" name="q10" value="1"> <span>Because OAuth requires it</span></label><label><input type="radio" name="q10" value="2"> <span>To use up the rate limit evenly</span></label><label><input type="radio" name="q10" value="3"> <span>Because clocks run 10 seconds fast</span></label><p class="why" hidden aria-live="polite"><strong></strong> A token that is valid when you send it can expire before the API checks it. The margin costs a few extra logins.</p></fieldset>
+<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
+<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
+<h3>Key rules</h3>
+<ol>
+<li><code>401</code> means "prove who you are". <code>403</code> means "I know you, and no".</li>
+<li>A secret or token works for whoever holds it. Keep both out of code, URLs, logs and prompts.</li>
+<li>Store only hashes of secrets. Allow two at once, so that you can rotate without downtime.</li>
+<li>Send the secret rarely and short-lived tokens often.</li>
+<li>Check the signature, <code>exp</code>, <code>iss</code> and <code>aud</code>. Fix the algorithm and require the claims.</li>
+<li>A JWT is readable by anyone. Signed does not mean secret.</li>
+<li>One refresh for all: quick look, lock, second look, fetch.</li>
+<li>Refresh early, and repeat once after a <code>401</code>.</li>
+<li>Close everything by default and list what is open.</li>
+<li>For a user's data, use the user's token. Identity never comes from the model.</li>
+</ol>
+<h3>Decision table</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Script or simple service, provider offers only keys</td>
+<td>API key from a secret manager</td>
+</tr>
+<tr>
+<td>Two services, nobody logged in</td>
+<td>Client credentials with narrow scopes</td>
+</tr>
+<tr>
+<td>Your server runs in a cloud or CI with an identity provider</td>
+<td>Workload identity, no stored secret</td>
+</tr>
+<tr>
+<td>An app acts for a person</td>
+<td>Authorization code with PKCE</td>
+</tr>
+<tr>
+<td>Your service calls another service for a logged-in person</td>
+<td>Token exchange, if your provider supports it</td>
+</tr>
+<tr>
+<td>Only a service account exists, but the data belongs to users</td>
+<td>Service account, plus an ownership check in your code on every call</td>
+</tr>
+<tr>
+<td>An app asks for the user's password to log in elsewhere</td>
+<td>Do not build it</td>
+</tr>
+</tbody>
+</table></div></section></article></div>
+<section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
+<div><h2 id="lab-h">The F2 lab is on GitHub</h2>
+<p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F2-%20Authentication/F2_code">Open the F2 lab</a></p>
+<p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F2-%20Authentication/F2_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 1 - Fundamental/F2- Authentication/F2_code</a></p></div>
+<div><h3>You build it in 8 steps</h3><ol><li>Set up</li><li>Register ResolveDesk</li><li>Give out tokens</li><li>Lock the door</li><li>Limit what a caller may do</li><li>Cause a stampede, then stop it</li><li>Survive a refused token</li><li>Run for five minutes</li></ol></div>
+<div><h3>Then you break it</h3><ul><li>A lock that does not help</li><li>A 401 reaches the user</li><li>Trust the wrong login server</li></ul><h3>And solve a challenge</h3><p>Let a customer log in, using the authorization code flow with PKCE.</p></div>
+</div></section>
+<nav class="near container" aria-label="Other modules"><a href="f1.html"><span>Previous</span><b>F1. HTTP and REST foundations</b></a><a href="f3.html"><span>Next</span><b>F3. Your first Claude call</b></a></nav>
+</main>
+<footer class="foot container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<p>All shops, people, orders and incidents in the lessons are invented.</p>
+<nav aria-label="Footer"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">Repository</a></nav></footer>
+<script src="assets/site.js"></script>
+<script>
+
+// --- diagram: jwt
+(() => {
+  const lab = $("#jwt-lab");
+  const GOOD = { alg: "HS256", scope: "orders:read", exp: "in 40 s", iss: "our login", aud: "orders-api", signature: "matches" };
+  const TOKENS = {
+    good: [{}, null, ""],
+    edited: [{ scope: "refunds:write", signature: "no match" }, "sig", "The attacker has given themselves the right to pay refunds."],
+    none: [{ alg: "none", scope: "refunds:write", signature: "empty" }, "alg", "Anyone can write a token like this. It needs no key."],
+    expired: [{ exp: "1 hour ago" }, "exp", "A token that leaked long ago still works."],
+    iss: [{ iss: "staging login" }, "iss", "Staging users now have access to production."],
+    aud: [{ aud: "billing-api" }, "aud", "Whoever holds a billing token can now read orders."],
+  };
+  const NAMES = { sig: "Signature", alg: "Algorithm", exp: "exp", iss: "iss", aud: "aud" };
+  function draw() {
+    const [change, flaw, harm] = TOKENS[$("select", lab).value], on = {};
+    $$("[data-check]", lab).forEach(b => { on[b.dataset.check] = b.getAttribute("aria-pressed") === "true"; });
+    const works = k => on[k] && (k !== "alg" || on.sig); // the algorithm matters only while signatures are checked
+    const caught = flaw && works(flaw);
+    $("[data-v=token]", lab).innerHTML = Object.entries({ ...GOOD, ...change }).map(([k, v]) => `<li class="${k in change ? "read" : ""}"><span>${k}</span><span>${v}</span></li>`).join("");
+    $("[data-v=checks]", lab).innerHTML = Object.entries(NAMES).map(([k, n]) => {
+      const failed = caught && k === flaw;
+      return `<li class="${failed ? "missed" : works(k) ? "read" : ""}"><span>${n}</span><span>${failed ? "fails" : works(k) ? "passes" : on[k] ? "no effect" : "not checked"}</span></li>`;
+    }).join("");
+    const said = $(".said", lab), bad = flaw && !caught;
+    said.textContent = caught ? `401. The check "${NAMES[flaw]}" refuses this token. The other checks did not notice anything.`
+      : bad ? `200. The bad token gets in. ${harm}`
+      : Object.keys(NAMES).every(works) ? "200. The token passes every check." : "200. A good token passes, so nothing looks wrong. Now try a bad one.";
+    said.classList.toggle("bad", Boolean(bad));
+  }
+  lab.addEventListener("change", draw);
+  lab.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.do) $$("[data-check]", lab).forEach(x => x.setAttribute("aria-pressed", "true"));
+    else b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true"));
+    draw();
+  });
+  draw();
+})();
+
+// --- diagram: refresh
+(() => {
+  const lab = $("#refresh-lab"), ALL = [0, 1, 2, 3, 4];
+  let step = 0, plan;
+  function build() {
+    const [client, login] = $$("select", lab).map(s => s.value), up = login === "up", frames = [];
+    let calls = 0; const rows = ALL.map(() => ({ state: "token is old" }));
+    const add = text => { frames.push({ text, calls, rows: rows.map(r => ({ ...r })) }); rows.forEach(r => { r.line = null; }); };
+    const set = (ids, state, line = null, ok) => ids.forEach(i => { rows[i] = { state, line, ok: ok ?? rows[i].ok }; });
+    const ask = ids => { calls += ids.length; set(ids, "asks for a token", "out"); };
+    const got = ids => set(ids, "has a token", "back", true), failed = ids => set(ids, "503, fails", "back", false);
+    add("Five requests arrive together. The shared token has just expired.");
+    let result, bad = true;
+    if (client === "none") {
+      ask(ALL); add("Nobody knows about the others. All five log in at once.");
+      if (up) {
+        got([0, 1, 2]); set([3, 4], "429, must wait", "back"); add("The login server allows three at a time. Two requests get 429, although the secret is correct.");
+        ask([3, 4]); add("After a pause, the last two try again.");
+        got([3, 4]); add("All five have a token now, and each has a different one."); result = "7 logins for one token. With 50 requests, some never get through.";
+      } else { failed(ALL); add("The server is down. It has just received five requests at once."); result = "5 failed logins at the same moment."; }
+    } else {
+      set([0], "has the lock"); set([1, 2, 3, 4], "waits"); add("Request 1 takes the lock. The others wait.");
+      ask([0]); add("Request 1 logs in.");
+      (up ? got : failed)([0]); add(up ? "Request 1 stores the new token and opens the lock." : "The login fails. Request 1 opens the lock.");
+      if (up && client !== "lock") {
+        set([1, 2, 3, 4], "finds the token", null, true); add("Each waiting request looks into the cache again. The token is there."); result = "1 login for all five requests."; bad = false;
+      } else if (!up && client === "full") {
+        set([1, 2, 3, 4], "fails at once", null, false); add("Each waiting request sees that a login failed a moment ago. It stops without another call."); result = "1 failed login. All five get a clear error quickly."; bad = false;
+      } else {
+        for (const i of [1, 2, 3, 4]) {
+          ask([i]); add(client === "lock" ? `Request ${i + 1} gets the lock and logs in${up ? ", although a good token is already there" : " too"}.` : `Request ${i + 1} looks again, finds no token, and logs in too.`);
+          (up ? got : failed)([i]); add(up ? `Request ${i + 1} replaces the good token with another one.` : `Request ${i + 1} fails as well.`);
+        }
+        result = up ? "5 logins, one after another. The last request waited for all of them." : "5 failed logins, one after another. The last request waited for all of them.";
+      }
+    }
+    return { frames, result, bad };
+  }
+  function draw() {
+    const { frames, result, bad } = plan, f = frames[step], end = step === frames.length - 1;
+    $("svg", lab).innerHTML = `<text x="300" y="20" text-anchor="middle">Login server</text><line class="lane" x1="300" x2="300" y1="28" y2="226"/>` + f.rows.map((r, i) => {
+      const y = 52 + i * 40, out = r.line === "out", a = out ? 100 : 296, b = out ? 296 : 100;
+      const line = r.line ? `<line class="arrow now" x1="${a}" x2="${b}" y1="${y}" y2="${y}"/><path class="tip now" d="M${b} ${y}l${out ? -8 : 8} -5v10z"/>` : "";
+      return `<text x="4" y="${y + 4}">Request ${i + 1}</text><line class="lane" x1="96" x2="296" y1="${y}" y2="${y}"/><text x="${r.line ? 198 : 104}" y="${y - 6}" ${r.line ? 'text-anchor="middle"' : ""}>${r.state}</text>${line}`;
+    }).join("");
+    $(".said", lab).textContent = `Step ${step} of ${frames.length - 1}. ${f.text}`;
+    $("[data-v=calls]", lab).textContent = f.calls; $("[data-v=done]", lab).textContent = `${f.rows.filter(r => r.ok).length} of 5`;
+    const r = $("[data-v=result]", lab); r.textContent = end ? result : "Keep stepping to see"; r.classList.toggle("bad", end && bad);
+    $("[data-do=next]", lab).disabled = end; $("[data-do=back]", lab).disabled = step === 0;
+  }
+  const restart = () => { step = 0; plan = build(); draw(); };
+  lab.addEventListener("change", restart);
+  lab.addEventListener("click", e => {
+    const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
+    if (what === "reset") return restart();
+    step += what === "next" ? 1 : -1; draw();
+  });
+  restart();
+})();
+</script>
+</body>
+</html>

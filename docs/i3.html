@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I3. Reliability | ResolveDesk</title>
+<meta name="description" content="Keep ResolveDesk useful when too many customers arrive, when a system behind it breaks, and when Claude says 429.">
+<meta property="og:title" content="I3. Reliability | ResolveDesk">
+<meta property="og:description" content="Keep ResolveDesk useful when too many customers arrive, when a system behind it breaks, and when Claude says 429.">
+<link rel="canonical" href="https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/i3.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%23d9261c' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Radio+Canada+Big:wght@400;700&family=Radio+Canada:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<nav aria-label="Site"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">GitHub</a></nav></header>
+<main id="main">
+<div class="intro container"><div><h1>I3. Reliability</h1><p class="lead">Keep ResolveDesk useful when too many customers arrive, when a system behind it breaks, and when Claude says 429.</p></div>
+<p class="without">Without it, three layers of retries send twelve requests for one question.</p></div>
+<div class="container"><figure class="map" data-map="level-2" data-step="2"><figcaption>I3 in level 2, intermediate</figcaption></figure></div>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. Retries multiply</a></li><li><a href="#lesson-2">Lesson 2. One deadline around everything</a></li><li><a href="#lesson-3">Lesson 3. Say no early</a></li><li><a href="#lesson-4">Lesson 4. Which limit was it?</a></li><li><a href="#lesson-5">Lesson 5. An allowance for each request</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<p>ResolveDesk can answer questions, read receipts and pay small refunds. All of that was tested with one customer at a time. In this module, sixty customers come in the same second, the Orders API breaks, and Claude says <code>429</code>. You give ResolveDesk three limits of its own: how many requests it works on, how long one request may take, and how many calls one request may cause.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<tbody>
+<tr>
+<td><strong>You will be able to</strong></td>
+<td>Calculate what retries in several layers do to a system that is down. Give each request one deadline. Say no quickly when you are full. State the largest number of calls one request can cause. Tell the kinds of <code>429</code> apart and choose the right answer to each.</td>
+</tr>
+<tr>
+<td><strong>Before you start</strong></td>
+<td>Modules F1 to F6, I1 and I2. You need the Orders API and its login (F1, F2), the app (F5) and the tool loop (I1).</td>
+</tr>
+<tr>
+<td><strong>Time</strong></td>
+<td>About 6 hours: 2 hours for the lessons, 2 hours for the lab, 1 hour for the challenge, 1 hour for the interview questions and quiz.</td>
+</tr>
+<tr>
+<td><strong>ResolveDesk milestone</strong></td>
+<td>ResolveDesk stays useful under too much load, and no request can run for longer than 90 seconds or cause more than 40 calls.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Words used throughout:</p>
+<ul>
+<li><strong>Upstream:</strong> a system that your program calls. For ResolveDesk: the Claude API and the Orders API.</li>
+<li><strong>Deadline:</strong> the moment at which one whole request must be over. A timeout limits a single attempt.</li>
+<li><strong>Load shedding:</strong> refusing some requests at once, so that the others get a good answer.</li>
+<li><strong>p50 and p95:</strong> half of all requests are faster than p50, and 95 percent are not slower than p95.</li>
+<li><strong>RPM, ITPM, OTPM:</strong> requests, input tokens and output tokens per minute.</li>
+<li><strong>Token bucket:</strong> a way to limit speed. A bucket fills up at a constant rate, and each request takes something out.</li>
+</ul></section>
+<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p>This is an invented incident. You will reproduce its parts in the lab.</p>
+<p>On Monday at 9:00, a delivery company loses a truck, and hundreds of customers ask ResolveDesk where their orders are. The Orders API gets slow and starts to answer <code>503</code>. Now all the good intentions work against each other. The Orders client tries four times. The web page of the shop tries three times. Customers press the button again. The Orders API gets twelve requests for each question, and it was already too weak for one.</p>
+<p>ResolveDesk accepts everything. Each request waits behind the earlier ones. After a few minutes, each one starts so late that the customer has left before the answer is ready. All places are busy, Claude is paid, and nobody gets an answer.</p>
+<p>At 9:40, the truck is found and the Orders API is healthy. ResolveDesk is still down, because it works through a queue of people who have gone home.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Missing idea</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Twelve requests for one question</td>
+<td>Retries in one layer only</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Requests ran for minutes</td>
+<td>One deadline around everything</td>
+<td>2</td>
+</tr>
+<tr>
+<td>The queue grew without end</td>
+<td>A gate that says no</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Claude's <code>429</code> was treated like any other error</td>
+<td>Which limit was it?</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Nobody could say how many calls a question costs</td>
+<td>An allowance for each request</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. Retries multiply</h2>
+<h3>The idea</h3>
+<p>A retry is a bet: "This failure was bad luck, and the next attempt will be better." For rare failures, the bet is good. Assume that 30 percent of all calls fail, and that each layer tries three times:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Layers that retry</th>
+<th>A request works in the end</th>
+<th>Calls on average</th>
+<th>Calls at most</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>97.3%</td>
+<td>1.39</td>
+<td>3</td>
+</tr>
+<tr>
+<td>2</td>
+<td>99.998%</td>
+<td>1.43</td>
+<td>9</td>
+</tr>
+<tr>
+<td>3</td>
+<td>almost 100%</td>
+<td>1.43</td>
+<td>27</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first line comes from <code>1 - 0.3 × 0.3 × 0.3</code>. From this table, more layers look like a gift. They add safety and cost almost nothing.</p>
+<p>The table has a hidden condition: the failures are independent of each other, like throws of a die. <strong>In an outage, they are not.</strong> The server is down, so each attempt fails. Now the last column is the only one that counts. Three layers send 27 calls for each question, to a server that is failing because it has too much to do.</p>
+<p>Google's book on reliability describes a case with <a href="https://sre.google/sre-book/addressing-cascading-failures/">4 attempts in each of 3 layers, which makes 64</a>. AWS calculates <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">243 times the load</a> for five layers with three tries. Both give the same advice: retry at one point.</p>
+<p><strong>Think of a crowded shop with one cashier.</strong> If a customer sends three friends to stand in the queue as well, and each friend brings three more, nobody is served faster. The queue is only longer.</p>
+<h3>Step by step</h3>
+<ol>
+<li>List all layers between the user and the last system: browser, load balancer, your endpoint, your client, the SDK.</li>
+<li>For each upstream system, choose the layer that retries. The best one is close to the call. It knows whether a repeat is safe, and what <code>Retry-After</code> said.</li>
+<li>Turn retries off in all other layers, or do not write them.</li>
+<li>Tell your own caller whether a repeat makes sense. Our <code>Problem</code> has the field <code>retry</code> for this.</li>
+</ol>
+<h3>Worked example</h3>
+<p>This is a measurement from the lab: 100 lookups, 20 at the same time. The client tries up to four times. In the second line, a second layer tries everything three times.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Orders API</th>
+<th>Layers</th>
+<th>Worked</th>
+<th>p95 of these</th>
+<th>Requests sent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>60% fail</td>
+<td>1</td>
+<td>89</td>
+<td>5.2 s</td>
+<td>231</td>
+</tr>
+<tr>
+<td>60% fail</td>
+<td>2</td>
+<td>100</td>
+<td>8.4 s</td>
+<td>263</td>
+</tr>
+<tr>
+<td>Down</td>
+<td>1</td>
+<td>0</td>
+<td></td>
+<td>400</td>
+</tr>
+<tr>
+<td>Down</td>
+<td>2</td>
+<td>0</td>
+<td></td>
+<td><strong>1,200</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The second layer helps in the second line. In the last line, it triples the traffic and helps nobody.</p>
+<h3>Where ResolveDesk retries</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Call to</th>
+<th>Who retries</th>
+<th>Attempts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude</td>
+<td>The SDK</td>
+<td>3 (<a href="https://platform.claude.com/docs/en/api/errors#retries">two retries</a> after connection errors, timeouts, <code>408</code>, <code>409</code>, <code>429</code> and <code>5xx</code>)</td>
+</tr>
+<tr>
+<td>Orders API</td>
+<td><code>CRMClient</code> from I2</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Login server</td>
+<td><code>TokenCache</code> from F2</td>
+<td>3, shared by all requests</td>
+</tr>
+<tr>
+<td>Everything else</td>
+<td>Nobody</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<p>The loop in <code>agent.py</code> does not repeat a failed call. But Claude can ask for the same tool again, and that is a kind of retry too. The limit <code>same_call=2</code> from I1 stops it. Lesson 5 adds a limit that covers everything.</p>
+<h3>Check yourself</h3>
+<details><summary>The Orders API is down, and one lookup takes 5 seconds until it gives up. Why not simply retry less?</summary><div><p>Fewer attempts also repair less on a normal day. Four attempts turn 30 percent failures into less than 1 percent. The challenge shows a better way: retry as before while failures are rare, and stop when almost everything fails.</p></div></details>
+<details><summary>A colleague puts a retry decorator around `answer_question` in `app.py`. What is the new maximum for one lookup?</summary><div><p>With three attempts, it is 3 × 4 = 12 requests to the Orders API and 3 × 3 = 9 for each call to Claude. All tokens are paid again too, because the whole conversation starts from the beginning.</p></div></details></section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. One deadline around everything</h2>
+<h3>The idea</h3>
+<p><code>AsyncAnthropic(timeout=60, max_retries=2)</code> looks like a promise: "This takes at most 60 seconds." It is not. The timeout applies to <strong>each attempt</strong>. Three attempts of 60 seconds, and the pauses between them, take more than three minutes. The default of the SDK is <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python#timeouts">10 minutes</a> for one attempt.</p>
+<p><code>Retry-After</code> is even more surprising. The SDK <a href="https://platform.claude.com/docs/en/api/errors#retries">waits as long as the header says</a>. If it says 600, your program sleeps for ten minutes, and no timeout is running, because no request is running.</p>
+<p>The answer is a deadline: one moment for the whole request, set when it arrives. It includes waiting in the queue, all calls, all pauses and all tools.</p>
+<p><strong>Think of catching a train.</strong> "At most ten minutes for breakfast, at most ten for the shower" does not help if you do each of them twice. "I leave at 8:15" does.</p>
+<h3>Step by step</h3>
+<ol>
+<li>Decide how long a caller will wait. Our web page gives up after about 90 seconds, so <code>REQUEST_SECONDS = 90</code>.</li>
+<li>Start the clock before the queue. A customer does not care why it takes so long.</li>
+<li>Put <a href="https://docs.python.org/3/library/asyncio-task.html#asyncio.timeout"><code>asyncio.timeout()</code></a> around everything. When the time is up, it cancels the task, and with it the running request or the sleeping SDK.</li>
+<li>Give inner limits smaller numbers. The tool loop has 60 seconds, one tool has 15, and one request to the Orders API has 5.</li>
+<li>Catch <code>TimeoutError</code> outside the block. Inside, it does not exist yet.</li>
+</ol>
+<h3>Worked example</h3>
+<p>Claude answers <code>429</code> three times, each time with <code>Retry-After: 1</code>. The deadline is 0.8 seconds for the test:</p>
+<figure class="code"><figcaption><span>What happens</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>0.0 s  request 1 to Claude: 429, retry-after 1
+0.0 s  the SDK sleeps
+0.8 s  the deadline cancels the sleeping SDK
+0.8 s  our caller gets 504 {"code": "timeout", "retry": true}</code></pre></figure>
+<p>Claude saw one request. Without the deadline, it would have been three.</p>
+<h3>A stream needs more care</h3>
+<p>A stream can also run too long, but there is a trap. While the stream is open, our function is stopped at a <code>yield</code>, and the web server is at work. A timeout block that is still open at a <code>yield</code> would cancel the wrong work: <code>asyncio.timeout()</code> cancels the task that <strong>entered</strong> the block. So we never keep the block open over a <code>yield</code>. We save the deadline as a moment, and open a short block around each wait:</p>
+<figure class="code"><figcaption><span>The pattern</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout_at</span><span class="p">(</span><span class="n">deadline</span><span class="p">):</span>
+        <span class="n">piece</span> <span class="o">=</span> <span class="k">await</span> <span class="n">anext</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span>
+    <span class="k">yield</span> <span class="n">piece</span></code></pre></figure>
+<p>If the time runs out in the middle of a stream, the <code>200</code> is already gone. The caller gets the <code>error</code> event from F5, with the code <code>timeout</code>.</p>
+<h3>In production</h3>
+<ul>
+<li>Pass the remaining time on if the next system understands it. Google's book describes this as <a href="https://sre.google/sre-book/addressing-cascading-failures/">deadline propagation</a>. The Claude API has no such field, so we close the connection.</li>
+<li>A cancelled request may still have been worked on, and it may be on the bill. For a request that writes, "cancelled" means "unknown", as in I2.</li>
+<li>Never catch <code>asyncio.CancelledError</code> and continue. The timeout asks only once, and your task would run on.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>The SDK has a timeout of 60 seconds and two retries. The deadline is 90 seconds. Can the third attempt ever run?</summary><div><p>Yes, if the first ones fail quickly, for example with <code>529</code>. If the first attempt hangs for 60 seconds, the second one gets less than 30, and there is no third. That is what you want.</p></div></details>
+<details><summary>Why is the deadline not simply set in the web page?</summary><div><p>The page can stop waiting, but it cannot stop your server. Without its own deadline, ResolveDesk would go on working and paying for somebody who has left.</p></div></details></section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. Say no early</h2>
+<h3>The idea</h3>
+<p>ResolveDesk can work on some number of requests at the same time. If more arrive, there are only three possibilities: work on all at once, let them wait, or refuse.</p>
+<p><strong>All at once</strong> hits the limits of the systems behind you. In the lab, 60 questions arrive together, and Claude allows 10 requests per second. The old app sends everything, and only 23 customers get an answer.</p>
+<p><strong>Waiting</strong> is good for a short peak. As a permanent answer, it is a trap. If ten requests arrive each second and five can be finished, the queue grows by five per second, forever. After three minutes, the first in the queue has waited for almost 90 seconds.</p>
+<p><strong>Refusing</strong> feels like failure. But a customer who hears "please try again in ten seconds" after 10 milliseconds is better off than one who hears the same after 90 seconds. And the place goes to somebody who can still be helped.</p>
+<p>So the gate has two numbers: places at work, and places to wait. Everybody else gets <a href="https://www.rfc-editor.org/rfc/rfc9110#section-15.6.4"><code>503</code> with <code>Retry-After</code></a> at once.</p>
+<p><strong>Think of a restaurant.</strong> There are 20 tables and a bench for 20 people. When the bench is full, the waiter says so at the door. A bad restaurant lets everybody in, and at midnight all of them are still hungry.</p>
+<h3>Step by step</h3>
+<ol>
+<li>Find the number of places at work. It follows from the tightest limit behind you (see the example).</li>
+<li>Choose the bench: how long may somebody wait and still be happy? With 20 places at work and 4 seconds each, 20 waiting people are gone after 4 seconds.</li>
+<li>Count people at work and people waiting together. If all places are taken, refuse before anything else happens.</li>
+<li>Take a place with <a href="https://docs.python.org/3/library/asyncio-sync.html#semaphore"><code>asyncio.Semaphore</code></a>. It lets a fixed number in, and the others wait.</li>
+<li>Give the place back in every case: after an answer, after an error, after a cancelled wait, and when the reader of a stream leaves.</li>
+</ol>
+<h3>Worked example: how many places?</h3>
+<p>Two questions to ask: how many requests are at work, and what do they use?</p>
+<figure class="code"><figcaption><span>From places to tokens</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>20 places / 4 seconds per question     = 5 questions per second = 300 per minute
+300 questions x 2 calls to Claude      =     600 requests per minute
+300 questions x 1,800 input tokens     = 540,000 input tokens per minute
+300 questions x 230 output tokens      =  69,000 output tokens per minute</code></pre></figure>
+<p>The first line is Little's law: places = arrivals per second × seconds per request. Compare the rest with <a href="https://platform.claude.com/docs/en/api/rate-limits">your limits</a>. In December 2026, the Start tier allows 4,000 requests, 2,000,000 input tokens and 400,000 output tokens per minute for Claude Sonnet 5.6. One process with 20 places is far below that. Seven processes would use 3,780,000 input tokens and be over it, although each of them is polite.</p>
+<h3>Interactive: the queue that never ends</h3>
+<p>20 places at work, 4 seconds for each request, a deadline of 90 seconds. Choose how many requests arrive, and press the button until something happens. Start with the queue without a limit.</p>
+<style>
+#queue-lab .readers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+#queue-lab .rows li { gap: var(--space-sm); padding-block: var(--space-2xs); }
+#queue-lab .rows span { min-width: 0; overflow-wrap: anywhere; } #queue-lab .rows span + span { text-align: right; flex: none; }
+#queue-lab .rows { max-height: none; }
+</style>
+<div class="lab" id="queue-lab">
+  <div class="controls">
+    <label>New requests per second <select data-k="rate"><option value="4">4, a normal day</option><option value="6">6, slightly too many</option><option value="10" selected>10, twice too many</option></select></label>
+    <label>Places in the queue <select data-k="places"><option value="20">20, then say no</option><option value="0" selected>No limit</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">1 minute later</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Now</h4><ul class="rows" data-v="now"></ul></div><div><h4>In the last minute</h4><ul class="rows" data-v="last"></ul></div></div>
+</div>
+
+<p>Look at the end of the first story. All 20 places are busy, 600 people per minute get nothing, and 600 calls to Claude are paid for each minute. The queue does not get better by itself, because everybody who starts has already waited too long. With "6, slightly too many", it takes nine minutes to reach the same state. That is why this failure so often appears long after its cause.</p>
+<h3>In production</h3>
+<ul>
+<li><strong>The gate counts for one process.</strong> With four workers, you have 80 places. A limit for all processes needs a shared store such as Redis, or a gateway in front.</li>
+<li><strong>A fair gate needs more.</strong> Ours serves first come, first served. One customer with a script can fill the bench. E3 adds limits for each tenant.</li>
+<li><strong>Urgent work first.</strong> Give the nightly job its own small gate, so that it can never take the places of people. Move it to the <a href="https://platform.claude.com/docs/en/build-with-claude/batch-processing">Message Batches API</a> if it can wait for hours. It has its own limits.</li>
+<li><strong>Watch the 503s.</strong> A few per day are healthy. If they stay, you need more capacity or less work, and no queue length will change that.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>Why is the place in the queue counted before the semaphore, and not read from the semaphore?</summary><div><p>A semaphore knows how many may enter. It does not tell you, through its public methods, how many are waiting. Our counter includes both groups, and it changes without an <code>await</code> in between, so two tasks cannot take the last place together.</p></div></details>
+<details><summary>Your manager wants a queue of 10,000 places, &quot;so that we never lose a customer&quot;. What do you answer?</summary><div><p>We would lose them later and pay for it. With 5 answers per second, number 10,000 waits for more than half an hour, and the deadline is 90 seconds. For work that can wait, such as emails, a stored queue is right. That is I4.</p></div></details></section>
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Which limit was it?</h2>
+<h3>The idea</h3>
+<p>The Claude API limits speed with a <a href="https://platform.claude.com/docs/en/api/rate-limits#about-rate-limits">token bucket</a>. The bucket fills up all the time. It is not reset at the start of a minute. A limit of 60 requests per minute can also be enforced as one request per second, so a short burst can fail although the minute is almost empty.</p>
+<p>There are three buckets for each group of models: requests (RPM), input tokens (ITPM) and output tokens (OTPM). One empty bucket is enough for a <code>429</code>. But a <code>429</code> can also mean other things, and the right answer is different each time:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What it is</th>
+<th>How to recognise it</th>
+<th>What helps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rate limit</td>
+<td>The header <code>anthropic-ratelimit-...-remaining</code> of one bucket is <code>0</code></td>
+<td>Wait as long as <code>Retry-After</code> says</td>
+</tr>
+<tr>
+<td><a href="https://platform.claude.com/docs/en/api/rate-limits#ramp-limits">Ramp limit</a>: your use grew too fast</td>
+<td><code>error_code</code> is <code>ramp_limit_exceeded</code></td>
+<td>Hold the traffic, then raise it step by step</td>
+</tr>
+<tr>
+<td>Monthly spend cap of your tier</td>
+<td><code>error_code</code> is <code>enforced_spend_limit_reached</code>, no <code>Retry-After</code></td>
+<td>A person: a higher tier, or the next month</td>
+</tr>
+<tr>
+<td>Too many new JSON schemas</td>
+<td><code>error_code</code> is <code>schema_compilation_rate_limit_exceeded</code></td>
+<td>Fewer different schemas</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Two neighbours look similar.</strong> A <code>529</code> means that the API is <a href="https://platform.claude.com/docs/en/api/errors">overloaded by all its users</a>. It is not about you, and a higher limit does not help. And a spend limit that you have set yourself, lower than the cap of your tier, comes as a <a href="https://platform.claude.com/docs/en/api/rate-limits#setting-your-own-spend-limit"><code>400</code></a>, not as a <code>429</code>.</p>
+<p><strong>Think of a parking garage.</strong> "Full, wait for the next car to leave" is a rate limit. "Not so many through the gate at once" is the ramp limit. "Your parking card is empty" is the spend cap. Waiting in front of the gate cures only the first two.</p>
+<h3>Step by step</h3>
+<ol>
+<li>Let the SDK retry a short <code>429</code>. It reads <code>Retry-After</code> for you.</li>
+<li>If <code>Retry-After</code> is longer than a person can wait, give up at once. Do not hold a place at the gate for it.</li>
+<li>Write the name of the limit into the log. "429" alone does not tell anybody what to change.</li>
+<li>For a spend cap, tell the caller <code>retry: false</code>, and wake up a person.</li>
+<li>Change what the name points to:</li>
+</ol>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Empty bucket</th>
+<th>First steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RPM</td>
+<td>Fewer turns and fewer calls, a lower number of places</td>
+</tr>
+<tr>
+<td>ITPM</td>
+<td><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Prompt caching</a>, shorter history, smaller tool results</td>
+</tr>
+<tr>
+<td>OTPM</td>
+<td>Shorter answers, lower effort</td>
+</tr>
+<tr>
+<td>Ramp</td>
+<td>Start jobs slowly, spread them evenly</td>
+</tr>
+</tbody>
+</table></div>
+<p>Caching helps twice. For the default limits, <a href="https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm">tokens read from the cache do not count</a> towards ITPM. Anthropic's example: with a limit of 2,000,000 and 80 percent read from the cache, 10,000,000 tokens per minute can go through. I5 builds this.</p>
+<h3>Worked example</h3>
+<p>Three planned failures in the lab, and what the log says:</p>
+<figure class="code"><figcaption><span>The app terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>claude failed error=RampLimitExceededError status=429 limit=ramp request_id=req_mock_0003 seconds=2.0
+claude failed error=RateLimitError status=429 limit=input-tokens request_id=req_mock_0006 seconds=2.0
+claude failed error=EnforcedSpendLimitReachedError status=429 limit=spend request_id=req_mock_0009 seconds=1.4</code></pre></figure>
+<p>The third line took 1.4 seconds, because the SDK repeats a spend cap twice. That is useless, but it only costs a second.</p>
+<h3>In production</h3>
+<ul>
+<li><code>max_tokens</code> does not count towards OTPM. Only <a href="https://platform.claude.com/docs/en/api/rate-limits#rate-limits">generated tokens</a> do. Keep a generous limit, and make the answers shorter with the prompt.</li>
+<li>Limits belong to the <strong>organization</strong>, and models in the same row of the table share them. A test script of a colleague can use up your limit. You can set <a href="https://platform.claude.com/docs/en/api/rate-limits#setting-lower-limits-for-workspaces">lower limits for a workspace</a>, so that tests cannot starve production.</li>
+<li>Read the headers of successful answers too. If <code>remaining</code> is often close to 0, you know it before the first <code>429</code>.</li>
+<li>Falling back to another model after a <code>529</code> can be right. The other model has its own ramp limit, so do not move all traffic at once. The gateway in a later module does this.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>You get 429 at 40 percent of your ITPM and RPM. What are two possible reasons?</summary><div><p>A burst, because the bucket is refilled continuously and does not wait for the end of the minute. Or the ramp limit, because your use has grown faster than allowed. Or OTPM, which the question did not mention. The error code and the headers decide.</p></div></details>
+<details><summary>Why does our code not match the text of the error message?</summary><div><p>Texts are written for people and can change. The documentation gives <code>error.details.error_code</code> for this purpose, and the SDK has a class for each code.</p></div></details></section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. An allowance for each request</h2>
+<h3>The idea</h3>
+<p>Try to answer this question for <code>/v1/ask</code>: how many calls to other systems can one question cause, at most?</p>
+<p>Claude can take 8 turns, and the SDK tries each one 3 times. That makes 24. Then the tools: each lookup has 4 attempts. How many lookups are there? As many as Claude asks for in one turn. <strong>There is no number.</strong> A customer who lists 12 orders on a bad day causes 48 requests to the Orders API.</p>
+<p>You could add a limit in each place and multiply. The result is a large number that nobody understands. It is easier to count at the end of the line, where the calls leave the house. Each request gets an allowance of 40 calls. Each attempt takes one. When it is used up, the next attempt raises an exception, whoever wanted to make it.</p>
+<p><strong>Think of a prepaid phone card.</strong> You do not need rules for how long each call may be. When the card is empty, there are no more calls.</p>
+<h3>Step by step</h3>
+<ol>
+<li>Create an <code>Allowance(40)</code> when a request arrives.</li>
+<li>Put it where all code of this request can find it, without a new parameter in each function. Python has <a href="https://docs.python.org/3/library/contextvars.html"><code>ContextVar</code></a> for this. Tasks that you start, for example with <code>gather</code>, get a copy of the context. The copy points to the <strong>same</strong> allowance.</li>
+<li>Count at the last place before the network. For Claude, that is a <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/middleware">middleware of the SDK</a>, which runs once for each attempt. For <code>httpx</code>, it is an event hook.</li>
+<li>If nothing is left, raise an exception that nobody repeats.</li>
+<li>Tell the caller that a person has to look: <code>needs_person</code>, and not <code>busy</code>. The same question would probably end the same way.</li>
+</ol>
+<h3>Worked example</h3>
+<p>The question names 12 orders, and the Orders API is down:</p>
+<figure class="code"><figcaption><span>Without a limit</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>agent stop=end_turn turns=2 calls=12 failed=12 unsure=0 cost=$0.010422
+resolvedesk calls=48</code></pre></figure>
+<figure class="code"><figcaption><span>With the allowance</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>tool failed name=get_order cause=OverAllowance('40 calls are used up')
+agent stop=error turns=1 calls=12 failed=12 unsure=0 cost=$0.003690
+resolvedesk calls=40
+resolvedesk failed code=needs_person cause=OverAllowance</code></pre></figure>
+<p>Now you can answer the question from the start with one number, and it is written in one line of code.</p>
+<h3>What the number does not include</h3>
+<p>The login at the Orders API uses its own HTTP client, which has no hook. A login is shared by all requests and happens about once in a few minutes. It has its own limit of three attempts and a pause of 5 seconds after a failure (F2). So the exact sentence is: "One request causes at most 40 calls, plus at most a shared login." An exact sentence with an exception is worth more than a round one that is wrong.</p>
+<h3>In production</h3>
+<ul>
+<li>Choose the number from real data. A normal question needs 3 calls. Log <code>calls=</code> for a week, and take a value well above the highest normal one.</li>
+<li>The money limit from I1 stays. 40 calls can be cheap or expensive.</li>
+<li>An allowance protects others from one strange request. The gate protects you from many normal ones. You need both. At most 40 requests are inside, so at most 40 × 40 = 1,600 calls can follow from them, spread over 90 seconds.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>Why does the middleware not simply return an error response such as 429?</summary><div><p>The SDK would repeat it, or our app would tell the caller "busy, try again". An exception of our own is not repeated, and <code>classify</code> can give it the right meaning.</p></div></details>
+<details><summary>Two customers ask at the same time. Can one use up the allowance of the other?</summary><div><p>No. The web server handles each request in its own task with its own context. <code>allowance.set()</code> in one is invisible in the other. A test starts two at the same time and checks it.</p></div></details></section>
+<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<p>The path of one request: <code>door</code> in <code>app.py</code> starts the clock, asks the gate and gives out the allowance. <code>reliability.py</code> holds the three limits. The rest of ResolveDesk does not know about them.</p>
+<h3>The gate</h3>
+<figure class="code"><figcaption><span>solution/reliability.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Full</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""All places are taken, and so are the places to wait. Come back later."""</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Gate</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""At most `running` at work and `waiting` in the queue. Everybody else hears no at once."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">running</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">waiting</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">slots</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Semaphore</span><span class="p">(</span><span class="n">running</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">places</span> <span class="o">=</span> <span class="n">running</span> <span class="o">+</span> <span class="n">waiting</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inside</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># at work or waiting</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aenter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">inside</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">places</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">Full</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inside</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">await</span> <span class="bp">self</span><span class="o">.</span><span class="n">slots</span><span class="o">.</span><span class="n">acquire</span><span class="p">()</span>  <span class="c1"># first come, first served</span>
+        <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>  <span class="c1"># gave up while waiting, for example because of the deadline</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">inside</span> <span class="o">-=</span> <span class="mi">1</span>
+            <span class="k">raise</span>
+
+    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="fm">__aexit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">inside</span> <span class="o">-=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">slots</span><span class="o">.</span><span class="n">release</span><span class="p">()</span></code></pre></figure>
+<ul>
+<li><code>inside</code> counts everybody, at work or waiting. The check and the increase have no <code>await</code> between them, so no other task can run in the middle.</li>
+<li><code>except BaseException</code> is needed because a cancelled wait raises <code>CancelledError</code>, and that is not an <code>Exception</code>.</li>
+<li><strong>What breaks if you change it:</strong> remove that <code>except</code> block, and each request that reaches its deadline while waiting leaves a ghost. After 20 ghosts, the bench is gone. After 40, the app refuses everybody, with nobody inside. This is Failure 3 below.</li>
+</ul>
+<h3>The allowance</h3>
+<figure class="code"><figcaption><span>solution/reliability.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">OverAllowance</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""This request has caused enough calls. Something is wrong with it, or with the systems behind us."""</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Allowance</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">calls</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">calls</span> <span class="o">=</span> <span class="n">calls</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">used</span> <span class="o">=</span> <span class="mi">0</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">take</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">used</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">calls</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">OverAllowance</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">calls</span><span class="si">}</span><span class="s2"> calls are used up"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">used</span> <span class="o">+=</span> <span class="mi">1</span>
+
+
+<span class="c1"># Each request to our app has its own value. Tasks that it starts see the same object.</span>
+<span class="n">allowance</span><span class="p">:</span> <span class="n">ContextVar</span><span class="p">[</span><span class="n">Allowance</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">ContextVar</span><span class="p">(</span><span class="s2">"allowance"</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">take_one</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">mine</span> <span class="o">:=</span> <span class="n">allowance</span><span class="o">.</span><span class="n">get</span><span class="p">():</span>
+        <span class="n">mine</span><span class="o">.</span><span class="n">take</span><span class="p">()</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">count_http</span><span class="p">(</span><span class="n">request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Event hook for httpx. It runs for every request that goes out."""</span>
+    <span class="n">take_one</span><span class="p">()</span></code></pre></figure>
+<ul>
+<li><code>OverAllowance</code> is not a subclass of an HTTP error. Neither <code>CRMClient</code> nor the SDK repeats it.</li>
+<li>Programs that set no allowance, such as <code>refund_job.py</code>, are not limited.</li>
+</ul>
+<h3>In front of each attempt to Claude</h3>
+<figure class="code"><figcaption><span>solution/reliability.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">MOST_WAIT</span> <span class="o">=</span> <span class="mi">10</span>  <span class="c1"># seconds. A longer pause would only block a place at the gate</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">guard_claude</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">call_next</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Middleware for AsyncAnthropic. The SDK runs it for every attempt, and does not retry what take_one raises."""</span>
+    <span class="n">take_one</span><span class="p">()</span>
+    <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="n">call_next</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">wait</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"retry-after"</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>  <span class="c1"># the header may also hold a date</span>
+        <span class="n">wait</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">if</span> <span class="n">wait</span> <span class="o">&gt;</span> <span class="n">MOST_WAIT</span><span class="p">:</span>
+        <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"x-should-retry"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"false"</span>  <span class="c1"># the SDK obeys this header, and raises the error now</span>
+    <span class="k">return</span> <span class="n">response</span></code></pre></figure>
+<ul>
+<li><code>take_one()</code> stands before <code>call_next</code>. An attempt that is not allowed never leaves the house.</li>
+<li>The SDK obeys the header <a href="https://platform.claude.com/docs/en/api/errors#retries"><code>x-should-retry</code></a>. We set it to <code>false</code> if the wait would be too long, and the caller gets the normal <code>RateLimitError</code> at once.</li>
+<li><code>Retry-After</code> may also be a date. The SDK can read dates and we do not, so a long wait in this form is stopped by the deadline only.</li>
+<li><strong>What breaks:</strong> without this block, one <code>retry-after: 60</code> holds a place at the gate for a minute.</li>
+</ul>
+<h3>The name of the limit</h3>
+<figure class="code"><figcaption><span>solution/reliability.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">which_limit</span><span class="p">(</span><span class="n">e</span><span class="p">:</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">RateLimitError</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The name for the log. Every kind of 429 needs another answer."""</span>
+    <span class="k">match</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">case</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">EnforcedSpendLimitReachedError</span><span class="p">()</span> <span class="o">|</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">ContractSpendLimitReachedError</span><span class="p">():</span>
+            <span class="k">return</span> <span class="s2">"spend"</span>
+        <span class="k">case</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">RampLimitExceededError</span><span class="p">():</span>
+            <span class="k">return</span> <span class="s2">"ramp"</span>
+        <span class="k">case</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">types</span><span class="o">.</span><span class="n">SchemaCompilationRateLimitExceededError</span><span class="p">():</span>
+            <span class="k">return</span> <span class="s2">"schemas"</span>
+    <span class="n">empty</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"requests"</span><span class="p">,</span> <span class="s2">"input-tokens"</span><span class="p">,</span> <span class="s2">"output-tokens"</span><span class="p">)</span>
+             <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="sa">f</span><span class="s2">"anthropic-ratelimit-</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-remaining"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"0"</span><span class="p">]</span>
+    <span class="k">return</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">empty</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unknown"</span></code></pre></figure>
+<ul>
+<li>The specific classes come first. All of them are subclasses of <code>RateLimitError</code>.</li>
+<li>More than one bucket can be empty. Then the log shows both names.</li>
+</ul>
+<h3>The door</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">REQUEST_SECONDS</span> <span class="o">=</span> <span class="mi">90</span>  <span class="c1"># for one request: waiting in the queue, all calls and all retries</span>
+<span class="n">MAX_CALLS</span> <span class="o">=</span> <span class="mi">40</span>  <span class="c1"># to Claude and to the Orders API together, for one request, retries included</span>
+<span class="n">RUNNING</span><span class="p">,</span> <span class="n">WAITING</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">20</span>  <span class="c1"># requests at the same time, for one process</span></code></pre></figure>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@asynccontextmanager</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">door</span><span class="p">(</span><span class="n">app</span><span class="p">:</span> <span class="n">FastAPI</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Every request to Claude or to the Orders API passes here first."""</span>
+    <span class="n">allowance</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">mine</span> <span class="o">:=</span> <span class="n">Allowance</span><span class="p">(</span><span class="n">MAX_CALLS</span><span class="p">))</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout</span><span class="p">(</span><span class="n">REQUEST_SECONDS</span><span class="p">),</span> <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">gate</span><span class="p">:</span>  <span class="c1"># in this order: waiting counts too</span>
+            <span class="k">yield</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"resolvedesk calls=</span><span class="si">%d</span><span class="s2">"</span><span class="p">,</span> <span class="n">mine</span><span class="o">.</span><span class="n">used</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li>The order in the <code>async with</code> line matters. The clock starts first, and the gate is inside it.</li>
+<li><code>finally</code> writes the number of used calls for successful requests too. This is the data for choosing <code>MAX_CALLS</code>.</li>
+<li><strong>What breaks:</strong> change the order, and the time in the queue is free. In the lab, customers then wait for 20 seconds with a "limit" of 10.</li>
+</ul>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@asynccontextmanager</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">lifespan</span><span class="p">(</span><span class="n">app</span><span class="p">:</span> <span class="n">FastAPI</span><span class="p">):</span>
+    <span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="nb">format</span><span class="o">=</span><span class="s2">"</span><span class="si">%(message)s</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
+    <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">key</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"RESOLVEDESK_KEY"</span><span class="p">]</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span>  <span class="c1"># missing key: do not start</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">AsyncAnthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">middleware</span><span class="o">=</span><span class="p">[</span><span class="n">guard_claude</span><span class="p">])</span> <span class="k">as</span> <span class="n">client</span><span class="p">,</span> <span class="n">orders_http</span><span class="p">()</span> <span class="k">as</span> <span class="n">http</span><span class="p">:</span>
+        <span class="n">http</span><span class="o">.</span><span class="n">event_hooks</span><span class="p">[</span><span class="s2">"request"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">count_http</span><span class="p">)</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"sending to </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">client</span><span class="o">.</span><span class="n">base_url</span><span class="p">)</span>
+        <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span> <span class="o">=</span> <span class="n">client</span>
+        <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">orders</span> <span class="o">=</span> <span class="n">CRMClient</span><span class="p">(</span><span class="n">http</span><span class="p">)</span>
+        <span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">gate</span> <span class="o">=</span> <span class="n">Gate</span><span class="p">(</span><span class="n">RUNNING</span><span class="p">,</span> <span class="n">WAITING</span><span class="p">)</span>
+        <span class="k">yield</span></code></pre></figure>
+<ul>
+<li>The middleware and the hook are added in one place. A new endpoint cannot forget to count. It can forget the door, so look for it in each review.</li>
+</ul>
+<h3>The stream</h3>
+<figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Reply</span><span class="p">:</span>
+    <span class="n">stream</span><span class="p">:</span> <span class="n">AsyncMessageStream</span>
+    <span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span>  <span class="c1"># on the clock of the event loop</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">claude_stream</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">TicketIn</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="n">Reply</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Runs before the 200 goes out, so a failure here still gets a real status code."""</span>
+    <span class="n">allowance</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="n">Allowance</span><span class="p">(</span><span class="n">MAX_CALLS</span><span class="p">))</span>
+    <span class="n">deadline</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">+</span> <span class="n">REQUEST_SECONDS</span>
+    <span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"&lt;ticket&gt;</span><span class="se">\n</span><span class="si">{</span><span class="n">body</span><span class="o">.</span><span class="n">text</span><span class="si">}</span><span class="se">\n</span><span class="s2">&lt;/ticket&gt;"</span><span class="p">}]</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">AsyncExitStack</span><span class="p">()</span> <span class="k">as</span> <span class="n">stack</span><span class="p">:</span>  <span class="c1"># keeps the place at the gate until the last word is sent</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout_at</span><span class="p">(</span><span class="n">deadline</span><span class="p">):</span>
+            <span class="k">await</span> <span class="n">stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">gate</span><span class="p">)</span>
+            <span class="n">stream</span> <span class="o">=</span> <span class="k">await</span> <span class="n">stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span>
+                <span class="n">stream_claude</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">claude</span><span class="p">,</span> <span class="n">messages</span><span class="p">,</span> <span class="n">system</span><span class="o">=</span><span class="n">REPLY</span><span class="p">,</span> <span class="n">effort</span><span class="o">=</span><span class="s2">"low"</span><span class="p">))</span>
+        <span class="k">yield</span> <span class="n">Reply</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span> <span class="n">deadline</span><span class="p">)</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">until</span><span class="p">(</span><span class="n">deadline</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">pieces</span><span class="p">:</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Pass the pieces on, but do not wait for one after the deadline."""</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout_at</span><span class="p">(</span><span class="n">deadline</span><span class="p">):</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">piece</span> <span class="o">=</span> <span class="k">await</span> <span class="n">anext</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span>
+            <span class="k">except</span> <span class="ne">StopAsyncIteration</span><span class="p">:</span>
+                <span class="k">return</span>
+        <span class="k">yield</span> <span class="n">piece</span>  <span class="c1"># outside the timeout, because here our caller is at work</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v1/reply/stream"</span><span class="p">,</span> <span class="n">response_class</span><span class="o">=</span><span class="n">EventSourceResponse</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">stream_reply</span><span class="p">(</span><span class="n">reply</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Reply</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">claude_stream</span><span class="p">)])</span> <span class="o">-&gt;</span> <span class="n">AsyncIterable</span><span class="p">[</span><span class="n">Delta</span> <span class="o">|</span> <span class="n">Done</span> <span class="o">|</span> <span class="n">Problem</span><span class="p">]:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">async</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">until</span><span class="p">(</span><span class="n">reply</span><span class="o">.</span><span class="n">deadline</span><span class="p">,</span> <span class="nb">aiter</span><span class="p">(</span><span class="n">reply</span><span class="o">.</span><span class="n">stream</span><span class="o">.</span><span class="n">text_stream</span><span class="p">)):</span>
+            <span class="k">yield</span> <span class="n">Delta</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">await</span> <span class="n">last_message</span><span class="p">(</span><span class="n">reply</span><span class="o">.</span><span class="n">stream</span><span class="p">)</span>
+        <span class="k">yield</span> <span class="n">Done</span><span class="p">()</span>
+    <span class="k">except</span> <span class="n">FAILURES</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># the 200 is gone, so the failure has to be an event</span>
+        <span class="k">yield</span> <span class="n">problem_for</span><span class="p">(</span><span class="n">e</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span></code></pre></figure>
+<ul>
+<li><code>claude_stream</code> runs before the <code>200</code>. A full gate or a slow start still gets a real <code>503</code> or <code>504</code>.</li>
+<li><a href="https://docs.python.org/3/library/contextlib.html#contextlib.AsyncExitStack"><code>AsyncExitStack</code></a> keeps the place and the stream open after the timeout block is left. Both are closed when the last word has been sent, or when the reader leaves.</li>
+<li>In <code>until</code>, the <code>yield</code> is outside the block, as in lesson 2.</li>
+<li><strong>What breaks:</strong> give the place back as soon as the stream has started, and the gate counts only the first half second of each reply. Hundreds of streams could run at once.</li>
+</ul></section>
+<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
+<h3>Repeating every exception</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="k">await</span> <span class="n">call_claude_async</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">messages</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></code></pre></figure>
+<p>A <code>400</code> stays a <code>400</code>, and a bug in your own code stays a bug. For a <code>529</code>, the SDK has already tried three times, so this makes nine attempts. After the third failure, the function returns <code>None</code>, and nobody sees the error.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="k">await</span> <span class="n">call_claude_async</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">messages</span><span class="p">)</span>  <span class="c1"># the SDK repeats what can be repeated</span></code></pre></figure>
+<h3>A timeout taken for a deadline</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">client</span> <span class="o">=</span> <span class="n">AsyncAnthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>  <span class="c1"># "never longer than 30 seconds"</span></code></pre></figure>
+<p>Three attempts can take 90 seconds, and the pauses come on top.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout</span><span class="p">(</span><span class="n">REQUEST_SECONDS</span><span class="p">):</span>
+    <span class="o">...</span>  <span class="c1"># the queue, all attempts and all pauses</span></code></pre></figure>
+<h3>A semaphore without a limit for the queue</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">with</span> <span class="n">semaphore</span><span class="p">:</span>  <span class="c1"># "now we are protected"</span>
+    <span class="o">...</span></code></pre></figure>
+<p>Claude is protected. Your customers wait in an invisible queue without an end.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">timeout</span><span class="p">(</span><span class="n">REQUEST_SECONDS</span><span class="p">),</span> <span class="n">gate</span><span class="p">:</span>  <span class="c1"># Full after 20 + 20 requests</span>
+    <span class="o">...</span></code></pre></figure>
+<h3>A new limit in each function</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">answer</span><span class="p">(</span><span class="n">question</span><span class="p">):</span>
+    <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Semaphore</span><span class="p">(</span><span class="mi">20</span><span class="p">):</span>  <span class="c1"># a new one for each call</span>
+        <span class="o">...</span></code></pre></figure>
+<p>Each request brings its own semaphore with 20 free places. Nothing is ever limited.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">gate</span> <span class="o">=</span> <span class="n">Gate</span><span class="p">(</span><span class="n">RUNNING</span><span class="p">,</span> <span class="n">WAITING</span><span class="p">)</span>  <span class="c1"># one for the process, made at the start</span></code></pre></figure>
+<h3>Every 429 is "please wait"</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">except</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">RateLimitError</span><span class="p">:</span>
+    <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">60</span><span class="p">)</span></code></pre></figure>
+<p>A spend cap ends next month, or when somebody raises it. This program sleeps until then, and nobody is told.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">except</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">EnforcedSpendLimitReachedError</span><span class="p">:</span>  <span class="c1"># the narrower class first</span>
+    <span class="o">...</span>  <span class="c1"># retry: false, and wake somebody up</span>
+<span class="k">except</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">RateLimitError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"limit=</span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">which_limit</span><span class="p">(</span><span class="n">e</span><span class="p">))</span></code></pre></figure>
+<h3>Only the average is measured</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">print</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">seconds</span><span class="p">))</span></code></pre></figure>
+<p>With 60 percent failures, half of our lookups needed 1.2 seconds, and one in twenty more than 5. The average hides these customers.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">print</span><span class="p">(</span><span class="n">percentile</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">percentile</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="mf">0.95</span><span class="p">))</span>  <span class="c1"># and failures counted separately</span></code></pre></figure></section>
+<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
+<p>Answer aloud first, in about 60 seconds. Then compare.</p>
+<div class="qa"><h3>1. What is the difference between a timeout and a deadline?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A timeout limits one attempt. A deadline limits the whole request, with all attempts, pauses and the time in the queue. The Anthropic SDK is a good example. With a timeout of 60 seconds and two retries, one call can take more than three minutes, because each attempt gets its own 60 seconds. So I set both. The SDK timeout finds a connection that hangs. Around everything I put `asyncio.timeout()` with the time that my caller is willing to wait. It cancels whatever is running, also an SDK that is sleeping because of `Retry-After`. The clock starts before the queue, since the customer does not care which part was slow.</p><h4>Likely follow-up</h4><p><strong>What do you do in a stream?</strong> I save the deadline as a point in time and check it around each wait for the next piece. If it passes after the `200` went out, I send an error event and close the stream.</p><h4>A weak answer</h4><p>&quot;I set `timeout=30`, so nothing takes longer than 30 seconds.&quot;</p><p>It forgets the retries and the pauses. The real maximum is more than three times as long.</p></div></details></div>
+<div class="qa"><h3>2. Why can retries make an outage worse?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A retry helps if failures are rare and independent. In an outage, they are neither. The server fails because it has too much to do, and each client now sends the same request again. If several layers retry, the numbers multiply: three layers with three attempts are 27 requests for one click. I measured this: 100 lookups against a server that was down gave 400 requests with one layer, and 1,200 with a second one around it. No lookup worked in either case. So I retry in one layer, with growing random pauses and a small number of attempts. For large systems, I add a retry budget, so that repeats are at most about a tenth of the traffic.</p><h4>Likely follow-up</h4><p><strong>Which layer should retry?</strong> The one closest to the call. It knows if the request is safe to repeat and it can read `Retry-After`. For Claude, that is the SDK.</p><h4>A weak answer</h4><p>&quot;More retries make the system more reliable.&quot;</p><p>It is true on a normal day and wrong in an outage, which is the case that matters.</p></div></details></div>
+<div class="qa"><h3>3. Your service is full. Why answer 503 and not let people wait?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A short queue is good, because it smooths a peak. But if more requests arrive than I can finish, a queue without a limit grows forever. After some minutes, each request has waited so long that it runs into its deadline while it is being worked on. Then all places are busy, and nobody gets an answer. With a limit, I refuse the extra requests in milliseconds, with `503` and `Retry-After`, and all others get a normal answer. In my test, 60 customers came at once. Without a gate, 23 got an answer. With 20 places at work and 20 waiting, it was 40, with less than half of the calls to Claude.</p><h4>Likely follow-up</h4><p><strong>How long should the queue be?</strong> So long that the last person in it can still be served in an acceptable time. With 20 places and 4 seconds per request, 20 waiting people take 4 more seconds.</p><h4>A weak answer</h4><p>&quot;503 is an error, so we should avoid it with a longer queue.&quot;</p><p>A longer queue only turns fast refusals into slow ones, and pays for work that nobody waits for.</p></div></details></div>
+<div class="qa"><h3>4. What kinds of 429 does the Claude API have, and how do you react?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>First the ordinary rate limits: requests, input tokens and output tokens per minute. The headers show which one is empty, and the SDK waits for `Retry-After`. Second, the ramp limit: usage grew too fast, although I am below my limits. The error code is `ramp_limit_exceeded`, and I have to raise the traffic slowly. Third, the monthly spend cap of the tier, with the code `enforced_spend_limit_reached` and no `Retry-After`. A retry never helps there. My app reports `retry: false`, and a person must act. There is also one for compiling too many JSON schemas. I read the error code or the class of the SDK, never the text, and I write the name of the limit into the log.</p><h4>Likely follow-up</h4><p><strong>And a 529?</strong> That is not about my limits. The API is overloaded by all users. The SDK tries again, and then I tell the caller to come back later, or use another model.</p><h4>A weak answer</h4><p>&quot;429 means too many requests, so I wait a minute.&quot;</p><p>It can be tokens, growth or money. Waiting for a spend cap means waiting until next month.</p></div></details></div>
+<div class="qa"><h3>5. How do you choose how many requests run at the same time?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I calculate from the limits behind me. Places divided by seconds per request gives requests per second. With 20 places and 4 seconds, I finish 5 questions per second, or 300 per minute. Each one makes two calls to Claude with about 1,800 input and 230 output tokens together. So one process needs 600 RPM, 540,000 ITPM and 69,000 OTPM. I compare that with the limits of my organization and multiply by the number of processes, because an `asyncio.Semaphore` knows only its own process. I leave space for other programs that share the limits. Then I test it with a burst, and I look at p95, at the number of `503`s and at the number of `429`s.</p><h4>Likely follow-up</h4><p><strong>What if the limit has to hold for all processes?</strong> Then the counter must be shared, for example in Redis, or all calls go through one gateway. I would start with a fixed part of the limit for each process, because it is simple and cannot fail.</p><h4>A weak answer</h4><p>&quot;I try 100 and lower it if there are errors.&quot;</p><p>It has no relation to the limits, and the errors appear first in production on the busiest day.</p></div></details></div>
+<div class="qa"><h3>6. How many upstream calls can one user request cause in your system?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>At most 40, plus a shared login to the Orders API. I could not calculate this number from the parts. Claude may take 8 turns with 3 attempts each, but it decides itself how many tools it wants in one turn, and each lookup has 4 attempts. A question with 12 orders caused 48 requests while the API was down. So I count at the exit. Each request gets an allowance in a `ContextVar`. A middleware of the Anthropic SDK and an event hook of `httpx` take one for each attempt, retries included. When it is empty, the next attempt raises an exception that nobody retries, and the caller gets `needs_person`.</p><h4>Likely follow-up</h4><p><strong>Why a `ContextVar` and not a parameter?</strong> Every function on the way would need it, and one that forgets it would not be counted. The context is separate for each request, and tasks started with `gather` see the same allowance.</p><h4>A weak answer</h4><p>&quot;The agent has `max_turns`, so it is limited.&quot;</p><p>It limits the turns, and not the tools per turn or the retries below them.</p></div></details></div>
+<div class="qa"><h3>7. Traffic has doubled and you see many 429s from Claude. What do you do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>First I find out which limit it is, from the headers and the error code: requests, input tokens, output tokens, or the ramp limit. For input tokens, I look at prompt caching, because by default tokens read from the cache do not count. Then at shorter history and smaller tool results. For output tokens, I make answers shorter and lower the effort. For requests, I reduce turns. For the ramp limit, I let traffic grow in steps. At the same time, I protect the users: work that can wait, such as nightly summaries, goes to the Batches API with its own limits, and user requests get priority. My gate refuses what is too much, so that the rest works. Only then do I ask for a higher limit, with numbers.</p><h4>Likely follow-up</h4><p><strong>Why not ask for a higher limit first?</strong> It takes time, and it hides waste. If half of the input is a system prompt that could be cached, a higher limit only means a higher bill.</p><h4>A weak answer</h4><p>&quot;I add more retries with backoff.&quot;</p><p>The traffic is constantly above the limit. Retries add more requests to the same empty bucket.</p></div></details></div>
+<div class="qa"><h3>8. After an outage of ten minutes, the Orders API is healthy again, but your service still answers nobody. Why?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I suspect a queue without a limit. During the outage, each request took longer, and more came in than went out. The queue now holds thousands of requests. Each one starts so late that it reaches its deadline in the middle, so all workers are busy and produce nothing. New requests line up behind the old ones, so it does not recover by itself. I check three numbers: queue length, age of the oldest request, and answers per second. The quick repair is to throw the queue away, usually with a restart. The real repair is a limit for the queue, a deadline that includes the wait, and retries in one layer only, because the callers probably repeat as well.</p><h4>Likely follow-up</h4><p><strong>What would you add to the monitoring?</strong> The age of the oldest waiting request, the number of refused requests, and calls to upstream systems per user request. The last one rises first when retries multiply.</p><h4>A weak answer</h4><p>&quot;We need more servers.&quot;</p><p>More servers empty the queue faster and hit the limits behind them. Without a limit for the queue, the next outage ends the same way.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<fieldset class="q" data-right="3"><legend>1. The SDK has <code>timeout=60</code> and <code>max_retries=2</code>. How long can one call take without a deadline?</legend><label><input type="radio" name="q1" value="0"> <span>At most 60 seconds</span></label><label><input type="radio" name="q1" value="1"> <span>At most 120 seconds</span></label><label><input type="radio" name="q1" value="2"> <span>Exactly 180 seconds</span></label><label><input type="radio" name="q1" value="3"> <span>More than 180 seconds</span></label><p class="why" hidden aria-live="polite"><strong></strong> There are three attempts with 60 seconds each, and the pauses between them. A long <code>Retry-After</code> adds more.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>2. Three layers try three times each. The last system is down. How many calls does it get for one click?</legend><label><input type="radio" name="q2" value="0"> <span>27</span></label><label><input type="radio" name="q2" value="1"> <span>9</span></label><label><input type="radio" name="q2" value="2"> <span>3</span></label><label><input type="radio" name="q2" value="3"> <span>1.43 on average</span></label><p class="why" hidden aria-live="polite"><strong></strong> In an outage, each attempt fails, so the attempts multiply: 3 × 3 × 3. The average of 1.43 is only right for independent failures at 30 percent.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>3. Which <code>429</code> is never cured by waiting a few minutes?</legend><label><input type="radio" name="q3" value="0"> <span>An empty bucket for input tokens</span></label><label><input type="radio" name="q3" value="1"> <span>The ramp limit</span></label><label><input type="radio" name="q3" value="2"> <span>The monthly spend cap</span></label><label><input type="radio" name="q3" value="3"> <span>An empty bucket for requests</span></label><p class="why" hidden aria-live="polite"><strong></strong> It ends with the next month, or when somebody moves the organization to a higher tier.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>4. The clock starts after a request has passed the gate. What is wrong with that?</legend><label><input type="radio" name="q4" value="0"> <span>The gate lets too many in</span></label><label><input type="radio" name="q4" value="1"> <span>The time in the queue is not limited</span></label><label><input type="radio" name="q4" value="2"> <span>The SDK stops retrying</span></label><label><input type="radio" name="q4" value="3"> <span>Nothing</span></label><p class="why" hidden aria-live="polite"><strong></strong> Customers can then wait for any time. In the lab, a limit of 10 seconds led to answers after 20.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>5. All 20 places at work and all 20 places to wait are taken. What should the next request get?</legend><label><input type="radio" name="q5" value="0"> <span><code>503</code> with <code>Retry-After</code>, at once</span></label><label><input type="radio" name="q5" value="1"> <span>A place at the end of the queue</span></label><label><input type="radio" name="q5" value="2"> <span><code>504</code> after the deadline</span></label><label><input type="radio" name="q5" value="3"> <span><code>429</code> from Claude</span></label><p class="why" hidden aria-live="polite"><strong></strong> The answer costs nothing, the caller can come back, and everybody inside is served in time.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>6. Which tokens do not count towards the default input token limit?</legend><label><input type="radio" name="q6" value="0"> <span>Tokens of the system prompt</span></label><label><input type="radio" name="q6" value="1"> <span>Tokens written to the cache</span></label><label><input type="radio" name="q6" value="2"> <span>Tokens of tool results</span></label><label><input type="radio" name="q6" value="3"> <span>Tokens read from the cache</span></label><p class="why" hidden aria-live="polite"><strong></strong> By default, only uncached input and cache writes count. That is why caching raises your throughput as well as lowering the cost.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>7. Where do we count the calls of one request?</legend><label><input type="radio" name="q7" value="0"> <span>In the loop of the agent</span></label><label><input type="radio" name="q7" value="1"> <span>In a middleware and an event hook, directly before the network</span></label><label><input type="radio" name="q7" value="2"> <span>In the web page</span></label><label><input type="radio" name="q7" value="3"> <span>In the log, afterwards</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only there are all attempts visible, also the retries inside the SDK and inside <code>CRMClient</code>.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>8. A request is cancelled while it waits at the gate. What must happen?</legend><label><input type="radio" name="q8" value="0"> <span>The semaphore is released</span></label><label><input type="radio" name="q8" value="1"> <span>Nothing, it was never inside</span></label><label><input type="radio" name="q8" value="2"> <span>The counter of taken places goes down by one</span></label><label><input type="radio" name="q8" value="3"> <span>The app restarts</span></label><p class="why" hidden aria-live="polite"><strong></strong> It was counted when it lined up. It never got a place at work, so there is nothing to release in the semaphore.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>9. You get <code>529</code>. What does it mean?</legend><label><input type="radio" name="q9" value="0"> <span>Your organization has used up its limit</span></label><label><input type="radio" name="q9" value="1"> <span>The API is overloaded by all its users</span></label><label><input type="radio" name="q9" value="2"> <span>Your request is too large</span></label><label><input type="radio" name="q9" value="3"> <span>Your key is wrong</span></label><p class="why" hidden aria-live="polite"><strong></strong> A higher limit does not help. Try again a little later, or use a fallback.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>10. Ten requests per second arrive, and five can be finished. The queue has no limit, and the deadline is 90 seconds. What happens after some minutes?</legend><label><input type="radio" name="q10" value="0"> <span>Half of the customers get an answer</span></label><label><input type="radio" name="q10" value="1"> <span>Every second answer is late</span></label><label><input type="radio" name="q10" value="2"> <span>All get an answer, but slowly</span></label><label><input type="radio" name="q10" value="3"> <span>Almost nobody gets an answer, although all places are busy</span></label><p class="why" hidden aria-live="polite"><strong></strong> Each request starts after almost 90 seconds of waiting and is cut off in the middle. In the diagram, this begins in the third minute.</p></fieldset>
+<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
+<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
+<h3>Key rules</h3>
+<ol>
+<li>Retry in one layer, close to the call. Attempts in several layers multiply.</li>
+<li>Failures in an outage are not independent. Look at the maximum, and not at the average.</li>
+<li>A timeout limits one attempt. A deadline limits the request.</li>
+<li>The deadline starts before the queue.</li>
+<li>Every queue has a limit. Full means <code>503</code> with <code>Retry-After</code>, at once.</li>
+<li>A place is given back in every case, also after a cancelled wait.</li>
+<li>A stream keeps its place until the last word.</li>
+<li>Count calls where they leave the program, and stop at a number that you can name.</li>
+<li>Find out which limit a <code>429</code> is about before you change anything.</li>
+<li>Waiting does not cure a spend cap.</li>
+</ol>
+<h3>Decision table</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>429</code> with a short <code>Retry-After</code></td>
+<td>The SDK waits and tries again</td>
+</tr>
+<tr>
+<td><code>429</code> with a long <code>Retry-After</code></td>
+<td>Give up now, tell the caller <code>busy</code></td>
+</tr>
+<tr>
+<td><code>429</code>, <code>ramp_limit_exceeded</code></td>
+<td>Hold the traffic, then raise it slowly</td>
+</tr>
+<tr>
+<td><code>429</code>, <code>enforced_spend_limit_reached</code></td>
+<td>Do not retry. Wake up a person</td>
+</tr>
+<tr>
+<td><code>400</code>, your own spend limit</td>
+<td>The same: a person raises the limit</td>
+</tr>
+<tr>
+<td><code>529</code></td>
+<td>The API is busy with everybody. Two more attempts, then later or another model</td>
+</tr>
+<tr>
+<td><code>400</code>, <code>401</code>, <code>404</code></td>
+<td>Never repeat. Repair the request or the settings</td>
+</tr>
+<tr>
+<td>All places taken</td>
+<td><code>503</code> and <code>Retry-After: 10</code>, in milliseconds</td>
+</tr>
+<tr>
+<td>Deadline reached</td>
+<td><code>504</code>, or an <code>error</code> event if the stream has started</td>
+</tr>
+<tr>
+<td>40 calls used</td>
+<td><code>502 needs_person</code>. Look at the log</td>
+</tr>
+<tr>
+<td>ITPM is empty</td>
+<td>Cache the stable part, send less history</td>
+</tr>
+<tr>
+<td>OTPM is empty</td>
+<td>Shorter answers, lower effort</td>
+</tr>
+<tr>
+<td>Work that can wait for hours</td>
+<td>Message Batches</td>
+</tr>
+</tbody>
+</table></div></section></article></div>
+<section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
+<div><h2 id="lab-h">The I3 lab is on GitHub</h2>
+<p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%202%20-%20Intermediate/I3-%20Reliability/I3_code">Open the I3 lab</a></p>
+<p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%202%20-%20Intermediate/I3-%20Reliability/I3_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 2 - Intermediate/I3- Reliability/I3_code</a></p></div>
+<div><h3>You build it in 7 steps</h3><ol><li>Set up and measure</li><li>The gate</li><li>The door</li><li>The allowance</li><li>The name of the limit</li><li>Everything together</li><li>Optional: your real limits</li></ol></div>
+<div><h3>Then you break it</h3><ul><li>The endless bench</li><li>The clock behind the gate</li><li>Ghosts on the bench</li></ul><h3>And solve a challenge</h3><p>Four attempts are right when one request in ten fails. When all fail, they send four times the traffic. Google's services use <a href="https://sre.google/sre-book/handling-overload/">a second limit</a>: each client retries only as long as retries are below 10 percent of its requests. AWS builds the same idea with a <a href="https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/">token bucket</a>.</p></div>
+</div></section>
+<nav class="near container" aria-label="Other modules"><a href="i2.html"><span>Previous</span><b>I2. External REST APIs and idempotency</b></a><a href="i4.html"><span>Next</span><b>I4. Webhooks and background jobs</b></a></nav>
+</main>
+<footer class="foot container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<p>All shops, people, orders and incidents in the lessons are invented.</p>
+<nav aria-label="Footer"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">Repository</a></nav></footer>
+<script src="assets/site.js"></script>
+<script>
+// --- diagram: queue
+(() => {
+  const lab = $("#queue-lab"), AT_WORK = 20, NEEDS = 40, DEADLINE = 900, STEP = 600, END = 12; // time in tenths of a second
+  let state;
+  const fresh = () => ({ t: 0, steps: 0, arrived: 0, queue: [], work: [], last: null });
+  function run(s, rate, places) {
+    const sum = { ok: 0, late: 0, no: 0, wasted: 0 };
+    for (let i = 0; i < STEP; i++) {
+      s.t++;
+      s.work = s.work.filter(w => {
+        if (s.t - w.start >= NEEDS) { sum.ok++; return false; }
+        if (s.t - w.came >= DEADLINE) { sum.late++; sum.wasted += s.t - w.start > NEEDS / 2 ? 2 : 1; return false; }
+        return true;
+      });
+      while (s.queue.length && s.t - s.queue[0] >= DEADLINE) { s.queue.shift(); sum.late++; }
+      while (s.arrived < s.t * rate / 10) {
+        s.arrived++;
+        if (places && s.queue.length + s.work.length >= AT_WORK + places) sum.no++; else s.queue.push(s.t);
+      }
+      while (s.queue.length && s.work.length < AT_WORK) s.work.push({ came: s.queue.shift(), start: s.t });
+    }
+    s.steps++; s.last = sum;
+  }
+  function draw() {
+    const { last } = state;
+    const list = rows => rows.map(([a, b, c]) => `<li class="${c ?? ""}"><span>${a}</span><span>${b}</span></li>`).join("");
+    const waits = state.queue.length ? Math.round((state.t - state.queue[0]) / 10) : 0;
+    $("[data-v=now]", lab).innerHTML = list([["Time", `minute ${state.steps}`], ["At work", `${state.work.length} of ${AT_WORK}`],
+      ["Waiting", state.queue.length], ["The first in the queue has waited", `${waits} s`, waits > 60 ? "missed" : ""]]);
+    $("[data-v=last]", lab).innerHTML = list([["Answered", last?.ok ?? 0, last?.ok ? "read" : ""], ["Too late, 504", last?.late ?? 0, last?.late ? "missed" : ""],
+      ["Refused at once, 503", last?.no ?? 0], ["Calls to Claude without an answer", last?.wasted ?? 0, last?.wasted ? "missed" : ""]]);
+    const said = $(".said", lab); said.classList.toggle("bad", !!last && last.late > 0);
+    said.textContent = !last ? "20 requests can be at work. Each needs 4 seconds, which makes 5 answers per second. After 90 seconds, a request is over."
+      : last.late && !last.ok ? "All places are busy, and nobody gets an answer. Every request starts so late that its time runs out in the middle."
+      : last.late ? "The queue has eaten the time. Requests now run out of it."
+      : last.no ? "Some hear no at once and can come back. All others get an answer after a few seconds."
+      : state.queue.length > 25 ? "Everybody still gets an answer. Look at the queue: each new request waits longer than the one before."
+      : "Everybody gets an answer.";
+    $("[data-do=next]", lab).disabled = state.steps >= END;
+  }
+  lab.addEventListener("change", () => { state = fresh(); draw(); });
+  lab.addEventListener("click", e => {
+    const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
+    if (what === "reset") state = fresh(); else run(state, ...$$("select", lab).map(s => +s.value));
+    draw();
+  });
+  state = fresh(); draw();
+})();
+</script>
+</body>
+</html>

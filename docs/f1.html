@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1. HTTP and REST foundations | ResolveDesk</title>
+<meta name="description" content="Build the mock Orders API, then learn to call it without paying a refund twice.">
+<meta property="og:title" content="F1. HTTP and REST foundations | ResolveDesk">
+<meta property="og:description" content="Build the mock Orders API, then learn to call it without paying a refund twice.">
+<link rel="canonical" href="https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/f1.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%23d9261c' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Radio+Canada+Big:wght@400;700&family=Radio+Canada:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<nav aria-label="Site"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">GitHub</a></nav></header>
+<main id="main">
+<div class="intro container"><div><h1>F1. HTTP and REST foundations</h1><p class="lead">Build the mock Orders API, then learn to call it without paying a refund twice.</p></div>
+<p class="without">Without it, a slow order system makes a program pay the same refund twice.</p></div>
+<div class="container"><figure class="map" data-map="level-1" data-step="0"><figcaption>F1 in level 1, fundamental</figcaption></figure></div>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. What travels between two programs</a></li><li><a href="#lesson-2">Lesson 2. Sending the same request twice</a></li><li><a href="#lesson-3">Lesson 3. Status codes are instructions</a></li><li><a href="#lesson-4">Lesson 4. Reading a list that keeps changing</a></li><li><a href="#lesson-5">Lesson 5. A contract that can grow</a></li><li><a href="#lesson-6">Lesson 6. Two writers, one record</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview preparation</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<p>You will build the <strong>Orders API</strong>, a small web service that plays the part of a company's order system. ResolveDesk, the support assistant you build across this course, will call it in almost every later module. It fails and stalls on purpose, because real systems do.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<tbody>
+<tr>
+<td><strong>You will be able to</strong></td>
+<td>Choose the right method and status code. Decide when a failed request may be sent again. Page through changing data without losing rows. Ship a new version without breaking old clients.</td>
+</tr>
+<tr>
+<td><strong>Before you start</strong></td>
+<td>Python functions, type hints and classes. Python 3.11 or newer. No earlier module is needed.</td>
+</tr>
+<tr>
+<td><strong>Time</strong></td>
+<td>About 6 hours: 2 for the lessons, 2 for the lab, 1 for the challenge, 1 for the interview questions and quiz.</td>
+</tr>
+<tr>
+<td><strong>ResolveDesk milestone</strong></td>
+<td>Part of Project v1: the mock Orders API, running on your laptop with SQLite.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Four words used throughout:</p>
+<ul>
+<li><strong>Client:</strong> the program that asks. <strong>Server:</strong> the program that answers.</li>
+<li><strong>API</strong> (application programming interface): the set of requests a server agrees to answer.</li>
+<li><strong>HTTP:</strong> the rules for how the question and the answer are written.</li>
+<li><strong>REST:</strong> a style of HTTP API where URLs name things (<code>/orders/ord_0001</code>) and methods say what to do to them.</li>
+</ul>
+<p>The rules here come from <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>, the HTTP standard. Other sources are linked beside the claims they support.</p></section>
+<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p>This is an invented incident, built from failures you will reproduce yourself in the lab.</p>
+<p>A support team automates refunds. On a busy Monday the order system slows down. The automation sends a ₹500 refund, waits, gives up after 5 seconds and sends it again. The order system had finished the first refund. It was only slow to say so. The customer gets ₹1,000.</p>
+<p>The same week, the finance report is short by a few orders. Its export reads orders page by page, and orders were being deleted while it ran. Nobody sees an error.</p>
+<p>Then someone types <code>staus=open</code> in a filter. The API ignores the unknown word and returns every order with a <code>200</code>. The automation starts closing orders that were never open.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Missing idea</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Refund paid twice</td>
+<td>A timeout does not tell you whether the work was done</td>
+<td>2 and 3</td>
+</tr>
+<tr>
+<td>Orders missing from the report</td>
+<td>Offset pages move when data changes</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Wrong orders processed</td>
+<td>Unknown input must fail loudly</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div>
+<p>None of these systems crashed. Each one gave a wrong result while looking healthy.</p></section>
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. What travels between two programs</h2>
+<h3>The idea</h3>
+<p>HTTP is an exchange of two text messages. The client sends a <strong>request</strong>. The server sends one <strong>response</strong>. The server does not have to remember the previous exchange, which is why each request carries everything needed to understand it. That property is called being <strong>stateless</strong>, and you will meet it again in F3, because the Claude API works this way too.</p>
+<p><strong>Think of a form handed over a counter.</strong> The form says what you want and who you are. The clerk hands back a stamped reply. If you come back tomorrow, you fill in a new form.</p>
+<h3>Step by step</h3>
+<p>A request has four parts:</p>
+<ol>
+<li>A <strong>method</strong>, the verb. <code>GET</code> reads, <code>POST</code> submits something to be processed (often creating a record), <code>PUT</code> replaces a whole record, <code>PATCH</code> changes part of one, <code>DELETE</code> removes one.</li>
+<li>A <strong>path</strong>, the thing: <code>/v1/orders/ord_0001</code>. After a <code>?</code> come <strong>query parameters</strong>, such as <code>?status=open</code>.</li>
+<li><strong>Headers</strong>, labelled facts about the message.</li>
+<li>Sometimes a <strong>body</strong>, the content itself, usually JSON.</li>
+</ol>
+<p>A response has a <strong>status code</strong> (a three-digit result), headers and usually a body.</p>
+<p>These headers matter most:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Header</th>
+<th>Sent by</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Content-Type</code></td>
+<td>Both</td>
+<td>The format of the body I am sending</td>
+</tr>
+<tr>
+<td><code>Accept</code></td>
+<td>Client</td>
+<td>The format I want back</td>
+</tr>
+<tr>
+<td><code>Authorization</code></td>
+<td>Client</td>
+<td>Proof of who I am (module F2)</td>
+</tr>
+<tr>
+<td><code>Retry-After</code></td>
+<td>Server</td>
+<td>How long to wait before asking again</td>
+</tr>
+<tr>
+<td><code>Idempotency-Key</code></td>
+<td>Client</td>
+<td>A name for this action, so a repeat can be recognised (lesson 2)</td>
+</tr>
+<tr>
+<td><code>ETag</code>, <code>If-Match</code></td>
+<td>Server, client</td>
+<td>Which version of the record this is (lesson 6)</td>
+</tr>
+<tr>
+<td><code>X-Request-ID</code></td>
+<td>Both</td>
+<td>A name for this one request, to find it in logs</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>X-Request-ID</code> is a common convention, and the exact name varies. The Claude API returns its own ID in a header called <a href="https://platform.claude.com/docs/en/api/errors#request-id"><code>request-id</code></a>.</p>
+<h3>Worked example</h3>
+<p>This is a real exchange with the API you are about to build.</p>
+<figure class="code"><figcaption><span>Request</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>GET /v1/orders/ord_0001 HTTP/1.1
+Host: 127.0.0.1:9001
+Accept: application/json
+X-Request-ID: ticket-42</code></pre></figure>
+<figure class="code"><figcaption><span>Response (date, server and version headers left out)</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>HTTP/1.1 200 OK
+content-type: application/json
+x-request-id: ticket-42
+
+{"id":"ord_0001","customer_id":"cust_001","status":"shipped","amount":510,"refunded":0,"created_at":"2026-11-20T00:00:00Z"}</code></pre></figure>
+<p>The server repeats <code>ticket-42</code> in its answer and writes it to its log. One search for that text now finds the same request on both sides.</p>
+<h3>In production</h3>
+<p>An agent that handles one ticket may call four systems. Without a shared request ID, matching their logs means guessing from timestamps. The cost is small: one header and one field per log line.</p>
+<p>There is a trap. The ID comes from outside, so it is untrusted. If you log whatever arrives, someone can send fake text or a huge value into your logs. Our API accepts only letters, digits, <code>_</code> and <code>-</code>, up to 64 characters, and makes its own ID otherwise.</p>
+<h3>Check yourself</h3>
+<details><summary>A client sends JSON but forgets `Content-Type`. Why might the server refuse a perfectly good body?</summary><div><p>The body is only bytes. <code>Content-Type</code> tells the server how to read them. Without it, the server has to guess or refuse. FastAPI, by default, does not treat such a body as JSON and answers <code>422</code>.</p></div></details>
+<details><summary>What is the difference between `Content-Type` and `Accept`?</summary><div><p><code>Content-Type</code> describes the body you are sending now. <code>Accept</code> describes the format you would like in the reply. A <code>GET</code> usually has <code>Accept</code> and no <code>Content-Type</code>, because it has no body.</p></div></details></section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. Sending the same request twice</h2>
+<h3>The idea</h3>
+<p>Networks lose messages. When no answer arrives, the client knows one thing: no answer arrived. It cannot tell whether the request was lost on the way there or the reply was lost on the way back.</p>
+<p>The useful question becomes: <strong>if I send it again, can it do harm?</strong> A request is <strong>idempotent</strong> when sending it several times has the same intended effect on the server as sending it once.</p>
+<p><strong>Think of a lift button.</strong> Pressing "3" five times still takes you to floor 3 once. A vending machine button is different: every press drops another can.</p>
+<h3>Step by step</h3>
+<p>The <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">HTTP standard</a> sorts the methods like this:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Idempotent?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET</code></td>
+<td>Yes</td>
+<td>It only reads</td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td>Yes</td>
+<td>"Make the record equal to this" ends in the same state each time</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td>Yes</td>
+<td>Gone is gone, even if the second reply is <code>404</code></td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td>No</td>
+<td>"Add a refund" twice adds two</td>
+</tr>
+<tr>
+<td><code>PATCH</code></td>
+<td>Not guaranteed</td>
+<td>"Set status to shipped" repeats safely, "add 10 to the balance" does not (<a href="https://www.rfc-editor.org/rfc/rfc5789#section-2">RFC 5789</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two details people miss:</p>
+<ul>
+<li>Idempotent describes the <strong>effect on the server</strong>. The replies may differ, as <code>DELETE</code> shows.</li>
+<li>The method is a promise. A badly written <code>GET</code> that sends an email breaks it, and every retrying client will then send extra emails.</li>
+</ul>
+<p>The standard says a client should not automatically retry a non-idempotent request unless it has a way to know that repeating is safe. An <strong>idempotency key</strong> gives it that way. The client invents one name for the business action and sends it as a header on every attempt. The server stores the result under that name. A repeat returns the stored result and does no new work.</p>
+<p><code>Idempotency-Key</code> is widely used, but it is still an <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">Internet-Draft</a>, so details differ between providers. <a href="https://docs.stripe.com/api/idempotent_requests">Stripe</a>, for example, may remove v1 keys once they are at least 24 hours old, after which the same key counts as new work.</p>
+<h3>Try it: where did the message get lost?</h3>
+<p>Choose an action, a failure and a client rule. Then step through it. Compare what the client believes with what the server did.</p>
+<div class="lab" id="retry-lab">
+  <div class="controls">
+    <label>Action <select data-k="action"><option value="post">Refund ₹500, no key</option><option value="key">Refund ₹500, with a key</option><option value="get">Read an order</option></select></label>
+    <label>What fails <select data-k="fail"><option value="reply">Reply lost after the work</option><option value="request">Request lost on the way</option><option value="503">503 before the work</option></select></label>
+    <label>Client rule <select data-k="rule"><option value="always">Always retry once</option><option value="never">Give up</option><option value="safe">Retry only if safe</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next step</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="stage"><svg viewBox="0 0 360 250" role="img" aria-label="Messages between client, API and database"></svg>
+    <dl class="ledger"><dt>The client believes</dt><dd data-v="belief"></dd><dt>Total refunded in the database</dt><dd data-v="truth"></dd><dt>Result</dt><dd data-v="result"></dd></dl></div>
+</div>
+
+<h3>Worked example</h3>
+<p>The server saves a refund, then stalls for 3 seconds. The client waits only 1 second. It runs the same command twice:</p>
+<div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>curl<span class="w"> </span>-sS<span class="w"> </span>--max-time<span class="w"> </span><span class="m">1</span><span class="w"> </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span>-d<span class="w"> </span><span class="s2">"@refund.json"</span><span class="w"> </span>http://127.0.0.1:9001/v1/orders/ord_0101/refunds</code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">curl</span><span class="p">.</span><span class="n">exe</span> <span class="n">-sS</span> <span class="p">-</span><span class="n">-max-time</span> <span class="n">1</span> <span class="n">-H</span> <span class="s2">"Content-Type: application/json"</span> <span class="n">-d</span> <span class="s2">"@refund.json"</span> <span class="n">http</span><span class="p">://</span><span class="n">127</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">1</span><span class="p">:</span><span class="n">9001</span><span class="p">/</span><span class="n">v1</span><span class="p">/</span><span class="n">orders</span><span class="p">/</span><span class="n">ord_0101</span><span class="p">/</span><span class="n">refunds</span></code></pre></figure></div>
+<figure class="code"><figcaption><span>Output, both times</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>curl: (28) Operation timed out after 1002 milliseconds with 0 bytes received</code></pre></figure>
+<p>Two failures, as far as the client can tell. Now ask the server:</p>
+<figure class="code"><figcaption><span>GET /v1/orders/ord_0101</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0101"</span><span class="p">,</span><span class="nt">"customer_id"</span><span class="p">:</span><span class="s2">"cust_001"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"shipped"</span><span class="p">,</span><span class="nt">"amount"</span><span class="p">:</span><span class="mi">1510</span><span class="p">,</span><span class="nt">"refunded"</span><span class="p">:</span><span class="mi">1000</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-11-30T00:00:00Z"</span><span class="p">}</span></code></pre></figure>
+<p><code>refunded</code> is 1000. Both refunds went through.</p>
+<h3>In production</h3>
+<p>For money, messages and anything a person will notice, decide how a repeat is recognised <strong>before</strong> you write the retry. Keys have a cost: the server must store them, and it must save the key and the work in one database transaction, or a crash between the two brings the bug back.</p>
+<p>The lab API does <strong>not</strong> support keys yet. It ignores the header, exactly like many real systems. You will add support in I2.</p>
+<h3>Check yourself</h3>
+<details><summary>A `DELETE` returns `204`. You repeat it and get `404`. Is `DELETE` still idempotent?</summary><div><p>Yes. After one call or two, the record is gone. Idempotency is about the state of the server, and the reply is allowed to differ.</p></div></details>
+<details><summary>A teammate creates a new random idempotency key inside the retry loop. What goes wrong?</summary><div><p>Each attempt has a new name, so the server sees each one as a new action and does the work again. The key must be created once per business action, outside the loop, and reused by every attempt.</p></div></details></section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. Status codes are instructions</h2>
+<h3>The idea</h3>
+<p>A status code tells a <strong>program</strong> what to do next, before it reads the body. The first digit gives the family. <code>2xx</code> means it worked. <code>4xx</code> means something about the request must change. <code>5xx</code> means the server or the path to it had a problem.</p>
+<p><strong>Think of a delivery that comes back to you.</strong> "Address does not exist" means fix the label. "Depot closed today" means send the same parcel tomorrow. Posting the wrong address again changes nothing.</p>
+<h3>Step by step</h3>
+<p>To decide on a retry, ask three questions in this order:</p>
+<ol>
+<li><strong>Can the same request succeed later?</strong> For <code>400</code>, <code>401</code>, <code>403</code>, <code>404</code> and <code>422</code>, no. Something has to change first.</li>
+<li><strong>Is it safe to repeat?</strong> Use lesson 2. A <code>503</code> on a plain <code>POST</code> is not safe: some servers fail after doing the work.</li>
+<li><strong>When?</strong> Use <code>Retry-After</code> if it is there. Otherwise wait a little longer after each failure, with some randomness, and stop after a fixed number of attempts.</li>
+</ol>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+<th>Send the same request again?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>400</code></td>
+<td>The server could not make sense of the request</td>
+<td>No, fix it</td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>You have not proved who you are</td>
+<td>No, except once after getting a new token</td>
+</tr>
+<tr>
+<td><code>403</code></td>
+<td>You are known, but not allowed</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>Not found, or the server will not say it exists</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>409</code></td>
+<td>Conflicts with the current state</td>
+<td>Only after checking the state</td>
+</tr>
+<tr>
+<td><code>412</code></td>
+<td>The record changed since you read it</td>
+<td>No, read it again first</td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Well formed, but the content breaks a rule</td>
+<td>No, fix it</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>Too many requests</td>
+<td>Usually, after <code>Retry-After</code></td>
+</tr>
+<tr>
+<td><code>500</code>, <code>502</code>, <code>503</code>, <code>504</code></td>
+<td>Server or network path problem</td>
+<td>Yes, if the action is idempotent</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>Retry-After</code> can hold <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3">seconds or a date</a>. Our client reads only the seconds form and falls back to its own wait for anything else.</p>
+<p>The Claude API follows the same families and adds <code>529</code>, meaning <a href="https://platform.claude.com/docs/en/api/errors">overloaded</a>. It also shows why "retry every <code>429</code>" is too simple. A <code>429</code> caused by reaching your tier's monthly spend cap has no <code>retry-after</code> header and <a href="https://platform.claude.com/docs/en/api/errors#http-errors">keeps failing until access resumes</a>.</p>
+<h3>Worked example</h3>
+<p>Order <code>ord_0001</code> is worth ₹510. Send a ₹500 refund twice, then a refund of ₹-5:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Status</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First ₹500</td>
+<td><code>201 Created</code></td>
+<td><code>{"id":"ref_e25abc2e6ed9","order_id":"ord_0001","amount":500, ...}</code></td>
+</tr>
+<tr>
+<td>Second ₹500</td>
+<td><code>409 Conflict</code></td>
+<td><code>{"detail":"Only 10 left to refund"}</code></td>
+</tr>
+<tr>
+<td>₹-5</td>
+<td><code>422 Unprocessable Content</code></td>
+<td><code>... "msg":"Input should be greater than 0","input":-5 ...</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>-5</code> can never be right, whatever the order looks like, which makes it <code>422</code>. The second <code>500</code> is a valid amount that clashes with what has already been refunded. That is <code>409</code>.</p>
+<p>The balance check stopped a double refund here only because the order was small. In lesson 2 the order was worth ₹1,510, and both refunds passed. A business rule can hide a retry bug until a larger order arrives.</p>
+<h3>In production</h3>
+<p>Status codes drive dashboards, load balancers, alerts and client libraries. Return <code>200</code> with <code>"error": true</code> and all four report that things are fine.</p>
+<p>Keep internal details out of error bodies. A stack trace helps an attacker more than a client. Our API returns <code>Internal error</code> with a request ID, and the full trace goes to the log under the same ID. If you need a standard shape for error bodies, <a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457</a> defines one. The lab keeps FastAPI's own <code>detail</code> field.</p>
+<h3>Check yourself</h3>
+<details><summary>An API answers `401`. Your code gets a fresh token, tries again and receives `401` again. What next?</summary><div><p>Stop and report it. The new token was refused too, which points to a wrong credential, audience or clock. Looping on it can lock the account or overload the login server.</p></div></details>
+<details><summary>Why does `503` on a `GET` get a retry when `503` on a refund `POST` does not?</summary><div><p>Both may succeed later, which answers question 1. Question 2 separates them. Repeating the <code>GET</code> cannot change anything. Repeating the <code>POST</code> might pay again, because a <code>503</code> does not prove that no work was done.</p></div></details></section>
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Reading a list that keeps changing</h2>
+<h3>The idea</h3>
+<p>A list of 2 million orders cannot travel in one response, so APIs send <strong>pages</strong>. The hard part is remembering your place while other people add and remove rows.</p>
+<p>There are two ways to remember it:</p>
+<ul>
+<li><strong>Offset:</strong> "skip the first 50, give me the next 50." Your place is a <strong>count</strong>.</li>
+<li><strong>Cursor:</strong> "give me the 50 that come after order X." Your place is a <strong>row</strong>.</li>
+</ul>
+<p><strong>Think of reading a queue of people.</strong> "Start from the 51st person" goes wrong when someone at the front leaves. "Start after Meera" still works.</p>
+<h3>Try it: change the list between two pages</h3>
+<p>Both readers start with the same ten orders, newest first, three per page. Read a page, change the data, then keep reading.</p>
+<div class="lab" id="pages-lab">
+  <div class="buttons"><button type="button" class="btn primary" data-do="read">Read next page</button><button type="button" class="btn" data-do="add">Add a new order</button><button type="button" class="btn" data-do="del">Delete an order already read</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>Offset</h4><ol class="rows" data-r="offset"></ol></div><div><h4>Cursor</h4><ol class="rows" data-r="cursor"></ol></div></div>
+</div>
+
+<h3>Step by step</h3>
+<p>Our cursor works like this:</p>
+<ol>
+<li>Sort by <code>created_at</code>, newest first, then by <code>id</code>. Several orders can share one <code>created_at</code>. The unique <code>id</code> breaks the tie, which gives every row one fixed position.</li>
+<li>Fetch <code>limit + 1</code> rows. If the extra row exists, there is another page.</li>
+<li>Take the last row you are returning. Pack its <code>created_at</code> and <code>id</code> into the cursor.</li>
+<li>For the next page, ask the database for rows that sort after that position: <code>WHERE (created_at, id) &lt; (?, ?)</code>.</li>
+</ol>
+<p>The cursor is encoded as Base64 and the client is told to treat it as opaque, meaning "send it back, do not look inside". You can then change what is in it later. Base64 is only an encoding and <strong>hides nothing</strong>. Never put a secret in a cursor, and check everything in it when it comes back.</p>
+<h3>Worked example</h3>
+<figure class="code"><figcaption><span>GET /v1/orders?limit=2 (each order shortened)</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"data"</span><span class="p">:[{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0250"</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-12-14T12:00:00Z"</span><span class="p">},</span>
+<span class="w">         </span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0249"</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-12-14T12:00:00Z"</span><span class="p">}],</span>
+<span class="w"> </span><span class="nt">"next_cursor"</span><span class="p">:</span><span class="s2">"eyJhZnRlciI6IFsiMjAyNi0xMi0xNFQxMjowMDowMFoiLCAib3JkXzAyNDkiXSwgImZpbHRlcnMiOiB7fX0="</span><span class="p">}</span></code></pre></figure>
+<p>Decoded, that cursor says:</p>
+<figure class="code"><figcaption><span>Inside the cursor</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"after"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"2026-12-14T12:00:00Z"</span><span class="p">,</span><span class="w"> </span><span class="s2">"ord_0249"</span><span class="p">],</span><span class="w"> </span><span class="nt">"filters"</span><span class="p">:</span><span class="w"> </span><span class="p">{}}</span></code></pre></figure>
+<p>Both orders have the same time. With <code>created_at</code> alone as the position, "older than 12:00" would skip the other three orders from that moment. You will trigger this bug in the lab.</p>
+<p>On the last page <code>next_cursor</code> is <code>null</code>. That is the only signal to stop. A short page is not one.</p>
+<h3>In production</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Offset</th>
+<th>Cursor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Jump to page 37</td>
+<td>Easy</td>
+<td>Not possible</td>
+</tr>
+<tr>
+<td>Rows added or removed midway</td>
+<td>Repeats or skips</td>
+<td>Keeps its place</td>
+</tr>
+<tr>
+<td>Deep pages</td>
+<td>The database still walks past the skipped rows</td>
+<td>An index goes straight to the position</td>
+</tr>
+<tr>
+<td>Good for</td>
+<td>Small admin tables</td>
+<td>Exports, sync jobs, agents</td>
+</tr>
+</tbody>
+</table></div>
+<p>A cursor is not a frozen copy of the data. Orders created after you started sort above your position, and this walk will not see them. If a row's sort value changes midway, it can move past you. Sort by something that never changes, such as <code>created_at</code>. Avoid <code>updated_at</code> unless you have planned for repeats.</p>
+<h3>Check yourself</h3>
+<details><summary>A client stops when a page has fewer rows than `limit`. Why is that risky?</summary><div><p>Some APIs return short pages in the middle, for example when they remove rows you may not see after fetching them. The client would stop early and lose data without an error. Follow <code>next_cursor</code> until it is <code>null</code>.</p></div></details>
+<details><summary>Why does our API refuse a cursor that was made with a different filter?</summary><div><p>The position was calculated inside one filtered list. Used with another filter, it would start at a point that means nothing there and silently leave out rows. A <code>422</code> makes the client's bug visible.</p></div></details></section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. A contract that can grow</h2>
+<h3>The idea</h3>
+<p>An API is a promise to programs you cannot see. Two habits keep that promise useful. <strong>Refuse input you do not understand</strong>, and <strong>never change the meaning of output that people already use</strong>.</p>
+<p><strong>Think of a wall socket.</strong> You may add a second socket beside it. If you change the shape of the holes, every appliance in the building stops working.</p>
+<h3>Step by step: filters</h3>
+<ol>
+<li>List the filters you support. Ours are <code>status</code>, <code>created_after</code>, <code>customer_id</code>, <code>limit</code> and <code>cursor</code>.</li>
+<li>Give each one a type and a range.</li>
+<li>Answer <code>422</code> for any other name and any bad value.</li>
+</ol>
+<p>FastAPI ignores unknown query parameters by default. Declaring them as one Pydantic model with <a href="https://fastapi.tiangolo.com/tutorial/query-param-models/#forbid-extra-query-parameters"><code>extra="forbid"</code></a> (FastAPI 0.115 or newer) turns them into errors.</p>
+<p>A filter is also <strong>not a permission</strong>. <code>?customer_id=cust_001</code> narrows a search. It does not prove that the caller may see that customer. That check must come from the caller's verified identity, which you add in F2 and E3.</p>
+<h3>Step by step: versions</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Safe for existing clients?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Add an optional request field</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Add a field to a response</td>
+<td>Yes, if clients ignore fields they do not know</td>
+</tr>
+<tr>
+<td>Rename or remove a field</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Change a type (<code>1200</code> to an object)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Change a meaning (rupees to paise)</td>
+<td>No, and nothing will raise an error</td>
+</tr>
+</tbody>
+</table></div>
+<p>Strict and relaxed belong on different sides. A <strong>server</strong> refuses unknown request fields. A <strong>client</strong> ignores unknown response fields.</p>
+<p>For a breaking change:</p>
+<ol>
+<li>Release <code>/v2</code> beside <code>/v1</code>. Read the same data for both and convert only at the edge.</li>
+<li>Announce the end of <code>/v1</code>. The <a href="https://www.rfc-editor.org/rfc/rfc9745.html"><code>Deprecation</code></a> header says from when it is discouraged. The <a href="https://www.rfc-editor.org/rfc/rfc8594.html"><code>Sunset</code></a> header says when it is expected to stop.</li>
+<li>Watch your logs for clients still calling <code>/v1</code>, and contact them.</li>
+<li>Switch it off.</li>
+</ol>
+<h3>Worked example</h3>
+<p>One row in the database, two shapes outside:</p>
+<figure class="code"><figcaption><span>GET /v1/orders/ord_0001</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0001"</span><span class="p">,</span><span class="nt">"customer_id"</span><span class="p">:</span><span class="s2">"cust_001"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"shipped"</span><span class="p">,</span><span class="nt">"amount"</span><span class="p">:</span><span class="mi">510</span><span class="p">,</span><span class="nt">"refunded"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-11-20T00:00:00Z"</span><span class="p">}</span></code></pre></figure>
+<figure class="code"><figcaption><span>GET /v2/orders/ord_0001</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0001"</span><span class="p">,</span><span class="nt">"customer_id"</span><span class="p">:</span><span class="s2">"cust_001"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"shipped"</span><span class="p">,</span><span class="nt">"amount"</span><span class="p">:{</span><span class="nt">"value"</span><span class="p">:</span><span class="mi">510</span><span class="p">,</span><span class="nt">"currency"</span><span class="p">:</span><span class="s2">"INR"</span><span class="p">},</span><span class="nt">"refunded"</span><span class="p">:{</span><span class="nt">"value"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">"currency"</span><span class="p">:</span><span class="s2">"INR"</span><span class="p">},</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-11-20T00:00:00Z"</span><span class="p">}</span></code></pre></figure>
+<p>And a misspelt filter:</p>
+<figure class="code"><figcaption><span>GET /v1/orders?staus=open gives 422</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"detail"</span><span class="p">:[{</span><span class="nt">"type"</span><span class="p">:</span><span class="s2">"extra_forbidden"</span><span class="p">,</span><span class="nt">"loc"</span><span class="p">:[</span><span class="s2">"query"</span><span class="p">,</span><span class="s2">"staus"</span><span class="p">],</span><span class="nt">"msg"</span><span class="p">:</span><span class="s2">"Extra inputs are not permitted"</span><span class="p">,</span><span class="nt">"input"</span><span class="p">:</span><span class="s2">"open"</span><span class="p">}]}</span></code></pre></figure>
+<h3>In production</h3>
+<p>Agents make loud failure more valuable. A person who sees 250 orders where 62 were expected may stop and think. A model reads what it is given and carries on.</p>
+<p>Two versions cost real work: tests, docs and support for both. Prefer adding an optional field over making a new version. In our mock, amounts are whole rupees. Many payment APIs use the smallest unit, such as paise. Check that before your first live call, because a mistake is wrong by a factor of 100.</p>
+<h3>Check yourself</h3>
+<details><summary>You add an optional `gift_message` field to the response. Is that a breaking change?</summary><div><p>Normally no. A client that reads only the fields it knows will not notice. It can still break a client that rejects unknown fields, which is why the rule for clients is to ignore them.</p></div></details>
+<details><summary>Why keep one database query for both versions?</summary><div><p>Two queries drift apart. A fix lands in one and is forgotten in the other. With shared reading code, the versions can differ only in how the result is presented.</p></div></details></section>
+<section id="lesson-6" aria-labelledby="lesson-6-h"><h2 id="lesson-6-h">Lesson 6. Two writers, one record</h2>
+<h3>The idea</h3>
+<p>Two agents read the same order. Both see <code>open</code>. One sets it to <code>shipped</code>. A second later the other sets it to <code>cancelled</code>, based on what it read earlier. The first change is gone and nobody was told. This is a <strong>lost update</strong>.</p>
+<p>The cure is for each writer to say <strong>which version</strong> it is changing. If the record has moved on, the server refuses.</p>
+<p><strong>Think of editing a shared printed draft.</strong> You hand in your edits marked "based on draft 4". If the editor already has draft 5, you get your page back and must read the new one first.</p>
+<h3>Step by step</h3>
+<ol>
+<li><code>GET</code> returns the record and an <strong>ETag</strong> header, a short fingerprint of that version.</li>
+<li>The client changes something and sends the tag back in <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1"><code>If-Match</code></a>.</li>
+<li>The server compares it with the current tag, inside the same transaction as the write.</li>
+<li>Same tag: apply the change and return a new tag. Different tag: <code>412 Precondition Failed</code>.</li>
+<li>No <code>If-Match</code> at all: the server may insist on one with <a href="https://www.rfc-editor.org/rfc/rfc6585#section-3"><code>428 Precondition Required</code></a>.</li>
+</ol>
+<ol class="turns"><li><b>Agent A</b> reads order ord_0004 and gets <code>open</code> with ETag <code>"d2ae"</code></li><li><b>Agent B</b> reads the same order and gets the same ETag</li><li><b>Agent A</b> sends <code>PATCH</code> to <code>shipped</code> with <code>If-Match: "d2ae"</code> and gets <code>200</code> with a new ETag <code>"78f4"</code></li><li><b>Agent B</b> sends <code>PATCH</code> to <code>cancelled</code> with <code>If-Match: "d2ae"</code> and gets <code>412</code>: read it again</li></ol>
+<h3>Worked example</h3>
+<p>These are the real answers from the challenge solution. Both agents hold the tag <code>"d2ae6c67b1ee20f6"</code>.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>Sends</th>
+<th>Gets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td><code>{"status":"shipped"}</code> with the tag</td>
+<td><code>200</code>, <code>etag: "78f4b1c58673331b"</code></td>
+</tr>
+<tr>
+<td>B</td>
+<td><code>{"status":"cancelled"}</code> with the same tag</td>
+<td><code>412</code>, <code>{"detail":"Order changed since you read it"}</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>B now reads the order again, sees <code>shipped</code>, and can decide whether cancelling still makes sense.</p>
+<h3>In production</h3>
+<p>This approach is called <strong>optimistic concurrency</strong>: assume clashes are rare and detect them when they happen. The alternative is a lock, where the first reader blocks everyone else. Locks suit very short work. An agent may think for 30 seconds, or wait an hour for a human to approve. A lock held that long stops the business.</p>
+<p>When you get a <code>412</code>, do not fetch the new tag and resend the same change automatically. That overwrites the other person's work, which is the bug you were preventing. Read, decide again, then write.</p>
+<h3>Check yourself</h3>
+<details><summary>Is a `PATCH` with `If-Match` safe to repeat after a timeout?</summary><div><p>It is safe in the sense that it cannot be applied twice. If the first attempt worked, the tag has changed and the repeat gets <code>412</code>. Then you must read the record to learn whether the change you see is your own.</p></div></details>
+<details><summary>Why must the comparison happen inside the write transaction?</summary><div><p>If the server checks first and writes later, another write can slip in between. Both requests would pass the check. Taking the write lock before the check closes that gap.</p></div></details></section>
+<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<p>This is the complete lab solution in the order it appears in <code>orders_api.py</code>. Read it once for the reasons, then close it before you start the lab.</p>
+<h3>Setup and chaos settings</h3>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">binascii</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">closing</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Annotated</span><span class="p">,</span> <span class="n">Literal</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">uuid4</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">Depends</span><span class="p">,</span> <span class="n">FastAPI</span><span class="p">,</span> <span class="n">HTTPException</span><span class="p">,</span> <span class="n">Query</span><span class="p">,</span> <span class="n">Request</span><span class="p">,</span> <span class="n">Response</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.responses</span><span class="w"> </span><span class="kn">import</span> <span class="n">JSONResponse</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseModel</span><span class="p">,</span> <span class="n">ConfigDict</span><span class="p">,</span> <span class="n">Field</span>
+
+<span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"uvicorn.error"</span><span class="p">)</span>  <span class="c1"># uvicorn already prints this logger</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">env_float</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">default</span><span class="p">))</span>
+
+
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Chaos</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""How badly the API behaves. Environment variables set it at startup."""</span>
+    <span class="n">fail_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">env_float</span><span class="p">(</span><span class="s2">"ORDERS_FAIL_RATE"</span><span class="p">,</span> <span class="mf">0.20</span><span class="p">))</span>
+    <span class="n">slow_rate</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">env_float</span><span class="p">(</span><span class="s2">"ORDERS_SLOW_RATE"</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">))</span>
+    <span class="n">slow_seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">env_float</span><span class="p">(</span><span class="s2">"ORDERS_SLOW_SECONDS"</span><span class="p">,</span> <span class="mi">10</span><span class="p">))</span>
+
+
+<span class="n">app</span> <span class="o">=</span> <span class="n">FastAPI</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="s2">"Mock Orders API"</span><span class="p">)</span>
+<span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">chaos</span> <span class="o">=</span> <span class="n">Chaos</span><span class="p">()</span>
+<span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">db_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"ORDERS_DB"</span><span class="p">,</span> <span class="s2">"orders.db"</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong><code>Chaos</code></strong> holds the three failure settings. They come from environment variables, which lets I3 raise the failure rate to 60% without a code change. Tests set them to zero. Random failures inside unit tests would make them pass one day and fail the next.</li>
+<li><strong><code>log</code></strong> uses uvicorn's logger because it already prints to your terminal.</li>
+</ul>
+<h3>The database</h3>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">SCHEMA</span> <span class="o">=</span> <span class="s2">"""</span>
+<span class="s2">CREATE TABLE IF NOT EXISTS orders (</span>
+<span class="s2">    id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, status TEXT NOT NULL,</span>
+<span class="s2">    amount INTEGER NOT NULL, currency TEXT NOT NULL, created_at TEXT NOT NULL);</span>
+<span class="s2">CREATE INDEX IF NOT EXISTS orders_newest ON orders (created_at, id);</span>
+<span class="s2">CREATE TABLE IF NOT EXISTS refunds (</span>
+<span class="s2">    id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders (id),</span>
+<span class="s2">    amount INTEGER NOT NULL, created_at TEXT NOT NULL);</span>
+<span class="s2">"""</span>
+<span class="n">STATUSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"open"</span><span class="p">,</span> <span class="s2">"shipped"</span><span class="p">,</span> <span class="s2">"delivered"</span><span class="p">,</span> <span class="s2">"cancelled"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">utc_text</span><span class="p">(</span><span class="n">t</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Fixed-width UTC text, so sorting the text sorts the time."""</span>
+    <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">t</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">t</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2">T%H:%M:%SZ"</span><span class="p">)</span><span class="o">.</span><span class="n">zfill</span><span class="p">(</span><span class="mi">20</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">seed</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""250 synthetic orders. Every group of 5 shares one created_at."""</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">11</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[(</span><span class="sa">f</span><span class="s2">"ord_</span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s2">04d</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"cust_</span><span class="si">{</span><span class="n">n</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">20</span><span class="si">:</span><span class="s2">03d</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">STATUSES</span><span class="p">[</span><span class="n">n</span> <span class="o">%</span> <span class="mi">4</span><span class="p">],</span> <span class="mi">500</span> <span class="o">+</span> <span class="n">n</span> <span class="o">*</span> <span class="mi">10</span><span class="p">,</span>
+             <span class="s2">"INR"</span><span class="p">,</span> <span class="n">utc_text</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="mi">12</span> <span class="o">*</span> <span class="p">((</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="mi">5</span><span class="p">))))</span>
+            <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">251</span><span class="p">)]</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">executemany</span><span class="p">(</span><span class="s2">"INSERT OR IGNORE INTO orders VALUES (?, ?, ?, ?, ?, ?)"</span><span class="p">,</span> <span class="n">rows</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">connect</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">:</span>
+    <span class="c1"># isolation_level=None: we open and close transactions ourselves</span>
+    <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">check_same_thread</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">row_factory</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span>
+    <span class="k">return</span> <span class="n">db</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">init_db</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">executescript</span><span class="p">(</span><span class="n">SCHEMA</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT COUNT(*) FROM orders"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">seed</span><span class="p">(</span><span class="n">db</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_db</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""One connection per request."""</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">db_path</span>
+    <span class="n">init_db</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>  <span class="c1"># ponytail: cheap check per request; use migrations for a real service</span>
+    <span class="k">with</span> <span class="n">closing</span><span class="p">(</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">))</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
+        <span class="k">yield</span> <span class="n">db</span>
+
+
+<span class="n">Db</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">get_db</span><span class="p">)]</span></code></pre></figure>
+<ul>
+<li><strong>SQLite, one file.</strong> In I2 you will kill the server during a refund and restart it. Data held in memory would vanish and the test would prove nothing.</li>
+<li><strong><code>utc_text</code></strong> gives every time the same width and time zone. SQLite sorts these as text, and with a fixed format text order equals time order. Mix <code>+05:30</code> and <code>Z</code> in that column and the sorting breaks without an error.</li>
+<li><strong><code>seed</code></strong> gives each group of five orders one shared <code>created_at</code>. That is deliberate, because real bulk imports do this and it exposes the tie bug from lesson 4.</li>
+<li><strong><code>isolation_level=None</code></strong> stops Python from opening transactions for us. The refund code needs to choose when the lock is taken.</li>
+<li><strong><code>get_db</code></strong> opens one connection per request and always closes it. FastAPI runs plain <code>def</code> routes in several threads. Sharing one connection would mix their transactions.</li>
+</ul>
+<h3>Request IDs and failures</h3>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">REQUEST_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9_-]{1,64}"</span><span class="p">)</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">middleware</span><span class="p">(</span><span class="s2">"http"</span><span class="p">)</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">trace_and_misbehave</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">call_next</span><span class="p">):</span>
+    <span class="n">sent</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"x-request-id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">request_id</span> <span class="o">=</span> <span class="n">sent</span> <span class="k">if</span> <span class="n">REQUEST_ID</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">sent</span><span class="p">)</span> <span class="k">else</span> <span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span>
+    <span class="n">chaos</span><span class="p">:</span> <span class="n">Chaos</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">app</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">chaos</span>
+    <span class="n">is_api</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">url</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"/v1/"</span><span class="p">,</span> <span class="s2">"/v2/"</span><span class="p">))</span>
+
+    <span class="k">if</span> <span class="n">is_api</span> <span class="ow">and</span> <span class="n">random</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">chaos</span><span class="o">.</span><span class="n">fail_rate</span><span class="p">:</span>
+        <span class="c1"># fails BEFORE the work: nothing was read or written</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="n">JSONResponse</span><span class="p">({</span><span class="s2">"detail"</span><span class="p">:</span> <span class="s2">"Temporarily unavailable"</span><span class="p">},</span> <span class="mi">503</span><span class="p">,</span>
+                                <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"Retry-After"</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">})</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="k">await</span> <span class="n">call_next</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+            <span class="n">log</span><span class="o">.</span><span class="n">exception</span><span class="p">(</span><span class="s2">"request_id=</span><span class="si">%s</span><span class="s2"> crashed"</span><span class="p">,</span> <span class="n">request_id</span><span class="p">)</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="n">JSONResponse</span><span class="p">({</span><span class="s2">"detail"</span><span class="p">:</span> <span class="s2">"Internal error"</span><span class="p">},</span> <span class="mi">500</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">is_api</span> <span class="ow">and</span> <span class="n">random</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">chaos</span><span class="o">.</span><span class="n">slow_rate</span><span class="p">:</span>
+            <span class="c1"># slow AFTER the work: a refund is already saved when the client gives up</span>
+            <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">chaos</span><span class="o">.</span><span class="n">slow_seconds</span><span class="p">)</span>
+
+    <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"X-Request-ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">request_id</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"request_id=</span><span class="si">%s</span><span class="s2"> </span><span class="si">%s</span><span class="s2"> </span><span class="si">%s</span><span class="s2"> -&gt; </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">request_id</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">method</span><span class="p">,</span>
+             <span class="n">request</span><span class="o">.</span><span class="n">url</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">response</span></code></pre></figure>
+<p><strong>Middleware</strong> is code that runs around every request.</p>
+<ul>
+<li><strong>Where each failure happens matters.</strong> The <code>503</code> comes before the work, and nothing is saved. The delay comes after the work, and the refund is already saved while the client waits. Put the delay first and you could never reproduce the double refund.</li>
+<li><strong><code>fullmatch</code></strong> checks the whole ID. With <code>match</code>, only the start is checked: <code>ok user=admin refund=approved</code> would pass and put invented facts in your log.</li>
+<li><strong>The <code>except</code></strong> keeps the stack trace in the log and gives the client a short <code>500</code> with a request ID.</li>
+<li><strong><code>asyncio.sleep</code></strong>, never <code>time.sleep</code>. This function shares one thread with every other request, and <code>time.sleep</code> would freeze them all.</li>
+</ul>
+<h3>Filters and cursor</h3>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">ListQuery</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>  <span class="c1"># a misspelt filter gives 422</span>
+
+    <span class="n">status</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"open"</span><span class="p">,</span> <span class="s2">"shipped"</span><span class="p">,</span> <span class="s2">"delivered"</span><span class="p">,</span> <span class="s2">"cancelled"</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">created_after</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">customer_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">50</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">le</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+    <span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">filters</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Only the filters in use, in the form they are stored."""</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">after</span> <span class="o">=</span> <span class="n">utc_text</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">created_after</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">created_after</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">except</span> <span class="ne">OverflowError</span><span class="p">:</span>  <span class="c1"># year 1 or 9999, pushed out of range by its offset</span>
+            <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">422</span><span class="p">,</span> <span class="s2">"created_after is out of range"</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"status"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="s2">"created_after"</span><span class="p">:</span> <span class="n">after</span><span class="p">,</span>
+                 <span class="s2">"customer_id"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">customer_id</span><span class="p">}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">encode_cursor</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">,</span> <span class="n">filters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">"after"</span><span class="p">:</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="s2">"created_at"</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]],</span> <span class="s2">"filters"</span><span class="p">:</span> <span class="n">filters</span><span class="p">})</span>
+    <span class="k">return</span> <span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64encode</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">decode_cursor</span><span class="p">(</span><span class="n">cursor</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">filters</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64decode</span><span class="p">(</span><span class="n">cursor</span><span class="o">.</span><span class="n">encode</span><span class="p">()))</span>
+        <span class="n">created_at</span><span class="p">,</span> <span class="n">order_id</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"after"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">created_at</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">order_id</span><span class="p">,</span> <span class="nb">str</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"cursor values must be text"</span><span class="p">)</span>
+        <span class="n">same</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">"filters"</span><span class="p">]</span> <span class="o">==</span> <span class="n">filters</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">binascii</span><span class="o">.</span><span class="n">Error</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">422</span><span class="p">,</span> <span class="s2">"Invalid cursor"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">same</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">422</span><span class="p">,</span> <span class="s2">"Cursor belongs to a different filter"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">created_at</span><span class="p">,</span> <span class="n">order_id</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_orders</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">q</span><span class="p">:</span> <span class="n">ListQuery</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""One page, newest first, plus the cursor for the next page."""</span>
+    <span class="n">filters</span> <span class="o">=</span> <span class="n">q</span><span class="o">.</span><span class="n">filters</span><span class="p">()</span>
+    <span class="n">where</span><span class="p">,</span> <span class="n">args</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"1 = 1"</span><span class="p">],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">filters</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="c1"># names come from our own fixed list, values always go in as parameters</span>
+        <span class="n">where</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"created_at &gt; ?"</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"created_after"</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> = ?"</span><span class="p">)</span>
+        <span class="n">args</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">q</span><span class="o">.</span><span class="n">cursor</span><span class="p">:</span>
+        <span class="n">where</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"(created_at, id) &lt; (?, ?)"</span><span class="p">)</span>
+        <span class="n">args</span> <span class="o">+=</span> <span class="n">decode_cursor</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">cursor</span><span class="p">,</span> <span class="n">filters</span><span class="p">)</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"SELECT *, </span><span class="si">{</span><span class="n">REFUNDED</span><span class="si">}</span><span class="s2"> FROM orders WHERE </span><span class="si">{</span><span class="s1">' AND '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">where</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+        <span class="s2">"ORDER BY created_at DESC, id DESC LIMIT ?"</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">q</span><span class="o">.</span><span class="n">limit</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+    <span class="n">page</span> <span class="o">=</span> <span class="n">rows</span><span class="p">[:</span><span class="n">q</span><span class="o">.</span><span class="n">limit</span><span class="p">]</span>  <span class="c1"># the extra row only tells us whether more exist</span>
+    <span class="n">more</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">q</span><span class="o">.</span><span class="n">limit</span>
+    <span class="k">return</span> <span class="n">page</span><span class="p">,</span> <span class="n">encode_cursor</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">filters</span><span class="p">)</span> <span class="k">if</span> <span class="n">more</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="n">REFUNDED</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"(SELECT COALESCE(SUM(amount), 0) FROM refunds "</span>
+            <span class="s2">"WHERE order_id = orders.id) AS refunded"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">order_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">:</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SELECT *, </span><span class="si">{</span><span class="n">REFUNDED</span><span class="si">}</span><span class="s2"> FROM orders WHERE id = ?"</span><span class="p">,</span>
+                     <span class="p">(</span><span class="n">order_id</span><span class="p">,))</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">row</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="s2">"Order not found"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">row</span></code></pre></figure>
+<ul>
+<li><strong><code>extra="forbid"</code></strong> is one line and it prevents the third failure in the opening story.</li>
+<li><strong><code>filters()</code></strong> converts values to their stored form first. <code>2026-12-01T05:30+05:30</code> and <code>2026-12-01T00:00Z</code> are the same moment and therefore produce the same cursor.</li>
+<li><strong>The SQL</strong> contains only names from our own fixed list. Values travel separately as <code>?</code> parameters. Pasting a value into the string would allow SQL injection, where input is run as a command.</li>
+<li><strong><code>decode_cursor</code></strong> treats the cursor as hostile input. Bad Base64, bad JSON and wrong types all become <code>422</code>. Without this they would be a <code>500</code>, which tells clients to retry a request that can never work.</li>
+</ul>
+<h3>Version 1</h3>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">OrderV1</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">customer_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">int</span>  <span class="c1"># whole rupees</span>
+    <span class="n">refunded</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">created_at</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PageV1</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="n">data</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">OrderV1</span><span class="p">]</span>
+    <span class="n">next_cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">to_v1</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OrderV1</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">OrderV1</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">OrderV1</span><span class="o">.</span><span class="n">model_fields</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">v1_is_ending</span><span class="p">(</span><span class="n">response</span><span class="p">:</span> <span class="n">Response</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Tell v1 readers that v2 exists and when v1 is due to stop."""</span>
+    <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"Deprecation"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"@1798761600"</span>  <span class="c1"># 2027-01-01 00:00 UTC</span>
+    <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"Sunset"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"Fri, 31 Dec 2027 23:59:59 GMT"</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v1/orders"</span><span class="p">,</span> <span class="n">response_model</span><span class="o">=</span><span class="n">PageV1</span><span class="p">,</span> <span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="n">Depends</span><span class="p">(</span><span class="n">v1_is_ending</span><span class="p">)])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_orders_v1</span><span class="p">(</span><span class="n">q</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">ListQuery</span><span class="p">,</span> <span class="n">Query</span><span class="p">()],</span> <span class="n">db</span><span class="p">:</span> <span class="n">Db</span><span class="p">):</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">next_cursor</span> <span class="o">=</span> <span class="n">find_orders</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">PageV1</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="p">[</span><span class="n">to_v1</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">],</span> <span class="n">next_cursor</span><span class="o">=</span><span class="n">next_cursor</span><span class="p">)</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v1/orders/</span><span class="si">{order_id}</span><span class="s2">"</span><span class="p">,</span> <span class="n">response_model</span><span class="o">=</span><span class="n">OrderV1</span><span class="p">,</span>
+         <span class="n">dependencies</span><span class="o">=</span><span class="p">[</span><span class="n">Depends</span><span class="p">(</span><span class="n">v1_is_ending</span><span class="p">)])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_order_v1</span><span class="p">(</span><span class="n">order_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">db</span><span class="p">:</span> <span class="n">Db</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">to_v1</span><span class="p">(</span><span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">))</span></code></pre></figure>
+<ul>
+<li><strong><code>response_model</code></strong> is an allow-list for output. If someone adds an <code>internal_notes</code> column later, it will not leak into the response.</li>
+<li><strong><code>v1_is_ending</code></strong> is attached to the two read routes, which have a v2 replacement. The refund route has none yet, and telling clients to leave with nowhere to go would be wrong. The mock keeps v1 running for the whole course.</li>
+</ul>
+<h3>Refunds</h3>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">RefundIn</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># strict: "500" and 500.0 are refused</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">RefundOut</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">order_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">created_at</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v1/orders/</span><span class="si">{order_id}</span><span class="s2">/refunds"</span><span class="p">,</span> <span class="n">status_code</span><span class="o">=</span><span class="mi">201</span><span class="p">,</span> <span class="n">response_model</span><span class="o">=</span><span class="n">RefundOut</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">create_refund</span><span class="p">(</span><span class="n">order_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="n">RefundIn</span><span class="p">,</span> <span class="n">db</span><span class="p">:</span> <span class="n">Db</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Not idempotent yet: sending it twice makes two refunds. I2 fixes that."""</span>
+    <span class="n">refund</span> <span class="o">=</span> <span class="n">RefundOut</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="sa">f</span><span class="s2">"ref_</span><span class="si">{</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">order_id</span><span class="o">=</span><span class="n">order_id</span><span class="p">,</span>
+                       <span class="n">amount</span><span class="o">=</span><span class="n">body</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span> <span class="n">created_at</span><span class="o">=</span><span class="n">utc_text</span><span class="p">(</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)))</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>  <span class="c1"># take the write lock before reading the balance</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">)</span>
+        <span class="n">left</span> <span class="o">=</span> <span class="n">order</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="o">-</span> <span class="n">order</span><span class="p">[</span><span class="s2">"refunded"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">order</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"cancelled"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">409</span><span class="p">,</span> <span class="s2">"Order is cancelled"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">body</span><span class="o">.</span><span class="n">amount</span> <span class="o">&gt;</span> <span class="n">left</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">409</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Only </span><span class="si">{</span><span class="n">left</span><span class="si">}</span><span class="s2"> left to refund"</span><span class="p">)</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO refunds VALUES (?, ?, ?, ?)"</span><span class="p">,</span>
+                   <span class="p">(</span><span class="n">refund</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="n">order_id</span><span class="p">,</span> <span class="n">refund</span><span class="o">.</span><span class="n">amount</span><span class="p">,</span> <span class="n">refund</span><span class="o">.</span><span class="n">created_at</span><span class="p">))</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"COMMIT"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"ROLLBACK"</span><span class="p">)</span>
+        <span class="k">raise</span>
+    <span class="k">return</span> <span class="n">refund</span></code></pre></figure>
+<ul>
+<li><strong><code>BEGIN IMMEDIATE</code></strong> takes the write lock before the balance is read. Without it, two requests could both read "510 left" and both pay ₹300. One of the tests sends eight at once and expects exactly one to win.</li>
+<li><strong><code>strict=True</code></strong> refuses <code>"500"</code> and <code>500.0</code>. By default Pydantic would convert them. For money, a client sending text has a bug you want to hear about.</li>
+<li><strong><code>except BaseException</code></strong> also covers cancellation. The lock must always be released.</li>
+<li><strong>It is not idempotent.</strong> The docstring says so, because the next developer will otherwise assume it is.</li>
+</ul>
+<h3>Version 2</h3>
+<figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Money</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="n">value</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">currency</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">OrderV2</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">customer_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">amount</span><span class="p">:</span> <span class="n">Money</span>
+    <span class="n">refunded</span><span class="p">:</span> <span class="n">Money</span>
+    <span class="n">created_at</span><span class="p">:</span> <span class="nb">str</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">PageV2</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
+    <span class="n">data</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">OrderV2</span><span class="p">]</span>
+    <span class="n">next_cursor</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">to_v2</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OrderV2</span><span class="p">:</span>
+    <span class="n">money</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">Money</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">currency</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">"currency"</span><span class="p">])</span>
+             <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"amount"</span><span class="p">,</span> <span class="s2">"refunded"</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="n">OrderV2</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">customer_id</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">"customer_id"</span><span class="p">],</span> <span class="n">status</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">"status"</span><span class="p">],</span>
+                   <span class="n">created_at</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">"created_at"</span><span class="p">],</span> <span class="o">**</span><span class="n">money</span><span class="p">)</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v2/orders"</span><span class="p">,</span> <span class="n">response_model</span><span class="o">=</span><span class="n">PageV2</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_orders_v2</span><span class="p">(</span><span class="n">q</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">ListQuery</span><span class="p">,</span> <span class="n">Query</span><span class="p">()],</span> <span class="n">db</span><span class="p">:</span> <span class="n">Db</span><span class="p">):</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">next_cursor</span> <span class="o">=</span> <span class="n">find_orders</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">PageV2</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="p">[</span><span class="n">to_v2</span><span class="p">(</span><span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">],</span> <span class="n">next_cursor</span><span class="o">=</span><span class="n">next_cursor</span><span class="p">)</span>
+
+
+<span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/v2/orders/</span><span class="si">{order_id}</span><span class="s2">"</span><span class="p">,</span> <span class="n">response_model</span><span class="o">=</span><span class="n">OrderV2</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_order_v2</span><span class="p">(</span><span class="n">order_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">db</span><span class="p">:</span> <span class="n">Db</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">to_v2</span><span class="p">(</span><span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">))</span></code></pre></figure>
+<p><code>to_v2</code> is the only new logic. Reading, filtering and paging are shared with v1.</p>
+<h3>A client that survives</h3>
+<figure class="code"><figcaption><span>solution/read_all.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="sd">"""Read every order, page by page, from an API that fails and stalls.</span>
+
+<span class="sd">Run: python read_all.py            all orders</span>
+<span class="sd">     python read_all.py open       only one status"""</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">uuid</span><span class="w"> </span><span class="kn">import</span> <span class="n">uuid4</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">httpx</span>
+
+<span class="n">BASE_URL</span> <span class="o">=</span> <span class="s2">"http://127.0.0.1:9001/v1"</span>
+<span class="n">RETRYABLE</span> <span class="o">=</span> <span class="p">{</span><span class="mi">429</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">502</span><span class="p">,</span> <span class="mi">503</span><span class="p">,</span> <span class="mi">504</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">get_page</span><span class="p">(</span><span class="n">http</span><span class="p">:</span> <span class="n">httpx</span><span class="o">.</span><span class="n">Client</span><span class="p">,</span> <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">attempts</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">8</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""GET changes nothing on the server, so repeating it is safe."""</span>
+    <span class="n">request_id</span> <span class="o">=</span> <span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span>
+    <span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">attempts</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">wait</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">0.25</span> <span class="o">*</span> <span class="mi">2</span><span class="o">**</span><span class="n">attempt</span><span class="p">))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">r</span> <span class="o">=</span> <span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/orders"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">,</span> <span class="n">headers</span><span class="o">=</span><span class="p">{</span><span class="s2">"X-Request-ID"</span><span class="p">:</span> <span class="n">request_id</span><span class="p">})</span>
+        <span class="k">except</span> <span class="n">httpx</span><span class="o">.</span><span class="n">TransportError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>  <span class="c1"># includes timeouts</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">status_code</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">RETRYABLE</span><span class="p">:</span>
+                <span class="n">r</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>  <span class="c1"># a 422 stops here: repeating it cannot help</span>
+                <span class="k">return</span> <span class="n">r</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+            <span class="n">problem</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">status_code</span><span class="p">)</span>
+            <span class="n">header</span> <span class="o">=</span> <span class="n">r</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"retry-after"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">header</span><span class="o">.</span><span class="n">isdigit</span><span class="p">():</span>
+                <span class="n">wait</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">wait</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">header</span><span class="p">))</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">problem</span><span class="si">}</span><span class="s2"> on attempt </span><span class="si">{</span><span class="n">attempt</span><span class="si">}</span><span class="s2">, request_id=</span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">file</span><span class="o">=</span><span class="n">sys</span><span class="o">.</span><span class="n">stderr</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">attempt</span> <span class="o">&lt;</span> <span class="n">attempts</span><span class="p">:</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">wait</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Gave up after </span><span class="si">{</span><span class="n">attempts</span><span class="si">}</span><span class="s2"> attempts, request_id=</span><span class="si">{</span><span class="n">request_id</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_all</span><span class="p">(</span><span class="n">http</span><span class="p">:</span> <span class="n">httpx</span><span class="o">.</span><span class="n">Client</span><span class="p">,</span> <span class="o">**</span><span class="n">filters</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">filters</span><span class="p">,</span> <span class="s2">"limit"</span><span class="p">:</span> <span class="mi">50</span><span class="p">}</span>
+    <span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+        <span class="n">page</span> <span class="o">=</span> <span class="n">get_page</span><span class="p">(</span><span class="n">http</span><span class="p">,</span> <span class="n">params</span><span class="p">)</span>
+        <span class="k">yield from</span> <span class="n">page</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">page</span><span class="p">[</span><span class="s2">"next_cursor"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">params</span><span class="p">[</span><span class="s2">"cursor"</span><span class="p">]</span> <span class="o">=</span> <span class="n">page</span><span class="p">[</span><span class="s2">"next_cursor"</span><span class="p">]</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">chosen</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"status"</span><span class="p">:</span> <span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">[</span><span class="mi">1</span><span class="p">]}</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sys</span><span class="o">.</span><span class="n">argv</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="k">with</span> <span class="n">httpx</span><span class="o">.</span><span class="n">Client</span><span class="p">(</span><span class="n">base_url</span><span class="o">=</span><span class="n">BASE_URL</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mf">2.0</span><span class="p">)</span> <span class="k">as</span> <span class="n">client</span><span class="p">:</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">order</span> <span class="ow">in</span> <span class="n">read_all</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="o">**</span><span class="n">chosen</span><span class="p">)]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Read </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> orders, </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span><span class="si">}</span><span class="s2"> unique"</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong><code>timeout=2.0</code></strong> applies to each attempt. The <a href="https://www.python-httpx.org/advanced/timeouts/">HTTPX default</a> is 5 seconds. Some libraries have no default at all, and one stuck server can then hold your worker forever.</li>
+<li><strong>The same request ID on every attempt</strong> groups the attempts of one page in the server log.</li>
+<li><strong>Random waiting</strong>, called <strong>jitter</strong>, spreads clients out. If a thousand clients fail together and all wait exactly 1 second, they return together.</li>
+<li><strong><code>attempts</code></strong> is a hard limit. Eight attempts fit a mock that fails one time in five. I3 replaces this with an overall deadline.</li>
+<li><strong>Only <code>GET</code> lives here.</strong> Do not reuse this loop for refunds.</li>
+</ul></section>
+<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
+<h3>Hiding errors inside a 200</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">:</span> <span class="s2">"Order not found"</span><span class="p">}</span></code></pre></figure>
+<p>Monitoring counts this as a success, and <code>raise_for_status()</code> does nothing.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="s2">"Order not found"</span><span class="p">)</span></code></pre></figure>
+<h3>Retrying everything</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">):</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"amount"</span><span class="p">:</span> <span class="mi">500</span><span class="p">})</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="k">pass</span></code></pre></figure>
+<p>It repeats a <code>422</code> that can never work, repeats a refund that may have worked, does not wait, and returns <code>None</code> in the end as if nothing happened.</p>
+<figure class="code"><figcaption><span>Right, until the API supports idempotency keys</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">r</span> <span class="o">=</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"amount"</span><span class="p">:</span> <span class="mi">500</span><span class="p">})</span>
+<span class="n">r</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
+<span class="c1"># On a timeout: do not resend. Read the order, compare `refunded`, or ask a person.</span></code></pre></figure>
+<h3>Checking before the lock</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">order</span> <span class="o">=</span> <span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">body</span><span class="o">.</span><span class="n">amount</span> <span class="o">&lt;=</span> <span class="n">order</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="o">-</span> <span class="n">order</span><span class="p">[</span><span class="s2">"refunded"</span><span class="p">]:</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO refunds ..."</span><span class="p">)</span></code></pre></figure>
+<p>Two requests can both read the old balance.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
+<span class="n">order</span> <span class="o">=</span> <span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">)</span>  <span class="c1"># nobody else can write now</span></code></pre></figure>
+<h3>Sending a <code>+</code> in a URL</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>/v1/orders?created_after=2026-12-01T00:00:00+05:30</code></pre></figure>
+<p>In a query string <code>+</code> means a space. The server receives a broken date and answers <code>422</code>.</p>
+<figure class="code"><figcaption><span>Right: let the library encode it</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/orders"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"created_after"</span><span class="p">:</span> <span class="s2">"2026-12-01T00:00:00+05:30"</span><span class="p">})</span></code></pre></figure>
+<h3>Editing v1 because "nobody uses it"</h3>
+<p>Changing <code>amount</code> from a number to an object in <code>/v1</code> makes old clients fail when they do arithmetic, possibly hours later and far from the cause. Add <code>/v2</code>, then use your logs to find out who still calls <code>/v1</code>.</p></section>
+<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview preparation</h2>
+<p>Say each answer aloud in about 60 seconds before you open it.</p>
+<div class="qa"><h3>1. What does idempotent mean, and which HTTP methods are idempotent?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A request is idempotent when sending it several times has the same intended effect on the server as sending it once. GET, PUT and DELETE are. POST is not. PATCH is not guaranteed: setting a status repeats safely, adding 10 to a balance does not. It matters because networks lose replies. After a timeout, the client can repeat an idempotent request without knowing whether the first one worked. The replies can differ. A second DELETE may return 404, and it is still idempotent, because the record is gone either way.</p><h4>Likely follow-up</h4><p><strong>Can a POST be made safe to repeat?</strong> Yes, with an idempotency key. The client names the business action, and the server stores the result under that name in the same transaction as the work. A repeat returns the stored result.</p><h4>A weak answer</h4><p>&quot;Idempotent means you get the same response every time.&quot;</p><p>It confuses the reply with the effect on the server, and the DELETE example disproves it.</p></div></details></div>
+<div class="qa"><h3>2. Explain 401, 403, 429 and 503. Which would you retry?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>401 means the server does not know who I am. I would get a new token and try once more. 403 means it knows me and refuses, so repeating is pointless. 429 means too many requests. I would wait for Retry-After and then try again, with a limit on attempts. 503 means the server cannot handle it right now. I would retry that with a growing, randomised wait, but only if the action is safe to repeat. For a refund POST without an idempotency key, I would check the state first.</p><h4>Likely follow-up</h4><p><strong>Is every 429 worth retrying?</strong> No. If it comes from a spending cap, it keeps failing until access resumes. The Claude API documents such a case, and it arrives without a retry-after header.</p><h4>A weak answer</h4><p>&quot;4xx is the client&#x27;s fault and 5xx is the server&#x27;s, so I retry all 5xx.&quot;</p><p>It ignores 429 and ignores whether the action is safe to repeat.</p></div></details></div>
+<div class="qa"><h3>3. What is the difference between PUT and PATCH?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>PUT replaces the whole record with what I send. PATCH changes only part of it. With PUT, a field I leave out may be cleared, so I need the full current record first. PUT is idempotent, because the final state is the same however often I send it. PATCH depends on the change. If two clients may write at the same time, both need protection against lost updates. I would use an ETag with If-Match, so an outdated write gets 412.</p><h4>Likely follow-up</h4><p><strong>A client sends PUT with one field missing. What should the server do?</strong> Follow the documented contract. For a required field I would answer 422, because silently clearing data is the worse outcome.</p><h4>A weak answer</h4><p>&quot;PUT is for update and PATCH is also for update. They are the same.&quot;</p><p>It misses replacement against partial change, which is where data gets erased.</p></div></details></div>
+<div class="qa"><h3>4. Can you retry a POST that timed out?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Not directly. A timeout tells me that no answer arrived. The server may have finished the work. For a refund, a blind retry can pay twice. If the API supports idempotency keys, I create one key per business action, store it before the first attempt, and reuse it on each attempt. If it does not, I check the state with a GET, ideally looking for my own reference ID, and retry only when I can show that nothing happened. If I cannot tell, a person decides.</p><h4>Likely follow-up</h4><p><strong>Where does the key come from?</strong> From the business action: tenant, ticket, order, action and amount, or an ID saved with the job. A random value created inside the retry loop defeats the purpose.</p><h4>A weak answer</h4><p>&quot;Yes, I would retry three times with exponential backoff.&quot;</p><p>Backoff decides when to retry. It says nothing about whether repeating is safe.</p></div></details></div>
+<div class="qa"><h3>5. Compare offset and cursor pagination.</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Offset remembers a count, a cursor remembers a row. If a row before my position is deleted while I read, offset skips one. If a row is inserted, offset repeats one. A cursor continues after a specific row, so neither happens. It is also faster on deep pages, because an index can seek to the position. The price is that you cannot jump to page 37. The sort needs a unique tie-break, such as created_at plus id, and the sort value should never change. For exports and agents I choose a cursor.</p><h4>Likely follow-up</h4><p><strong>Does a cursor give you a consistent snapshot?</strong> No. Rows that arrive or change during the walk may or may not appear. If I need a snapshot, I ask for an export job or a fixed upper time limit.</p><h4>A weak answer</h4><p>&quot;Cursor pagination is better because it is more modern.&quot;</p><p>It names no failure and no cost, so it does not show understanding.</p></div></details></div>
+<div class="qa"><h3>6. How would you change <code>amount</code> from a number to an object without breaking clients?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>That is a type change, so it breaks existing clients and needs a new version. I would add /v2 with the object and keep /v1 as it is, both reading the same rows and converting only at the edge. I would test that both return the same orders. Then I would announce the end of v1 with documentation and the Deprecation and Sunset headers, use request logs to find who still calls it, and contact them. I would switch it off when traffic has stopped or the agreed date has passed.</p><h4>Likely follow-up</h4><p><strong>Could you avoid a new version?</strong> Yes. Add an optional amount_details field beside amount. That is compatible, and the cost is two fields that must always agree.</p><h4>A weak answer</h4><p>&quot;I would update the API and tell the clients to upgrade.&quot;</p><p>Clients deploy on their own schedule, and some have no active owner.</p></div></details></div>
+<div class="qa"><h3>7. Your agent sent a refund and the payment API returned 504. The customer is waiting. What do you do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I treat the result as unknown. A 504 comes from a gateway that got no timely answer, and the service behind it may have finished. I do not resend blindly. If I sent an idempotency key, I repeat with the same key. Without one, I look up refunds for that order and match my reference. If it is there, I record success. If I can show it is not, I send it again. If I cannot tell, I send it to a person and tell the customer that the refund is being confirmed. Afterwards I would add a key and an alert for unknown outcomes.</p><h4>Likely follow-up</h4><p><strong>The lookup shows no refund. Is it safe to send it again?</strong> Not always. The first request may still be running, or the lookup may read delayed data. I would wait, check again, and prefer an API that accepts a key.</p><h4>A weak answer</h4><p>&quot;504 is a server error, so it failed. I would retry.&quot;</p><p>It treats an unknown result as a failure. That is how the customer gets paid twice.</p></div></details></div>
+<div class="qa"><h3>8. A nightly export from a partner's API is missing a few orders, but every request returned 200. How do you investigate?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I first measure the gap: compare IDs with a trusted source and see what the missing orders share. Then I look at pagination. With offset, deletions during the run cause skips. With a cursor, I check for ties in the sort key: do the missing rows share a timestamp with the last row of a page? I also check whether our client stops on a short page and whether a filter name is being ignored. I would reproduce it with a small page size, fix the cause, and add a check that compares the count or IDs after each run.</p><h4>Likely follow-up</h4><p><strong>The partner cannot change their API. What now?</strong> Read overlapping windows, for example re-read the last hour each time, and remove duplicates by ID. Then compare totals regularly.</p><h4>A weak answer</h4><p>&quot;I would add retries, because some requests probably failed.&quot;</p><p>Every request succeeded. Retries fix failures you can see, and this one is silent.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<p>Ten questions. Choose an answer to see the explanation.</p>
+<fieldset class="q" data-right="2"><legend>1. A client sends a refund POST and the connection times out. What does the client know?</legend><label><input type="radio" name="q1" value="0"> <span>The refund failed</span></label><label><input type="radio" name="q1" value="1"> <span>The refund succeeded</span></label><label><input type="radio" name="q1" value="2"> <span>Only that no answer arrived</span></label><label><input type="radio" name="q1" value="3"> <span>The server is down</span></label><p class="why" hidden aria-live="polite"><strong></strong> The request or the reply may have been lost, or the server may be slow. All three look the same to the client.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>2. Which method is not guaranteed to be idempotent?</legend><label><input type="radio" name="q2" value="0"> <span>GET</span></label><label><input type="radio" name="q2" value="1"> <span>PUT</span></label><label><input type="radio" name="q2" value="2"> <span>DELETE</span></label><label><input type="radio" name="q2" value="3"> <span>PATCH</span></label><p class="why" hidden aria-live="polite"><strong></strong> It depends on the change. "Set to 5" repeats safely, "add 5" does not.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>3. An API returns 422. What should an automatic client do?</legend><label><input type="radio" name="q3" value="0"> <span>Retry after one second</span></label><label><input type="radio" name="q3" value="1"> <span>Retry with a longer timeout</span></label><label><input type="radio" name="q3" value="2"> <span>Stop and report the problem</span></label><label><input type="radio" name="q3" value="3"> <span>Get a new token</span></label><p class="why" hidden aria-live="polite"><strong></strong> The content breaks a rule, and the same content will break it again.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>4. Why does the lab API add its delay after the work?</legend><label><input type="radio" name="q4" value="0"> <span>It is easier to write</span></label><label><input type="radio" name="q4" value="1"> <span>A client that gives up then leaves a finished refund behind</span></label><label><input type="radio" name="q4" value="2"> <span>To make the tests faster</span></label><label><input type="radio" name="q4" value="3"> <span>Because HTTP requires it</span></label><p class="why" hidden aria-live="polite"><strong></strong> This reproduces the dangerous case: the work is done and the client believes it failed.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>5. Three rows are deleted near the top of a list while you read page 1 by offset. What happens on page 2?</legend><label><input type="radio" name="q5" value="0"> <span>Three rows are read twice</span></label><label><input type="radio" name="q5" value="1"> <span>Three rows are skipped</span></label><label><input type="radio" name="q5" value="2"> <span>The server returns 409</span></label><label><input type="radio" name="q5" value="3"> <span>Nothing changes</span></label><p class="why" hidden aria-live="polite"><strong></strong> Everything moves up by three. The same offset now starts three rows too late.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>6. Why does the cursor hold <code>id</code> as well as <code>created_at</code>?</legend><label><input type="radio" name="q6" value="0"> <span>To hide the date</span></label><label><input type="radio" name="q6" value="1"> <span>To make it harder to guess</span></label><label><input type="radio" name="q6" value="2"> <span>Several orders can share one created_at</span></label><label><input type="radio" name="q6" value="3"> <span>SQLite needs a number</span></label><p class="why" hidden aria-live="polite"><strong></strong> Without a unique tie-break, a page that ends inside a group of equal times loses the rest of that group.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>7. When should a client stop following pages?</legend><label><input type="radio" name="q7" value="0"> <span>When a page is shorter than limit</span></label><label><input type="radio" name="q7" value="1"> <span>When next_cursor is null</span></label><label><input type="radio" name="q7" value="2"> <span>After 10 pages</span></label><label><input type="radio" name="q7" value="3"> <span>When a page is empty</span></label><p class="why" hidden aria-live="polite"><strong></strong> Some APIs send short or even empty pages in the middle. Only the cursor tells you that nothing is left.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>8. Which change is safe inside /v1?</legend><label><input type="radio" name="q8" value="0"> <span>Rename amount to total</span></label><label><input type="radio" name="q8" value="1"> <span>Return amount in paise</span></label><label><input type="radio" name="q8" value="2"> <span>Add an optional field</span></label><label><input type="radio" name="q8" value="3"> <span>Return amount as text</span></label><p class="why" hidden aria-live="polite"><strong></strong> Existing clients ignore a field they do not know. The other three break them, and the change to paise does it without any error.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>9. Two agents read the same order. Both send PATCH with the same If-Match tag. What is the correct result?</legend><label><input type="radio" name="q9" value="0"> <span>Both succeed and the last one wins</span></label><label><input type="radio" name="q9" value="1"> <span>The first succeeds, the second gets 412</span></label><label><input type="radio" name="q9" value="2"> <span>Both get 409</span></label><label><input type="radio" name="q9" value="3"> <span>The first is rolled back</span></label><p class="why" hidden aria-live="polite"><strong></strong> The first write changes the tag. The second is based on an old version and must read again.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>10. A caller sends ?customer_id=cust_001. What has the caller proved?</legend><label><input type="radio" name="q10" value="0"> <span>That they are cust_001</span></label><label><input type="radio" name="q10" value="1"> <span>That they may see cust_001</span></label><label><input type="radio" name="q10" value="2"> <span>Nothing. It is only a filter</span></label><label><input type="radio" name="q10" value="3"> <span>That cust_001 exists</span></label><p class="why" hidden aria-live="polite"><strong></strong> Anyone can type a parameter. Permission has to come from a verified identity, checked by your code.</p></fieldset>
+<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
+<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
+<h3>Key rules</h3>
+<ol>
+<li>A timeout means "no answer arrived". It says nothing about the work.</li>
+<li>Retry only when the same request can succeed later <strong>and</strong> repeating it is safe.</li>
+<li><code>GET</code>, <code>PUT</code> and <code>DELETE</code> are idempotent. <code>POST</code> is not. <code>PATCH</code> is not guaranteed.</li>
+<li>One idempotency key per business action, reused on every attempt.</li>
+<li>Page with a cursor over a sort order that has no ties and does not change.</li>
+<li>Stop when <code>next_cursor</code> is <code>null</code>, never on a short page.</li>
+<li>Servers refuse unknown input. Clients ignore unknown output.</li>
+<li>A breaking change needs a new version. Read the same data for both.</li>
+<li>Send <code>If-Match</code> when two writers can touch one record. After a <code>412</code>, read and decide again.</li>
+<li>Put a request ID on every call and in every log line.</li>
+</ol>
+<h3>Decision table</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>You got</th>
+<th><code>GET</code></th>
+<th><code>POST</code> without a key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Timeout or lost connection</td>
+<td>Retry with a wait and a limit</td>
+<td>Do not resend. Check the state first</td>
+</tr>
+<tr>
+<td><code>400</code>, <code>404</code>, <code>422</code></td>
+<td>Fix the request</td>
+<td>Fix the request</td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>New token, then once more</td>
+<td>New token, then once more</td>
+</tr>
+<tr>
+<td><code>403</code></td>
+<td>Stop</td>
+<td>Stop</td>
+</tr>
+<tr>
+<td><code>409</code></td>
+<td>Read the state</td>
+<td>Read the state</td>
+</tr>
+<tr>
+<td><code>412</code></td>
+<td>Not usual on a plain <code>GET</code></td>
+<td>Read again, decide again</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>Wait for <code>Retry-After</code></td>
+<td>Resend only if the provider says rejected calls do no work</td>
+</tr>
+<tr>
+<td><code>500</code>, <code>502</code>, <code>503</code>, <code>504</code></td>
+<td>Retry with a wait and a limit</td>
+<td>Do not resend. Check the state first</td>
+</tr>
+</tbody>
+</table></div>
+<p>A <code>401</code> is refused before the work, which is why one more try after a new token is reasonable even for a <code>POST</code>.</p></section></article></div>
+<section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
+<div><h2 id="lab-h">The F1 lab is on GitHub</h2>
+<p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code">Open the F1 lab</a></p>
+<p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 1 - Fundamental/F1- HTTP and REST Foundation/F1_code</a></p></div>
+<div><h3>You build it in 8 steps</h3><ol><li>Set up</li><li>Start the server and read one order</li><li>Add the cursor</li><li>Make filters fail loudly</li><li>Add refunds</li><li>Make it misbehave</li><li>Release version 2</li><li>Read all 250 through the failures</li></ol></div>
+<div><h3>Then you break it</h3><ul><li>Pay a refund twice</li><li>Lose ten orders without an error</li><li>Ask for open orders, get everything</li></ul><h3>And solve a challenge</h3><p>Two support agents work on order <code>ord_0004</code> at the same time. Stop them from overwriting each other.</p></div>
+</div></section>
+<nav class="near container" aria-label="Other modules"><span></span><a href="f2.html"><span>Next</span><b>F2. Authentication</b></a></nav>
+</main>
+<footer class="foot container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<p>All shops, people, orders and incidents in the lessons are invented.</p>
+<nav aria-label="Footer"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">Repository</a></nav></footer>
+<script src="assets/site.js"></script>
+<script>
+
+// --- diagram: retry
+(() => {
+  const lab = $("#retry-lab"), X = { c: 50, s: 180, d: 310 };
+  let step = 0, plan;
+  function build() {
+    const v = Object.fromEntries($$("select", lab).map(s => [s.dataset.k, s.value]));
+    const get = v.action === "get", keyed = v.action === "key", name = get ? "GET order" : "POST refund";
+    const frames = []; let total = 0, stored = false, belief = "Nothing sent yet";
+    const add = (from, to, label, text, lost) => frames.push({ from, to, label, text, lost, total, belief });
+    add(null, null, "", "Press Next step to send the first request.");
+    const attempt = (n, fail) => {
+      belief = "Waiting for an answer";
+      if (fail === "request") {
+        add("c", "s", name, "The client sends the request. It is lost on the way, and the API never sees it.", true);
+        belief = "Unknown: no answer arrived"; add(null, null, "", "The client's timeout ends. It cannot tell where the message was lost."); return;
+      }
+      add("c", "s", name, n === 1 ? "The client sends the request. It reaches the API." : "The client sends the same request again. It reaches the API.");
+      if (fail === "503") { belief = "Temporary failure (503)"; add("s", "c", "503", "The API refuses before doing any work. The client sees a 503, which does not say whether work was done."); return; }
+      if (get) add("s", "d", "read", "The API reads the order. Nothing changes.");
+      else if (keyed && stored) add("s", "d", "find key", "The API finds the key. This action is already done, and it loads the saved result.");
+      else { total += 500; stored = true; add("s", "d", "save refund", `The API saves a refund of ₹500${keyed ? " together with its key" : ""}.`); }
+      if (fail === "reply") { add("s", "c", get ? "200" : "201", "The API answers. The reply is lost on the way back.", true); belief = "Unknown: no answer arrived"; add(null, null, "", "The client's timeout ends. This looks exactly like a lost request."); return; }
+      belief = get ? "Order read" : "Refund of ₹500 done"; add("s", "c", get ? "200" : "201", "The reply arrives.");
+    };
+    attempt(1, v.fail);
+    const again = v.rule === "always" || (v.rule === "safe" && v.action !== "post");
+    if (again) attempt(2, "none");
+    else add(null, null, "", v.rule === "never" ? "The client gives up." : "A POST without a key is not safe to repeat. The client stops, and someone must check the state.");
+    const paidTwice = total > 500, unsure = !again;
+    const result = paidTwice ? "Paid twice. The client thinks it paid once." : !unsure ? (get ? "Correct. Reading twice does no harm." : (v.action === "post" ? "One refund this time. The same rule pays twice when the reply is lost." : "Correct. One refund, and the client knows it."))
+      : get ? "No data, no harm." : total ? "One refund exists, and the client does not know." : "No refund, and the client is not sure.";
+    return { frames, result, bad: paidTwice || (unsure && !get) };
+  }
+  function draw() {
+    const { frames, result, bad } = plan, f = frames[step], end = step === frames.length - 1, rows = frames.slice(0, step + 1).filter(x => x.from);
+    const total = frames.filter(x => x.from).length, H = 48 + total * 34;
+    let svg = Object.entries({ c: "Client", s: "Orders API", d: "Database" }).map(([k, t]) => `<text x="${X[k]}" y="20" text-anchor="middle">${t}</text><line class="lane" x1="${X[k]}" x2="${X[k]}" y1="28" y2="${H - 6}"/>`).join("");
+    rows.forEach((r, i) => {
+      const y = 58 + i * 34, dir = Math.sign(X[r.to] - X[r.from]), now = r === f ? " now" : "";
+      const a = X[r.from] + dir * 4, b = r.lost ? (X[r.from] + X[r.to]) / 2 + dir * 20 : X[r.to] - dir * 4;
+      svg += `<text x="${(X[r.from] + X[r.to]) / 2}" y="${y - 6}" text-anchor="middle">${r.label}</text><line class="arrow${now}${r.lost ? " lost" : ""}" x1="${a}" x2="${b}" y1="${y}" y2="${y}"/>`;
+      svg += r.lost ? `<path class="arrow${now}" d="M${b - 5} ${y - 5}l10 10m0 -10l-10 10"/>` : `<path class="tip${now}" d="M${b} ${y}l${-dir * 8} -5v10z"/>`;
+    });
+    const el = $("svg", lab); el.setAttribute("viewBox", `0 0 360 ${H}`); el.innerHTML = svg;
+    $(".said", lab).textContent = `Step ${step} of ${frames.length - 1}. ${f.text}`;
+    $("[data-v=belief]", lab).textContent = f.belief; $("[data-v=truth]", lab).textContent = "₹" + f.total.toLocaleString("en-IN");
+    const r = $("[data-v=result]", lab); r.textContent = end ? result : "Keep stepping to see"; r.classList.toggle("bad", end && bad);
+    $("[data-do=next]", lab).disabled = end; $("[data-do=back]", lab).disabled = step === 0;
+  }
+  const restart = () => { step = 0; plan = build(); draw(); };
+  lab.addEventListener("change", restart);
+  lab.addEventListener("click", e => {
+    const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
+    if (what === "reset") return restart();
+    step += what === "next" ? 1 : -1; draw();
+  });
+  restart();
+})();
+
+// --- diagram: pages
+(() => {
+  const lab = $("#pages-lab"), SIZE = 3;
+  let list, next, offset, after, reads, pages, deleted, added, note;
+  function reset() { list = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]; next = 11; offset = 0; after = Infinity; reads = { offset: {}, cursor: {} }; pages = 0; deleted = new Set(); added = new Set(); note = "Read the first page. Then add or delete an order and read on."; draw(); }
+  const over = () => offset >= list.length && !list.some(n => n < after);
+  function draw() {
+    const end = over(), all = [...new Set([...list, ...deleted])].sort((a, b) => b - a), missed = [], twice = [];
+    for (const kind of ["offset", "cursor"]) {
+      const seen = reads[kind];
+      $(`[data-r=${kind}]`, lab).innerHTML = all.map(n => {
+        const count = seen[n] || 0; let cls = count ? "read" : "", tag = count ? "read" : "";
+        if (count > 1) { cls = "twice"; tag = "read twice"; twice.push([kind, n]); }
+        // passed over: a later row was read, this one existed from the start and was not
+        if (!count && !added.has(n) && !deleted.has(n) && (end || Object.keys(seen).some(k => +k < n))) { cls = "missed"; tag = "missed"; missed.push([kind, n]); }
+        if (added.has(n) && !count) tag = "new, not seen";
+        if (deleted.has(n)) tag += tag ? ", deleted" : "deleted";
+        return `<li class="${cls}"><span>Order ${n}</span><span>${tag}</span></li>`;
+      }).join("");
+    }
+    const say = (l, verb, tail) => l.length ? ` ${l[0][0] === "offset" ? "Offset" : "Cursor"} ${verb} order ${l.map(x => x[1]).join(", ")}${tail}.` : "";
+    $(".said", lab).textContent = note + say(missed, "missed", "") + say(twice, "read", " twice") + (end ? " Both readers are finished." : "");
+    $("[data-do=read]", lab).disabled = end; $("[data-do=add]", lab).disabled = end || added.size >= 3;
+    $("[data-do=del]", lab).disabled = end || !pages || deleted.size >= 3;
+  }
+  lab.addEventListener("click", e => {
+    const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
+    if (what === "reset") return reset();
+    if (what === "read") {
+      const a = list.slice(offset, offset + SIZE), b = list.filter(n => n < after).slice(0, SIZE);
+      a.forEach(n => { reads.offset[n] = (reads.offset[n] || 0) + 1; }); b.forEach(n => { reads.cursor[n] = (reads.cursor[n] || 0) + 1; });
+      offset += SIZE; if (b.length) after = b.at(-1); pages++;
+      note = `Page ${pages}. Offset got ${a.join(", ") || "nothing"}. Cursor got ${b.join(", ") || "nothing"}.`;
+    }
+    if (what === "add") { list.unshift(next); added.add(next); note = `Order ${next} arrived at the top. Every other order moved down one place.`; next++; }
+    if (what === "del") {
+      const gone = list.find(n => reads.offset[n] && reads.cursor[n]);
+      list = list.filter(n => n !== gone); deleted.add(gone); note = `Order ${gone} was deleted. Every order below it moved up one place.`;
+    }
+    draw();
+  });
+  reset();
+})();
+</script>
+</body>
+</html>

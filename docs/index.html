@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResolveDesk: connect Claude to real company systems</title>
+<meta name="description" content="Twenty modules of theory on connecting Claude to company systems: tools, idempotency, reliability, security, evals and load. With diagrams, quizzes and labs on GitHub.">
+<meta property="og:title" content="ResolveDesk: connect Claude to real company systems">
+<meta property="og:description" content="Twenty modules of theory on connecting Claude to company systems: tools, idempotency, reliability, security, evals and load. With diagrams, quizzes and labs on GitHub.">
+<link rel="canonical" href="https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%23d9261c' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Radio+Canada+Big:wght@400;700&family=Radio+Canada:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<nav aria-label="Site"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">GitHub</a></nav></header>
+<main id="main">
+<div class="hero"><div class="container"><h1>Connect Claude to real company systems</h1>
+<div><p class="lead">Twenty modules of theory, built around one support assistant.</p>
+<p><a class="btn btn--primary" href="f1.html">Start with F1</a> <a class="btn btn--secondary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs">Labs on GitHub</a></p></div></div></div>
+<section class="system container"><h2 class="visually-hidden">The whole system</h2><figure class="map" data-map="system"></figure>
+<div class="versions" data-steps="system"><button type="button" data-i="0"><b>Version 1</b> Modules F1 to F6. One service that calls Claude, checks the JSON and reads receipts.</button><button type="button" data-i="1"><b>Version 2</b> Modules I1 to I8. Claude uses tools, tickets survive a crash, and each refund is paid once.</button><button type="button" data-i="2"><b>Version 3</b> Modules E1 to E6. Several shops, a budget for each, and evidence that it holds under load.</button></div></section>
+<section class="level container" id="level-1"><h2>Level 1: one call you can trust</h2><p class="lead">F1 and F2 teach the web rules. Claude arrives in F3, and its answers become data, a service and a reader of receipts.</p>
+<figure class="map" data-map="level-1"></figure>
+<ul class="index" data-steps="level-1"><li><a href="f1.html" data-i="0"><b class="id">F1</b><span><b>HTTP and REST foundations</b> Without it, a slow order system makes a program pay the same refund twice.</span></a></li><li><a href="f2.html" data-i="1"><b class="id">F2</b><span><b>Authentication</b> Without it, 50 requests see an expired token and lock themselves out.</span></a></li><li><a href="f3.html" data-i="2"><b class="id">F3</b><span><b>Your first Claude call</b> Without it, an answer cut off after “Do not” looks complete.</span></a></li><li><a href="f4.html" data-i="3"><b class="id">F4</b><span><b>Structured output</b> Without it, a burning charger gets low priority in valid JSON.</span></a></li><li><a href="f5.html" data-i="4"><b class="id">F5</b><span><b>FastAPI service and streaming</b> Without it, a stream breaks mid-sentence and the page shows a green tick.</span></a></li><li><a href="f6.html" data-i="5"><b class="id">F6</b><span><b>Images and PDFs</b> Without it, edited receipts lead to 212 refunds that are too high.</span></a></li></ul></section>
+<section class="level container" id="level-2"><h2>Level 2: actions that survive failure</h2><p class="lead">Claude now acts through your code. Every action stays safe under timeouts, load and crashes.</p>
+<figure class="map" data-map="level-2"></figure>
+<ul class="index" data-steps="level-2"><li><a href="i1.html" data-i="0"><b class="id">I1</b><span><b>The tool calling loop</b> Without it, an assistant repeats a failing lookup all night.</span></a></li><li><a href="i2.html" data-i="1"><b class="id">I2</b><span><b>External REST APIs and idempotency</b> Without it, a timeout counts as “failed” and the refund is paid again.</span></a></li><li><a href="i3.html" data-i="2"><b class="id">I3</b><span><b>Reliability</b> Without it, three layers of retries send twelve requests for one question.</span></a></li><li><a href="i4.html" data-i="3"><b class="id">I4</b><span><b>Webhooks and background jobs</b> Without it, a restart loses 40 accepted tickets.</span></a></li><li><a href="i5.html" data-i="4"><b class="id">I5</b><span><b>Context and prompt caching</b> Without it, a clock at the top of the prompt makes caching cost 25% more.</span></a></li><li><a href="i6.html" data-i="5"><b class="id">I6</b><span><b>Testing and tracing</b> Without it, Salesforce renames a field and all 600 tests stay green.</span></a></li><li><a href="i7.html" data-i="6"><b class="id">I7</b><span><b>Enterprise systems: Salesforce, ServiceNow, Jira and SAP</b> Without it, a misspelt filter shows a customer other people’s incidents.</span></a></li><li><a href="i8.html" data-i="7"><b class="id">I8</b><span><b>Legacy systems: SOAP and files</b> Without it, 340 customers hear that they have not paid.</span></a></li></ul></section>
+<section class="level container" id="level-3"><h2>Level 3: safe for many shops</h2><p class="lead">One door for all models, hard limits on what can go wrong, and evidence for each decision.</p>
+<figure class="map" data-map="level-3"></figure>
+<ul class="index" data-steps="level-3"><li><a href="e1.html" data-i="0"><b class="id">E1</b><span><b>LLM gateway and fallback</b> Without it, a silent fallback doubles the bill.</span></a></li><li><a href="e2.html" data-i="1"><b class="id">E2</b><span><b>Security</b> Without it, one friendly ticket gets 40 small refunds approved.</span></a></li><li><a href="e3.html" data-i="2"><b class="id">E3</b><span><b>Multi-tenancy, audit and data residency</b> Without it, a toy shop’s customer gets a pharmacy’s order.</span></a></li><li><a href="e4.html" data-i="3"><b class="id">E4</b><span><b>Evals and release</b> Without it, a shorter prompt breaks Bengali tickets in every shop.</span></a></li><li><a href="e5.html" data-i="4"><b class="id">E5</b><span><b>Batch, MCP and the Agent SDK</b> Without it, an SDK agent reads a secret file.</span></a></li><li><a href="e6.html" data-i="5"><b class="id">E6</b><span><b>Load, failure and defending the design</b> Without it, “tested with 1,000 users” means a fake model that answers at once.</span></a></li></ul></section>
+<section class="practice"><div class="container"><h2>Theory here, practice on GitHub</h2><div><p>Each module explains the ideas, walks through the finished code and ends with interview questions and a quiz.</p><p>Its lab has starter code, a solution and tests. Labs run on your laptop against mocks, so they cost nothing.</p><p><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs">Browse all labs</a></p></div></div></section>
+</main>
+<footer class="foot container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<p>All shops, people, orders and incidents in the lessons are invented.</p>
+<nav aria-label="Footer"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">Repository</a></nav></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

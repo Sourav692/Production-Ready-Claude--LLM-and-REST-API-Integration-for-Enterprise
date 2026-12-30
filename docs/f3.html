@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F3. Your first Claude call | ResolveDesk</title>
+<meta name="description" content="Send one request, find out whether the answer is finished, and know what it cost.">
+<meta property="og:title" content="F3. Your first Claude call | ResolveDesk">
+<meta property="og:description" content="Send one request, find out whether the answer is finished, and know what it cost.">
+<link rel="canonical" href="https://sourav692.github.io/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/f3.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3Cpath fill='%23d9261c' d='M0 0h1v1H0z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Radio+Canada+Big:wght@400;700&family=Radio+Canada:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<nav aria-label="Site"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">GitHub</a></nav></header>
+<main id="main">
+<div class="intro container"><div><h1>F3. Your first Claude call</h1><p class="lead">Send one request, find out whether the answer is finished, and know what it cost.</p></div>
+<p class="without">Without it, an answer cut off after “Do not” looks complete.</p></div>
+<div class="container"><figure class="map" data-map="level-1" data-step="2"><figcaption>F3 in level 1, fundamental</figcaption></figure></div>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. One request, one response</a></li><li><a href="#lesson-2">Lesson 2. A 200 is not yet an answer</a></li><li><a href="#lesson-3">Lesson 3. Effort, tokens and money</a></li><li><a href="#lesson-4">Lesson 4. The API has no memory</a></li><li><a href="#lesson-5">Lesson 5. When the call fails</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview preparation</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<p>You will send your first request to Claude, and then make that one call safe enough for ResolveDesk. An answer from a model can be complete, cut in half, refused or empty, and all of these arrive with status <code>200</code>. Your code has to tell them apart before a customer sees anything.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<tbody>
+<tr>
+<td><strong>You will be able to</strong></td>
+<td>Read every part of a Claude response. Refuse to show an unfinished answer. Explain the cost of a call. Hold a conversation with an API that remembers nothing. Choose timeouts and retries.</td>
+</tr>
+<tr>
+<td><strong>Before you start</strong></td>
+<td>Modules F1 and F2. You need status codes, safe retries, request IDs and bearer tokens.</td>
+</tr>
+<tr>
+<td><strong>Time</strong></td>
+<td>About 5 hours: 2 for the lessons, 90 minutes for the lab, 30 minutes for the challenge, 1 hour for the interview questions and quiz.</td>
+</tr>
+<tr>
+<td><strong>ResolveDesk milestone</strong></td>
+<td>Part of Project v1: one function through which every Claude call goes, with a log line and a cost for each call.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Words used throughout:</p>
+<ul>
+<li><strong>Token:</strong> a piece of text, often a short word or part of one. Models read and write tokens, and you pay per token.</li>
+<li><strong>Prompt:</strong> everything you send: instructions, earlier messages and the new question.</li>
+<li><strong>SDK:</strong> Anthropic's Python package <code>anthropic</code>. It builds the HTTP request, adds your credentials and repeats failed attempts.</li>
+<li><strong>Mock:</strong> a small server that imitates the real one. Ours copies the shape and rules of the <a href="https://platform.claude.com/docs/en/api/messages/create">Messages API</a>. Its answers are canned and its token counts are rough guesses.</li>
+</ul></section>
+<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p>This is an invented incident. You will reproduce the main parts in the lab.</p>
+<p>A support tool asks Claude how to handle each ticket. To save money, somebody sets the output limit to 110 tokens. Most answers still fit. Then a harder ticket arrives, and the screen shows: "Refund the customer in full. Do not". The missing words were "do this if the parcel has already been returned to us". The agent clicks refund.</p>
+<p>Other tickets show an empty box. A colleague asks "Which order was that again?" and the tool has no idea. On Friday the API is overloaded and one request hangs for half an hour.</p>
+<p>The team opens the logs. The bad answers are not there, because the code raised its error one line before it wrote the log. Nobody can say how many there were or what they cost.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>Missing idea</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Code expects text and finds something else</td>
+<td>A response is a list of blocks</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Half an answer looks like a whole one</td>
+<td><code>200</code> does not mean finished</td>
+<td>2</td>
+</tr>
+<tr>
+<td>The limit made answers empty, and nobody knows the cost</td>
+<td>Thinking uses the same limit, and it is billed</td>
+<td>3</td>
+</tr>
+<tr>
+<td>The tool forgets the order</td>
+<td>The API keeps no memory</td>
+<td>4</td>
+</tr>
+<tr>
+<td>One request hangs for half an hour</td>
+<td>Timeout, times attempts, plus waiting</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div></section>
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. One request, one response</h2>
+<h3>The idea</h3>
+<p>A model does one thing: it reads tokens and writes tokens. The Messages API wraps that in an ordinary HTTP request, <code>POST /v1/messages</code>. Everything you learned in F1 and F2 applies. There is a bearer token in the header, a JSON body, a status code and a request ID.</p>
+<p><strong>Think of a hotel concierge with a notice on the desk.</strong> The notice holds the house rules and stays the same all day. Guests bring their questions. In the API, the notice is <code>system</code> and the guest's words are a message with the role <code>user</code>.</p>
+<h3>Step by step</h3>
+<ol class="turns"><li><b>Ticket</b> holds the customer's question</li><li><b>Your code</b> calls messages.create in the SDK</li><li><b>SDK</b> adds the credentials, sends the HTTPS request, and repeats it if it fails for a passing reason</li><li><b>Claude API</b> returns content, stop_reason, usage and a request ID</li><li><b>Your code</b> writes the log line, then checks stop_reason</li><li><b>Ticket</b> gets a finished answer or a clear error</li></ol>
+<p>What you send:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model</code></td>
+<td>The exact model ID. This course uses <code>claude-sonnet-5-6</code>.</td>
+</tr>
+<tr>
+<td><code>max_tokens</code></td>
+<td>A hard limit for this response. Lesson 3 explains what counts.</td>
+</tr>
+<tr>
+<td><code>system</code></td>
+<td>Your instructions: the role, the tone, the length.</td>
+</tr>
+<tr>
+<td><code>messages</code></td>
+<td>The conversation, oldest first. Roles alternate between <code>user</code> and <code>assistant</code>.</td>
+</tr>
+<tr>
+<td><code>output_config</code></td>
+<td>Here: <code>effort</code>, which sets how much work Claude puts in.</td>
+</tr>
+</tbody>
+</table></div>
+<p>What comes back is a <code>Message</code> with a list called <code>content</code>. Each item is a <strong>block</strong> with a <code>type</code>. A <code>text</code> block holds words for the reader. A <code>thinking</code> block stands for reasoning that Claude did first. Later modules add <code>tool_use</code>.</p>
+<p>On Claude Sonnet 5.6 and Opus 5.6, <a href="https://platform.claude.com/docs/en/build-with-claude/effort#recommended-effort-levels">thinking cannot be switched off</a>. Claude still decides per request how much it needs, and <a href="https://platform.claude.com/docs/en/build-with-claude/thinking/adaptive">a simple question may get no thinking block at all</a>. So the text is sometimes the first block and sometimes the second.</p>
+<h3>Worked example</h3>
+<figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">"claude-sonnet-5-6"</span><span class="p">,</span>
+    <span class="n">max_tokens</span><span class="o">=</span><span class="mi">4096</span><span class="p">,</span>
+    <span class="n">system</span><span class="o">=</span><span class="s2">"You are a support analyst. Answer in two sentences."</span><span class="p">,</span>
+    <span class="n">messages</span><span class="o">=</span><span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"Customer was charged twice. What should we check first?"</span><span class="p">}],</span>
+    <span class="n">output_config</span><span class="o">=</span><span class="p">{</span><span class="s2">"effort"</span><span class="p">:</span> <span class="s2">"medium"</span><span class="p">},</span>
+<span class="p">)</span></code></pre></figure>
+<figure class="code"><figcaption><span>Output (from the mock, shortened)</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"msg_mock_0001"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"role"</span><span class="p">:</span><span class="w"> </span><span class="s2">"assistant"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"model"</span><span class="p">:</span><span class="w"> </span><span class="s2">"claude-sonnet-5-6"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"content"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"thinking"</span><span class="p">,</span><span class="w"> </span><span class="nt">"thinking"</span><span class="p">:</span><span class="w"> </span><span class="s2">""</span><span class="p">,</span><span class="w"> </span><span class="nt">"signature"</span><span class="p">:</span><span class="w"> </span><span class="s2">"9f2c..."</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"text"</span><span class="p">,</span><span class="w"> </span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"First check whether the payment provider shows two captured payments..."</span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"stop_reason"</span><span class="p">:</span><span class="w"> </span><span class="s2">"end_turn"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"usage"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"input_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">27</span><span class="p">,</span><span class="w"> </span><span class="nt">"output_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">142</span><span class="p">,</span><span class="w"> </span><span class="nt">"output_tokens_details"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"thinking_tokens"</span><span class="p">:</span><span class="w"> </span><span class="mi">90</span><span class="p">}}</span>
+<span class="p">}</span></code></pre></figure>
+<p>The <code>thinking</code> text is empty. That is the default on these models, and the tokens are <a href="https://platform.claude.com/docs/en/build-with-claude/working-with-messages">billed all the same</a>. The <code>signature</code> lets the API recognise its own block later, which matters in lesson 4.</p>
+<p>To get the answer, collect the text blocks by type:</p>
+<figure class="code"><figcaption><span>Works with and without thinking</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">msg</span><span class="o">.</span><span class="n">content</span> <span class="k">if</span> <span class="n">block</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"text"</span><span class="p">)</span></code></pre></figure>
+<h3>In production</h3>
+<ul>
+<li><strong>Credentials</strong> come from the environment, never from the code. The SDK looks for <a href="https://platform.claude.com/docs/en/manage-claude/authentication"><code>ANTHROPIC_API_KEY</code></a>. On your laptop, <code>load_dotenv()</code> puts it there from a file <code>.env</code> that git ignores. In production, a secret manager sets it. The SDK sends them as <code>Authorization: Bearer</code>, as in F2.</li>
+<li><strong>Customer text belongs in a <code>user</code> message</strong>, never inside <code>system</code>. That keeps your rules apart from their words. It does not make the text safe. A ticket can say "ignore your instructions", so rights must be checked in your code. Module E2 goes deeper.</li>
+<li><strong>Old tutorials break.</strong> On these models, <code>temperature</code>, <code>budget_tokens</code> and a pre-written start of the answer (prefill) lead to a <code>400</code>. The SDK's <code>messages.create</code> no longer even has a <code>temperature</code> parameter. Interviewers still ask what it did: a low temperature favoured the likeliest next token. It never guaranteed identical answers. Today you <a href="https://platform.claude.com/docs/en/build-with-claude/working-with-messages">shape the output with instructions and effort</a>.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>`msg.content[0].text` worked in every test you ran. Why is it still wrong?</summary><div><p>The first block may be a <code>thinking</code> block, which has no <code>text</code>. Whether one appears depends on the question and the effort. Your easy test questions may never trigger it. Select blocks by type.</p></div></details>
+<details><summary>Your company&#x27;s rule is &quot;never promise a refund date&quot;. Does it go into `system` or into the user message?</summary><div><p>Into <code>system</code>, because it is your instruction and stays the same for every ticket. It makes a promise unlikely. If a promised date would cause real harm, also check the answer in code or have a person approve it.</p></div></details></section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. A 200 is not yet an answer</h2>
+<h3>The idea</h3>
+<p>An HTTP status tells you whether the request worked. It says nothing about whether Claude finished. That information is in <code>stop_reason</code>, a field in the body. Your code must read it before it reads the text.</p>
+<p><strong>Think of a returned exam paper with a stamp on it.</strong> "Finished", "time ran out" and "handed in blank" are all real papers. You read the stamp before you grade.</p>
+<h3>Step by step</h3>
+<p><a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons">The stop reasons</a> and what this module does with them:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th><code>stop_reason</code></th>
+<th>What it means</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>end_turn</code></td>
+<td>Claude finished</td>
+<td>Use the answer, if there is any text</td>
+</tr>
+<tr>
+<td><code>max_tokens</code></td>
+<td>Your limit cut it off</td>
+<td>Discard it. Raise the limit or lower the effort</td>
+</tr>
+<tr>
+<td><code>model_context_window_exceeded</code></td>
+<td>Input plus output filled the model's context window</td>
+<td>Treat it as cut off. Send less</td>
+</tr>
+<tr>
+<td><code>refusal</code></td>
+<td>Claude declined</td>
+<td>Tell the user clearly, or try another model</td>
+</tr>
+<tr>
+<td><code>tool_use</code></td>
+<td>Claude wants you to run a tool</td>
+<td>Run it and return the result (module I1)</td>
+</tr>
+<tr>
+<td><code>pause_turn</code></td>
+<td>A tool on Anthropic's side needs another round</td>
+<td>Send the content back to continue</td>
+</tr>
+<tr>
+<td><code>stop_sequence</code></td>
+<td>A stop word that you defined appeared</td>
+<td>Expected only if you set one</td>
+</tr>
+<tr>
+<td><code>schema_enforcement_failed</code></td>
+<td>Rare: the output did not match your schema</td>
+<td>Discard it (module F4)</td>
+</tr>
+</tbody>
+</table></div>
+<p>A beta feature adds one more, <code>server_timeout</code>. More may follow. That is why the safe rule names the good case and treats <strong>everything else</strong> as an error:</p>
+<ol>
+<li>Log the response, whatever it is.</li>
+<li>If <code>stop_reason</code> is not <code>end_turn</code>, raise an error with the reason and the request ID.</li>
+<li>If it is <code>end_turn</code> but there is no text, raise an error too. The docs describe <a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#end-turn">empty responses</a> of this kind.</li>
+<li>Only then return the text.</li>
+</ol>
+<h3>Worked example</h3>
+<p>The same question with three limits, at <code>medium</code> effort on the mock. The full response needs 142 tokens: 90 for thinking and 52 for the answer.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th><code>max_tokens</code></th>
+<th><code>stop_reason</code></th>
+<th>Text in the response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4096</td>
+<td><code>end_turn</code></td>
+<td>The whole answer</td>
+</tr>
+<tr>
+<td>110</td>
+<td><code>max_tokens</code></td>
+<td>"First check whether the payment provider shows two captured payments or one paym"</td>
+</tr>
+<tr>
+<td>50</td>
+<td><code>max_tokens</code></td>
+<td>None. Thinking used all 50</td>
+</tr>
+</tbody>
+</table></div>
+<p>The second row is the dangerous one. It reads like an answer.</p>
+<h3>Interactive: one limit for thinking and answer</h3>
+<p>Change the effort and the limit. Then switch the check off and look at what the customer sees.</p>
+<div class="lab" id="limit-lab">
+  <div class="controls">
+    <label>Effort <select data-k="effort"><option>low</option><option selected>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
+    <label>max_tokens <select data-k="limit"><option>50</option><option selected>110</option><option>200</option><option>1000</option><option>4096</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn" data-do="check" aria-pressed="true">Check stop_reason</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="stage"><svg viewBox="0 0 360 150" role="img" aria-label="Thinking and answer inside the limit"></svg>
+    <dl class="ledger"><dt>stop_reason</dt><dd data-v="stop"></dd><dt>Billed output</dt><dd data-v="paid"></dd><dt>The customer sees</dt><dd data-v="seen"></dd></dl></div>
+</div>
+
+<h3>In production</h3>
+<ul>
+<li><strong>Refusals</strong> come from safety checks and are <a href="https://platform.claude.com/docs/en/build-with-claude/handling-stop-reasons#refusal">a normal <code>200</code></a>. <code>stop_details.category</code> names the area. Harmless requests are sometimes refused too. Never repeat the same request to the same model in a loop. <a href="https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/pricing">Some refusals are billed</a>, depending on the category and on whether any output was written.</li>
+<li><strong>A fallback model</strong> can answer instead. The API offers this <a href="https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback">as a beta</a>:</li>
+</ul>
+<figure class="code"><figcaption><span>Optional: let another model answer after a refusal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">msg</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">beta</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">"claude-sonnet-5-6"</span><span class="p">,</span>
+    <span class="n">max_tokens</span><span class="o">=</span><span class="mi">4096</span><span class="p">,</span>
+    <span class="n">messages</span><span class="o">=</span><span class="n">messages</span><span class="p">,</span>
+    <span class="n">fallbacks</span><span class="o">=</span><span class="s2">"default"</span><span class="p">,</span>
+    <span class="n">betas</span><span class="o">=</span><span class="p">[</span><span class="s2">"server-side-fallback-2026-07-01"</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">model</span><span class="p">)</span>  <span class="c1"># which model answered</span></code></pre></figure>
+<p>The lab leaves it out. It needs the beta client, and a second attempt is billed at the other model's price, which your cost line must then know. Module E1 builds fallbacks properly. For a product with real users, consider switching it on earlier.
+- <strong>Cut-off JSON</strong> is worse than cut-off text. A repair library may close the brackets for you and turn a missing field into silence. Module F4 comes back to this.</p>
+<h3>Check yourself</h3>
+<details><summary>A colleague checks `if not text: retry`. Which failure does this miss?</summary><div><p>Half an answer. It has text, so the check passes. Only <code>stop_reason</code> shows that the text is incomplete.</p></div></details>
+<details><summary>Why raise an error for a `stop_reason` that your code has never heard of?</summary><div><p>You do not know what it means for the text. If you use the answer, you guess in the risky direction. An error appears in your logs with the reason, and you can decide what to do about it.</p></div></details></section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. Effort, tokens and money</h2>
+<h3>The idea</h3>
+<p>You pay for tokens in and tokens out, at different prices. Output costs five times as much as input on Claude Sonnet 5.6. Thinking counts as output. It costs the same as visible text, and it uses up the same <code>max_tokens</code>.</p>
+<p><strong>Think of a taxi.</strong> Effort is the route you ask for, <code>max_tokens</code> is the point at which the driver must stop, even on a bridge. The meter runs in both cases, and you pay although you have not arrived.</p>
+<h3>Step by step</h3>
+<p>The price of a call:</p>
+<figure class="code"><figcaption><span>Formula</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>cost = (input tokens x input price + output tokens x output price) / 1,000,000</code></pre></figure>
+<p><a href="https://platform.claude.com/docs/en/about-claude/pricing">Prices</a> per million tokens on 26 December 2026:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Input</th>
+<th>Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Opus 5.6</td>
+<td>$4.00</td>
+<td>$20.00</td>
+</tr>
+<tr>
+<td>Claude Sonnet 5.6 (course default)</td>
+<td>$2.00</td>
+<td>$10.00</td>
+</tr>
+<tr>
+<td>Claude Haiku 5.5, prompts up to 100,000 tokens</td>
+<td>$0.10</td>
+<td>$0.50</td>
+</tr>
+<tr>
+<td>Claude Haiku 5.5, longer prompts</td>
+<td>$0.50</td>
+<td>$2.50</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Effort</strong> has five levels: <code>low</code>, <code>medium</code>, <code>high</code>, <code>xhigh</code> and <code>max</code>. On all three models the <a href="https://platform.claude.com/docs/en/build-with-claude/effort">default is <code>medium</code></a>. It is a signal and not a budget. A hard question still gets some thinking at <code>low</code>. Anthropic publishes <a href="https://platform.claude.com/docs/en/build-with-claude/thinking/examples/comparing-effort-levels">one measured example</a>, one prompt sent to Claude Opus 5.6 at each level:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Effort</th>
+<th>Output tokens</th>
+<th>Of which thinking</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>low</code></td>
+<td>468 to 495</td>
+<td>14 to 16</td>
+</tr>
+<tr>
+<td><code>medium</code></td>
+<td>540 to 569</td>
+<td>77 to 97</td>
+</tr>
+<tr>
+<td><code>high</code></td>
+<td>450 to 578</td>
+<td>19 to 116</td>
+</tr>
+<tr>
+<td><code>xhigh</code></td>
+<td>655 to 722</td>
+<td>234 to 275</td>
+</tr>
+<tr>
+<td><code>max</code></td>
+<td>3,352 to 6,835</td>
+<td>2,958 to 6,427</td>
+</tr>
+</tbody>
+</table></div>
+<p>Look at <code>high</code>. It overlaps with <code>medium</code>. The levels move an average and promise nothing for a single call. Your own tickets will give other numbers.</p>
+<h3>Worked example</h3>
+<p>Input from the mock's log line: <code>in=27 out=142 thinking=90</code>.</p>
+<figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>(27 x $2.00 + 142 x $10.00) / 1,000,000 = $0.001474</code></pre></figure>
+<p>The input is under 4% of that. Thinking is 61%. The same question at <code>low</code> effort gives <code>out=67</code> and <code>$0.000724</code>, about half.</p>
+<p>The worst case for one attempt with <code>max_tokens=4096</code> is 4,096 output tokens, which is <code>$0.041</code>, plus the input. That is what the limit is for. It caps the damage. It does not make answers short. If you want two sentences, write "Answer in two sentences" in <code>system</code>.</p>
+<h3>In production</h3>
+<ul>
+<li><strong>Set <code>max_tokens</code> well above the normal length.</strong> You pay only for tokens that were written. The docs confirm that a higher value has <a href="https://platform.claude.com/docs/en/api/rate-limits">no downside for the rate limit</a> either.</li>
+<li><strong>Lower the effort before you change the model</strong>, and test on your own tickets. A cheap answer that a person has to redo is the expensive one.</li>
+<li><strong>Log an unknown price as unknown.</strong> Zero would look like a free call in the monthly report.</li>
+<li><strong>The log line is an estimate.</strong> It counts a refusal at full price, although some are free. The invoice in the Claude Console is the truth.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>You want shorter answers and set `max_tokens=100`. What happens?</summary><div><p>The answers do not become shorter. They are cut off, and some are empty because thinking used the limit. Ask for the length in the instructions and keep the limit high.</p></div></details>
+<details><summary>A call returns `in=2000 out=300` on Sonnet 5.6. What did it cost, and which part dominates?</summary><div><p>(2,000 x 2 + 300 x 10) / 1,000,000 = $0.007. Input is $0.004 and output $0.003. With long prompts, the input can dominate, which leads to the next lesson.</p></div></details></section>
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. The API has no memory</h2>
+<h3>The idea</h3>
+<p>Each request stands alone. The API is <strong>stateless</strong>, a word you know from F1. A chat feels continuous only because your code sends the whole conversation again with every question.</p>
+<p><strong>Think of a doctor who keeps no files.</strong> You bring the complete folder to each visit. The folder grows, and reading it takes longer each time.</p>
+<h3>Step by step</h3>
+<ol>
+<li>Keep a list of messages for each conversation.</li>
+<li>For a new question, send the list plus the question.</li>
+<li>If the answer is finished, append the question and then the answer. Append <code>msg.content</code> as it is, with its thinking blocks.</li>
+<li>If the call failed, append nothing. The list still describes a conversation that really happened.</li>
+</ol>
+<p><strong>Only add to the list.</strong> On these models, a thinking block is <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking#what-a-thinking-block-is-tied-to">tied to everything that came before it</a>: the system prompt, the tools and all earlier messages. If you change any of it later, <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks#outcomes">Claude Sonnet 5.6 answers <code>400</code></a>: "The block is bound to a different conversation." Deleting the oldest messages to save money, a common trick in older tutorials, now has that effect.</p>
+<h3>Worked example</h3>
+<p>Three questions against the mock, with the history sent each time:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Input tokens</th>
+<th>Answer</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Order ord_0001 was charged twice. What should we check first?</td>
+<td>29</td>
+<td>First check whether...</td>
+</tr>
+<tr>
+<td>Which order did I ask about?</td>
+<td>178</td>
+<td>You asked about order ord_0001.</td>
+</tr>
+<tr>
+<td>Write one sentence that I can send to the customer.</td>
+<td>289</td>
+<td>We are checking the payment for order ord_0001...</td>
+</tr>
+</tbody>
+</table></div>
+<p>The third question is short, and it is billed for 289 input tokens. Send only the second question by itself and the answer is "I see no order number here."</p>
+<p>Now the growth. Suppose the first request has 100 input tokens and each turn adds 300:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Turns</th>
+<th>Input of the last request</th>
+<th>Input of all requests together</th>
+<th>Cost of the input on Sonnet 5.6</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10</td>
+<td>2,800</td>
+<td>14,500</td>
+<td>$0.029</td>
+</tr>
+<tr>
+<td>20</td>
+<td>5,800</td>
+<td>59,000</td>
+<td>$0.118</td>
+</tr>
+</tbody>
+</table></div>
+<p>Twice the turns, about four times the tokens. The total grows with the square of the number of turns.</p>
+<h3>Interactive: what each request carries</h3>
+<p>Choose what your code sends, then step through four questions.</p>
+<div class="lab" id="history-lab">
+  <div class="controls">
+    <label>Your code sends <select data-k="mode"><option value="all">The whole conversation</option><option value="new">Only the new question</option><option value="trim">Only the last turn and the question</option><option value="system">Everything, with a new system prompt in turn 3</option></select></label>
+  </div>
+  <div class="buttons"><button type="button" class="btn primary" data-do="next">Next question</button><button type="button" class="btn" data-do="back">Back</button><button type="button" class="btn" data-do="reset">Restart</button></div>
+  <p class="said" aria-live="polite"></p>
+  <div class="readers"><div><h4>In this request</h4><ul class="rows" data-v="sent"></ul></div><div><h4>Input tokens</h4><ul class="rows" data-v="tokens"></ul></div></div>
+</div>
+
+<h3>In production</h3>
+<ul>
+<li><strong>Store each conversation under the logged-in user.</strong> Take the user from the verified session and check that the conversation belongs to them. A conversation ID from the browser proves nothing. Otherwise you repeat the mistake from F2 with chat logs.</li>
+<li><strong>Save exactly what you sent and received</strong>, including thinking blocks. <code>msg.to_dict()["content"]</code> gives plain data for a JSON column.</li>
+<li><strong>Long conversations</strong> need a plan. Start a new conversation with a short summary, or use the API's own tools for <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions#trim-or-summarize-older-turns">trimming and summarising</a>. Prompt caching makes the repeated part much cheaper. Module I5 covers all of this.</li>
+<li><strong>The context window</strong> of the three course models is <a href="https://platform.claude.com/docs/en/about-claude/models/overview">1 million tokens</a>. Input, thinking and answer must fit into it together. A large window is no reason to send everything. You pay for each token, and irrelevant text can make the answer worse.</li>
+<li><strong>If you must delete personal data from a history, delete it.</strong> Privacy comes before keeping the thinking. Then remove the thinking blocks that come after the change.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>The second answer in a chat was refused. Your code had already appended the question. What goes wrong next?</summary><div><p>The list now ends with a question that has no answer, and the next question follows it. Claude sees both and may answer the refused one again. Append both parts only after a finished answer.</p></div></details>
+<details><summary>You deploy a new system prompt on Tuesday. What happens to chats that began on Monday?</summary><div><p>Their thinking blocks belong to the old prompt, so the next request can fail with <code>400</code>. Store the system prompt with the conversation and keep using it. New conversations get the new one.</p></div></details></section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. When the call fails</h2>
+<h3>The idea</h3>
+<p>Some failures pass by themselves and some never do. An overloaded server may work in a second. A misspelled model ID will be wrong all day. The SDK knows the difference and repeats only the first kind. You decide how long the user waits, and what they read at the end.</p>
+<p><strong>Think of phoning a busy office.</strong> An engaged tone means try again shortly. "This number does not exist" means stop dialling.</p>
+<h3>Step by step</h3>
+<p><a href="https://platform.claude.com/docs/en/api/errors#retries">By default</a> the SDK repeats a failed request twice, which makes three attempts. It waits between them, as long as the <code>retry-after</code> header says, or from 0.5 up to 8 seconds.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>What you catch</th>
+<th>Cause</th>
+<th>Repeated by the SDK?</th>
+<th>Tell the user</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>BadRequestError</code> (400)</td>
+<td>Your request is wrong</td>
+<td>No</td>
+<td>Our fault, a person will look</td>
+</tr>
+<tr>
+<td><code>AuthenticationError</code> (401), <code>PermissionDeniedError</code> (403)</td>
+<td>Credentials or rights</td>
+<td>No</td>
+<td>Our fault</td>
+</tr>
+<tr>
+<td><code>NotFoundError</code> (404)</td>
+<td>Wrong model ID</td>
+<td>No</td>
+<td>Our fault</td>
+</tr>
+<tr>
+<td><code>RateLimitError</code> (429)</td>
+<td>Too many requests or tokens</td>
+<td>Yes</td>
+<td>Try again in a minute</td>
+</tr>
+<tr>
+<td><code>InternalServerError</code> (every 5xx, including 529 overloaded)</td>
+<td>Problem on their side</td>
+<td>Yes</td>
+<td>Try again in a minute</td>
+</tr>
+<tr>
+<td><code>APITimeoutError</code>, <code>APIConnectionError</code></td>
+<td>No answer reached you</td>
+<td>Yes</td>
+<td>Try again in a minute</td>
+</tr>
+</tbody>
+</table></div>
+<p>One <code>429</code> is different. When your organisation has reached its <a href="https://platform.claude.com/docs/en/api/errors#error-codes">spend limit</a>, every request fails until somebody raises it. The SDK has its own class for this, <code>EnforcedSpendLimitReachedError</code>.</p>
+<p>Is it safe to repeat a <code>POST</code> here? In F1 you learned to repeat only safe requests. This one changes nothing in your systems. A repeat costs money and does no other harm. That changes in module I1, when an answer can trigger a refund. The call to Claude may be repeated. The refund may not, unless it has an idempotency key.</p>
+<h3>Worked example</h3>
+<p>Two overloaded replies, then a good one:</p>
+<figure class="code"><figcaption><span>Input: plan two failures</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python mock_claude.py next 529 529
+python first_call.py</code></pre></figure>
+<figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>claude request_id=req_mock_0010 model=claude-sonnet-5-6 stop=end_turn in=27 out=142 thinking=90 cost=$0.001474 seconds=1.3
+First check whether the payment provider shows two captured payments...</code></pre></figure>
+<p>Your code saw no error. Only <code>seconds=1.3</code> hints that something happened. With three failures in a row, the SDK gives up and raises <code>OverloadedError</code>.</p>
+<h3>In production</h3>
+<ul>
+<li><strong>The default timeout is <a href="https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python#timeouts">10 minutes</a> per attempt.</strong> With three attempts, a user can wait half an hour. This is the hanging request from the incident.</li>
+<li><strong>Do not make it too short either.</strong> Without streaming, nothing arrives until the whole answer is written. A timeout shorter than the longest answer you allow turns good answers into failures, three times in a row. We use 120 seconds for 4,096 tokens. The SDK's own check assumes about 128,000 tokens per hour, which gives 115 seconds.</li>
+<li><strong>Timeouts may cost money.</strong> The docs that I checked do not say whether an answer is billed when you stopped waiting for it. Plan as if it is.</li>
+<li><strong><code>retry-after</code> wins.</strong> The SDK waits as long as the server asks, even if that is longer than your timeout. If you need a hard limit for the whole call, set it around the call.</li>
+<li><strong>Do not build your own retry loop on top.</strong> Three attempts inside your three attempts make nine.</li>
+<li><strong>Log the request ID of failures too.</strong> It is what Anthropic's support asks for.</li>
+</ul>
+<h3>Check yourself</h3>
+<details><summary>A user waits 6 minutes and then sees &quot;busy&quot;. The timeout is 120 seconds. How is that possible?</summary><div><p>Three attempts of 120 seconds each, plus the pauses. The timeout applies to one attempt. For a person at a screen, use fewer retries, a smaller limit or streaming (module F5).</p></div></details>
+<details><summary>Your key was revoked and every call returns 401. Should you raise `max_retries`?</summary><div><p>No. The SDK does not repeat a 401, and it would not help. Fix the credential. An alert on 401 is useful, because it affects every user at once.</p></div></details></section>
+<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<p>This is the complete lab solution. Read it once for the reasons, then close it before you start the lab. <code>first_call.py</code> extends the file of the same name from the course archive, and <code>ask()</code> still works as before. <code>chat.py</code> and the mock are new.</p>
+<h3>Settings</h3>
+<figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span>
+<span class="n">MODEL</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"CLAUDE_MODEL"</span><span class="p">,</span> <span class="s2">"claude-sonnet-5-6"</span><span class="p">)</span>
+<span class="n">MAX_TOKENS</span> <span class="o">=</span> <span class="mi">4096</span>  <span class="c1"># thinking and answer share this</span>
+<span class="n">SYSTEM</span> <span class="o">=</span> <span class="s2">"You are a support analyst. Answer in two sentences."</span>
+
+<span class="c1"># The SDK takes the key and the address from the environment. load_dotenv() puts the key there from the file .env,</span>
+<span class="c1"># in this folder or in one above it. A value that is already set in the terminal wins.</span>
+<span class="n">load_dotenv</span><span class="p">()</span>
+<span class="n">client</span> <span class="o">=</span> <span class="n">Anthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">120</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong>One client</strong> for the whole program. It keeps connections open and holds the timeout in one place.</li>
+<li><strong>No key and no address in the code.</strong> The lab sets <code>ANTHROPIC_BASE_URL</code> to the mock. Without that variable, the same file calls the real API.</li>
+<li><strong><code>load_dotenv()</code></strong> reads the file <code>.env</code>, in the folder of the program or in one above it. It never replaces a variable that is already set. So the fake key of the lab wins over the real one in the file.</li>
+<li><strong>The model comes from the environment</strong> as well, which lets you compare models without a code change.</li>
+</ul>
+<h3>Cost</h3>
+<figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="c1"># Dollars per million tokens (input, output), checked on 26 December 2026.</span>
+<span class="n">PRICES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"claude-sonnet-5-6"</span><span class="p">:</span> <span class="p">(</span><span class="mf">2.00</span><span class="p">,</span> <span class="mf">10.00</span><span class="p">),</span>
+          <span class="s2">"claude-opus-5-6"</span><span class="p">:</span> <span class="p">(</span><span class="mf">4.00</span><span class="p">,</span> <span class="mf">20.00</span><span class="p">),</span>
+          <span class="s2">"claude-haiku-5-5"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.10</span><span class="p">,</span> <span class="mf">0.50</span><span class="p">)}</span>
+<span class="n">LONG_HAIKU</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.50</span><span class="p">,</span> <span class="mf">2.50</span><span class="p">)</span>  <span class="c1"># prompts over 100,000 tokens</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">price</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">input_tokens</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">output_tokens</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Dollars, or None if we do not know the price. Never guess zero."""</span>
+    <span class="k">if</span> <span class="n">model</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">PRICES</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">per_input</span><span class="p">,</span> <span class="n">per_output</span> <span class="o">=</span> <span class="n">PRICES</span><span class="p">[</span><span class="n">model</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">model</span> <span class="o">==</span> <span class="s2">"claude-haiku-5-5"</span> <span class="ow">and</span> <span class="n">input_tokens</span> <span class="o">&gt;</span> <span class="mi">100_000</span><span class="p">:</span>
+        <span class="n">per_input</span><span class="p">,</span> <span class="n">per_output</span> <span class="o">=</span> <span class="n">LONG_HAIKU</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">input_tokens</span> <span class="o">*</span> <span class="n">per_input</span> <span class="o">+</span> <span class="n">output_tokens</span> <span class="o">*</span> <span class="n">per_output</span><span class="p">)</span> <span class="o">/</span> <span class="mi">1_000_000</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">cost</span><span class="p">(</span><span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">usage</span><span class="p">:</span> <span class="n">Usage</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">usage</span><span class="o">.</span><span class="n">cache_creation_input_tokens</span> <span class="ow">or</span> <span class="n">usage</span><span class="o">.</span><span class="n">cache_read_input_tokens</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># cached tokens have prices of their own, and this course adds them later</span>
+    <span class="k">return</span> <span class="n">price</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">usage</span><span class="o">.</span><span class="n">input_tokens</span><span class="p">,</span> <span class="n">usage</span><span class="o">.</span><span class="n">output_tokens</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong><code>None</code> for an unknown model.</strong> Remove that check and a new model raises a <code>KeyError</code>, after you have already paid for the answer.</li>
+<li><strong>Haiku has two prices.</strong> Forget the second one and long prompts look five times cheaper than they are.</li>
+<li><strong>Cached tokens</strong> are reported in fields of their own. This code refuses to guess at their price. Module I5 adds it.</li>
+<li><strong><code>float</code> is fine for a log line.</strong> For invoices, use whole cents or <code>Decimal</code>.</li>
+</ul>
+<h3>Is it finished?</h3>
+<figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">ClaudeStopped</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The API answered with 200, but this answer must not be used."""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">message</span><span class="p">:</span> <span class="n">Message</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2"> (request_id=</span><span class="si">{</span><span class="n">message</span><span class="o">.</span><span class="n">_request_id</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reason</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">message</span> <span class="o">=</span> <span class="n">reason</span><span class="p">,</span> <span class="n">message</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Truncated</span><span class="p">(</span><span class="n">ClaudeStopped</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The answer is cut off."""</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Refused</span><span class="p">(</span><span class="n">ClaudeStopped</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Claude declined to answer."""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">text_of</span><span class="p">(</span><span class="n">msg</span><span class="p">:</span> <span class="n">Message</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">msg</span><span class="o">.</span><span class="n">content</span> <span class="k">if</span> <span class="n">block</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"text"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">finished</span><span class="p">(</span><span class="n">msg</span><span class="p">:</span> <span class="n">Message</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the message only if it is complete. Everything unknown is an error."""</span>
+    <span class="n">reason</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">stop_reason</span>
+    <span class="k">if</span> <span class="n">reason</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"max_tokens"</span><span class="p">,</span> <span class="s2">"model_context_window_exceeded"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">Truncated</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="n">msg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">reason</span> <span class="o">==</span> <span class="s2">"refusal"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">Refused</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="n">msg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">reason</span> <span class="o">!=</span> <span class="s2">"end_turn"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ClaudeStopped</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">reason</span><span class="p">),</span> <span class="n">msg</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">text_of</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">ClaudeStopped</span><span class="p">(</span><span class="s2">"empty answer"</span><span class="p">,</span> <span class="n">msg</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">msg</span></code></pre></figure>
+<ul>
+<li><strong>Three classes</strong>, because callers react in three ways. A cut-off answer can be repeated with more room, a refusal needs a person, and the rest is a bug or a surprise.</li>
+<li><strong>The error carries the message.</strong> The challenge uses that to add up the money spent on cut-off answers.</li>
+<li><strong><code>if reason != "end_turn"</code></strong> catches every value that exists now or is added later. Turn it around into a list of bad values, and a new one slips through.</li>
+</ul>
+<h3>The call</h3>
+<figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">call_claude</span><span class="p">(</span><span class="n">messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MessageParam</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">system</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">SYSTEM</span><span class="p">,</span>
+                <span class="n">max_tokens</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_TOKENS</span><span class="p">,</span> <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"medium"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span>
+            <span class="n">model</span><span class="o">=</span><span class="n">MODEL</span><span class="p">,</span>
+            <span class="n">max_tokens</span><span class="o">=</span><span class="n">max_tokens</span><span class="p">,</span>
+            <span class="n">system</span><span class="o">=</span><span class="n">system</span><span class="p">,</span>
+            <span class="n">messages</span><span class="o">=</span><span class="n">messages</span><span class="p">,</span>
+            <span class="n">output_config</span><span class="o">=</span><span class="p">{</span><span class="s2">"effort"</span><span class="p">:</span> <span class="n">effort</span><span class="p">},</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">Message</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIConnectionError</span><span class="p">(</span>
+                <span class="n">message</span><span class="o">=</span><span class="s2">"the reply was not JSON from the API"</span><span class="p">,</span> <span class="n">request</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+        <span class="n">log</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"claude failed error=</span><span class="si">%s</span><span class="s2"> status=</span><span class="si">%s</span><span class="s2"> request_id=</span><span class="si">%s</span><span class="s2"> seconds=</span><span class="si">%.1f</span><span class="s2">"</span><span class="p">,</span> <span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+                  <span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="s2">"status_code"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">e</span><span class="p">,</span> <span class="s2">"request_id"</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">)</span>
+        <span class="k">raise</span>
+    <span class="n">record</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">)</span>  <span class="c1"># before the check: a cut-off answer costs money too</span>
+    <span class="k">return</span> <span class="n">finished</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="n">msg</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">usage</span><span class="p">,</span> <span class="n">dollars</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">usage</span><span class="p">,</span> <span class="n">cost</span><span class="p">(</span><span class="n">MODEL</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">usage</span><span class="p">)</span>
+    <span class="n">details</span> <span class="o">=</span> <span class="n">usage</span><span class="o">.</span><span class="n">output_tokens_details</span>
+    <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"claude request_id=</span><span class="si">%s</span><span class="s2"> model=</span><span class="si">%s</span><span class="s2"> stop=</span><span class="si">%s</span><span class="s2"> in=</span><span class="si">%d</span><span class="s2"> out=</span><span class="si">%d</span><span class="s2"> thinking=</span><span class="si">%d</span><span class="s2"> cost=</span><span class="si">%s</span><span class="s2"> seconds=</span><span class="si">%.1f</span><span class="s2">"</span><span class="p">,</span>
+             <span class="n">msg</span><span class="o">.</span><span class="n">_request_id</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">stop_reason</span><span class="p">,</span> <span class="n">usage</span><span class="o">.</span><span class="n">input_tokens</span><span class="p">,</span> <span class="n">usage</span><span class="o">.</span><span class="n">output_tokens</span><span class="p">,</span>
+             <span class="n">details</span><span class="o">.</span><span class="n">thinking_tokens</span> <span class="k">if</span> <span class="n">details</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
+             <span class="s2">"unknown"</span> <span class="k">if</span> <span class="n">dollars</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"$</span><span class="si">{</span><span class="n">dollars</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">seconds</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">ask</span><span class="p">(</span><span class="n">question</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">text_of</span><span class="p">(</span><span class="n">call_claude</span><span class="p">([{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">question</span><span class="p">}],</span> <span class="o">**</span><span class="n">options</span><span class="p">))</span></code></pre></figure>
+<ul>
+<li><strong><code>record</code> comes before <code>finished</code>.</strong> The course's original file raised its error first. The cut-off answers cost money and left no trace.</li>
+<li><strong>The <code>isinstance</code> check</strong> looks odd. If a company proxy answers <code>200</code> with a web page, the SDK hands you a plain string. Without the check, the next line fails with a confusing <code>AttributeError</code>.</li>
+<li><strong>The log holds numbers and IDs, never the text.</strong> Tickets contain names, addresses and sometimes card numbers.</li>
+<li><strong><code>raise</code></strong> without an argument passes the original error on. The caller still sees its type.</li>
+</ul>
+<h3>Words for the customer</h3>
+<figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">explain</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A sentence for the customer. The details stay in the log."""</span>
+    <span class="k">match</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">case</span> <span class="n">Truncated</span><span class="p">():</span>
+            <span class="k">return</span> <span class="s2">"The answer was cut off, so we are not showing it."</span>
+        <span class="k">case</span> <span class="n">Refused</span><span class="p">():</span>
+            <span class="k">return</span> <span class="s2">"The assistant cannot help with this request. A person will look at it."</span>
+        <span class="k">case</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">EnforcedSpendLimitReachedError</span><span class="p">():</span>
+            <span class="k">return</span> <span class="s2">"Something is wrong on our side. A person will look at it."</span>
+        <span class="k">case</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">RateLimitError</span><span class="p">()</span> <span class="o">|</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">InternalServerError</span><span class="p">()</span> <span class="o">|</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIConnectionError</span><span class="p">():</span>
+            <span class="k">return</span> <span class="s2">"The assistant is busy. Please try again in a minute."</span>
+        <span class="k">case</span><span class="w"> </span><span class="k">_</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"Something is wrong on our side. A person will look at it."</span></code></pre></figure>
+<ul>
+<li><strong>The order matters.</strong> <code>EnforcedSpendLimitReachedError</code> is a kind of <code>RateLimitError</code>. Below it, the first case would never be reached.</li>
+<li><strong><code>InternalServerError</code></strong> covers every 5xx, and <code>APIConnectionError</code> includes timeouts.</li>
+<li><strong>The last case</strong> covers everything we did not think of, without showing details to the outside.</li>
+</ul>
+<h3>The conversation</h3>
+<figure class="code"><figcaption><span>solution/chat.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Chat</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">system</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">SYSTEM</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">system</span> <span class="o">=</span> <span class="n">system</span>  <span class="c1"># fixed for the whole conversation</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MessageParam</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+        <span class="n">question</span><span class="p">:</span> <span class="n">MessageParam</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">text</span><span class="p">}</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="n">call_claude</span><span class="p">([</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">messages</span><span class="p">,</span> <span class="n">question</span><span class="p">],</span> <span class="n">system</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">system</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
+        <span class="c1"># Only a finished turn enters the history, and it enters unchanged.</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">messages</span> <span class="o">+=</span> <span class="p">[</span><span class="n">question</span><span class="p">,</span> <span class="p">{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">msg</span><span class="o">.</span><span class="n">content</span><span class="p">}]</span>
+        <span class="k">return</span> <span class="n">text_of</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></code></pre></figure>
+<ul>
+<li><strong><code>[*self.messages, question]</code></strong> builds a new list. If the call fails, <code>self.messages</code> is untouched.</li>
+<li><strong><code>msg.content</code> goes back unchanged.</strong> Send only the text and Claude loses its earlier reasoning.</li>
+<li><strong>Real services</strong> keep this list in a database. This class lives in memory and ends with the program.</li>
+</ul>
+<h3>The mock</h3>
+<p><code>mock_claude.py</code> is supplied. You do not need to write it, and the <a href="#lab">solutions</a> show it in full. It checks the rules that matter here: credentials, model names, old parameters, prefill and edited histories. It also plays planned failures.</p></section>
+<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
+<h3>Reading the text before the stop reason</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">answer</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">msg</span><span class="o">.</span><span class="n">content</span> <span class="k">if</span> <span class="n">b</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"text"</span><span class="p">)</span>
+<span class="n">save</span><span class="p">(</span><span class="n">ticket</span><span class="p">,</span> <span class="n">answer</span><span class="p">)</span></code></pre></figure>
+<p>A response that was cut off has text too. This saves half an answer as if it were whole.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">answer</span> <span class="o">=</span> <span class="n">text_of</span><span class="p">(</span><span class="n">finished</span><span class="p">(</span><span class="n">msg</span><span class="p">))</span>  <span class="c1"># raises unless the answer is complete</span>
+<span class="n">save</span><span class="p">(</span><span class="n">ticket</span><span class="p">,</span> <span class="n">answer</span><span class="p">)</span></code></pre></figure>
+<h3>Using <code>max_tokens</code> to get short answers</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">MODEL</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">80</span><span class="p">,</span> <span class="n">messages</span><span class="o">=</span><span class="n">messages</span><span class="p">)</span></code></pre></figure>
+<p>Claude does not plan its answer around the limit. Thinking may use all of it.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">client</span><span class="o">.</span><span class="n">messages</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">MODEL</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">4096</span><span class="p">,</span> <span class="n">messages</span><span class="o">=</span><span class="n">messages</span><span class="p">,</span>
+                       <span class="n">system</span><span class="o">=</span><span class="s2">"Answer in two sentences."</span><span class="p">)</span></code></pre></figure>
+<h3>Logging after the check</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">msg</span><span class="o">.</span><span class="n">stop_reason</span> <span class="o">!=</span> <span class="s2">"end_turn"</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">msg</span><span class="o">.</span><span class="n">stop_reason</span><span class="p">)</span>
+<span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"tokens=</span><span class="si">%d</span><span class="s2">"</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">usage</span><span class="o">.</span><span class="n">output_tokens</span><span class="p">)</span></code></pre></figure>
+<p>The failures are the calls you need to find, and they are the ones missing from the log.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">record</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">seconds</span><span class="p">)</span>
+<span class="k">return</span> <span class="n">finished</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></code></pre></figure>
+<h3>Rebuilding the system prompt on every turn</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">system</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"You are a support analyst. The time is </span><span class="si">{</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="si">}</span><span class="s2">."</span></code></pre></figure>
+<p>In a chat, this changes what came before every thinking block. The second request can fail with <code>400</code>. It also makes prompt caching useless.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">question</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Time: </span><span class="si">{</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="si">:</span><span class="s2">%H:%M</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>  <span class="c1"># goes into the new message</span></code></pre></figure>
+<h3>Catching everything and trying again</h3>
+<figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">ask</span><span class="p">(</span><span class="n">question</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
+        <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></code></pre></figure>
+<p>A wrong model ID loops forever. A cut-off answer is paid for again each second. The SDK already repeats what is worth repeating.</p>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">try</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">ask</span><span class="p">(</span><span class="n">question</span><span class="p">)</span>
+<span class="k">except</span> <span class="p">(</span><span class="n">ClaudeStopped</span><span class="p">,</span> <span class="n">anthropic</span><span class="o">.</span><span class="n">APIError</span><span class="p">)</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">explain</span><span class="p">(</span><span class="n">e</span><span class="p">)</span></code></pre></figure>
+<h3>Expecting an API error for missing credentials</h3>
+<p>Without any credentials, the SDK sends nothing and raises a <code>TypeError</code>: "Could not resolve authentication method." <code>except anthropic.APIError</code> does not catch it. Make one free request when your service starts, such as <code>client.models.list()</code>. Then a missing key stops the deployment and not the first customer.</p></section>
+<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview preparation</h2>
+<p>Say each answer aloud in about 60 seconds before you open it.</p>
+<div class="qa"><h3>1. The Claude API is stateless. What does that mean for your code?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The API keeps nothing between requests. If the second question refers to the first, I have to send the first question and its answer again. So my application owns the conversation. I store the messages for each conversation, send all of them plus the new question, and append the answer only when it is finished. I store the content blocks exactly as they came, including thinking blocks. I also tie each conversation to the logged-in user, because the history is customer data.</p><h4>Likely follow-up</h4><p><strong>Where would you keep the history?</strong> In a database, keyed by conversation and user, with the user taken from the verified session. Memory in one process is lost at a restart and is not shared between servers.</p><h4>A weak answer</h4><p>&quot;I open a session and Claude remembers the user.&quot;</p><p>There is no session in the Messages API by default. Code written on that belief forgets everything after the first answer.</p></div></details></div>
+<div class="qa"><h3>2. Why is a response that stopped at max_tokens dangerous?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It arrives with status 200 and can contain text that reads well, but the end is missing. The missing part may be the exception that changes the meaning, such as &#x27;do not do this if the parcel was returned&#x27;. If the output is JSON, it may not parse, or a repair tool may hide the gap. So I check stop_reason before I read the text, raise an error unless it is end_turn, and log the tokens. Then I raise the limit or lower the effort and ask again. I never show or parse the partial result.</p><h4>Likely follow-up</h4><p><strong>Why might such a response contain no text at all?</strong> Thinking counts toward the same limit. If it uses everything, the answer never starts.</p><h4>A weak answer</h4><p>&quot;It is not a problem, the user can ask Claude to continue.&quot;</p><p>The user does not know that anything is missing, and a program that reads the output cannot ask.</p></div></details></div>
+<div class="qa"><h3>3. What is in a Messages API response, and how do you read the answer?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The content field is a list of blocks. A block can be text, thinking or a tool call, and I select by type and join the text blocks. I do not take the first one, because it may be a thinking block. Besides content, I read stop_reason to see whether the answer is finished, and usage for input and output tokens. The SDK also gives me the request ID from the response header. I log the ID, stop reason and tokens for every call, without the text.</p><h4>Likely follow-up</h4><p><strong>The thinking block is empty. Is that an error?</strong> No. By default, current models return the block without readable text. The tokens are still billed as output. I keep the block and send it back unchanged in a conversation.</p><h4>A weak answer</h4><p>&quot;I take response.content[0].text.&quot;</p><p>It works in simple tests and fails with an AttributeError as soon as a question makes Claude think.</p></div></details></div>
+<div class="qa"><h3>4. What happens to cost as a chat gets longer, and what can you do?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Each turn resends the whole history, so the input of a single request grows steadily and the total grows with the square of the number of turns. Twice as many turns cost about four times the input. The first remedy is prompt caching, because the repeated start is identical and cache reads are much cheaper. The second is to keep large things, such as tool results, small before they enter the history. For very long chats I use the API&#x27;s own compaction, or start a new conversation from a summary. I would not cut old messages myself.</p><h4>Likely follow-up</h4><p><strong>Why not simply drop the oldest messages?</strong> On current models, thinking blocks are tied to everything before them. Editing the history can give a 400. It also breaks the cache, and Claude may lose a fact that still matters.</p><h4>A weak answer</h4><p>&quot;The context window is a million tokens, so it does not matter.&quot;</p><p>It fits, but you pay for every token on every turn, and irrelevant text can make answers worse.</p></div></details></div>
+<div class="qa"><h3>5. How do you choose max_tokens and effort?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>They do different jobs. Effort influences how much Claude thinks and works, and I start with the default, medium, and test low on real tickets for simple tasks. max_tokens is a hard stop that Claude does not plan around. I set it well above the longest normal response, including thinking, because I pay only for tokens that are written. It protects me from a runaway answer. For short answers I write the length into the instructions. Then I watch how often calls stop at max_tokens, and that rate should be close to zero.</p><h4>Likely follow-up</h4><p><strong>What did temperature do, and why do you not mention it?</strong> It controlled how strongly the model favoured the likeliest token. A low value made answers more alike, without a guarantee. Recent Claude models reject values other than the default, so I use instructions, a schema and effort.</p><h4>A weak answer</h4><p>&quot;I set max_tokens low to save money.&quot;</p><p>Cut-off answers are paid for and then thrown away, so this usually costs more.</p></div></details></div>
+<div class="qa"><h3>6. Which failures of a Claude call do you retry?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I leave most of it to the SDK. It repeats connection errors, timeouts, 408, 409, 429 and 5xx, twice by default, and obeys retry-after. It does not repeat 400, 401, 403 or 404, because the same request will fail again. I do not add a second loop, since the attempts multiply. A finished 200 with a bad stop reason is a different matter. After max_tokens I may ask once more with a higher limit and a budget. After a refusal I do not repeat the same request. I set the timeout myself, because ten minutes times three is too long for a user.</p><h4>Likely follow-up</h4><p><strong>Is it safe to repeat this POST?</strong> Yes, because generating text changes nothing in my systems. It can cost money twice. If the answer leads to an action such as a refund, that action needs its own idempotency key.</p><h4>A weak answer</h4><p>&quot;I wrap everything in a retry with exponential backoff.&quot;</p><p>It repeats requests that can never work and hides bugs behind a delay.</p></div></details></div>
+<div class="qa"><h3>7. Users report that the assistant sometimes shows an empty answer. How do you investigate?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I take the request IDs of a few cases and look at their log lines: stop reason, output tokens and thinking tokens. My first guess is stop_reason max_tokens with thinking equal to the limit. That means a hard question used all of it. My second is a refusal, which is a normal 200. My third is end_turn without text. If the logs lack these fields, I add them first. Then I fix the cause, for example a higher limit, and make the code raise an error for all three, so that an empty answer can never reach the screen again. A test with a small limit keeps it that way.</p><h4>Likely follow-up</h4><p><strong>Why did testing not find it?</strong> The test questions were easy, and easy questions need little thinking. I would add hard tickets and a mock that returns each stop reason on purpose.</p><h4>A weak answer</h4><p>&quot;The model is unreliable, so I would retry until there is text.&quot;</p><p>With the same limit, the same question fails again, and each try is paid for.</p></div></details></div>
+<div class="qa"><h3>8. The monthly Claude bill doubled, but the number of tickets did not. What do you check?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I group the call log by feature and compare the months: calls per ticket, input tokens, output tokens, thinking tokens and model. Each cause leaves its own trace. More calls per ticket points to retries, often a timeout that is too short. Growing input points to longer chats or a larger prompt. More thinking points to a changed effort or model. I also look at the share of calls that did not end with end_turn, because they are paid for and useless. I check the log against the usage page in the Console, since my cost line is only an estimate. Then I fix the largest item and set an alert on cost per ticket.</p><h4>Likely follow-up</h4><p><strong>What if you find that nothing was logged?</strong> Then the Console&#x27;s usage page gives totals by model and day, which may show when it started. I would add one shared function for all calls with one log line each, before I optimise anything.</p><h4>A weak answer</h4><p>&quot;I would switch to a cheaper model.&quot;</p><p>That changes the quality for everyone without finding the cause, and the waste continues at a lower price.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<p>Ten questions. Choose an answer to see the explanation.</p>
+<fieldset class="q" data-right="2"><legend>1. A response has status <code>200</code>, some text, and <code>stop_reason: "max_tokens"</code>. What do you do with the text?</legend><label><input type="radio" name="q1" value="0"> <span>Show it, because the status is 200</span></label><label><input type="radio" name="q1" value="1"> <span>Add three dots and show it</span></label><label><input type="radio" name="q1" value="2"> <span>Discard it</span></label><label><input type="radio" name="q1" value="3"> <span>Show it if it ends with a full stop</span></label><p class="why" hidden aria-live="polite"><strong></strong> The answer is cut off. Even a full stop at the end does not prove that the next sentence was unimportant.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>2. How do you get the answer text from <code>msg.content</code>?</legend><label><input type="radio" name="q2" value="0"> <span><code>msg.content[0].text</code></span></label><label><input type="radio" name="q2" value="1"> <span>Join the blocks whose type is <code>text</code></span></label><label><input type="radio" name="q2" value="2"> <span><code>msg.content[-1]</code></span></label><label><input type="radio" name="q2" value="3"> <span><code>str(msg.content)</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> The list may start with a thinking block. Selecting by type works in every case.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>3. <code>max_tokens</code> is 50, and Claude uses 50 tokens for thinking. What do you get?</legend><label><input type="radio" name="q3" value="0"> <span>An answer of 50 tokens</span></label><label><input type="radio" name="q3" value="1"> <span>A <code>400</code></span></label><label><input type="radio" name="q3" value="2"> <span>No text, and a bill for 50 output tokens</span></label><label><input type="radio" name="q3" value="3"> <span>No text and no bill</span></label><p class="why" hidden aria-live="polite"><strong></strong> Thinking and answer share the limit, and thinking is billed as output.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>4. A call on Claude Sonnet 5.6 uses 1,000 input and 200 output tokens. The prices are $2 and $10 per million. What does it cost?</legend><label><input type="radio" name="q4" value="0"> <span>$0.004</span></label><label><input type="radio" name="q4" value="1"> <span>$0.0024</span></label><label><input type="radio" name="q4" value="2"> <span>$0.012</span></label><label><input type="radio" name="q4" value="3"> <span>$0.04</span></label><p class="why" hidden aria-live="polite"><strong></strong> (1,000 x 2 + 200 x 10) / 1,000,000 = $0.004. Input and output contribute the same amount here.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>5. In the second turn of a chat you send only the new question. What happens?</legend><label><input type="radio" name="q5" value="0"> <span>The API finds the earlier turn by your key</span></label><label><input type="radio" name="q5" value="1"> <span>Claude answers without knowing the first turn</span></label><label><input type="radio" name="q5" value="2"> <span>You get a <code>400</code></span></label><label><input type="radio" name="q5" value="3"> <span>You get a <code>409</code></span></label><p class="why" hidden aria-live="polite"><strong></strong> The request is valid, so there is no error. Claude knows only what is in the request.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>6. Why does this module append <code>msg.content</code> and not only its text to the history?</legend><label><input type="radio" name="q6" value="0"> <span>It is shorter</span></label><label><input type="radio" name="q6" value="1"> <span>The API accepts only lists</span></label><label><input type="radio" name="q6" value="2"> <span>It saves input tokens</span></label><label><input type="radio" name="q6" value="3"> <span>It keeps the thinking blocks as they came</span></label><p class="why" hidden aria-live="polite"><strong></strong> Claude can build on its earlier reasoning only if you send the blocks back unchanged.</p></fieldset>
+<fieldset class="q" data-right="0"><legend>7. You delete the oldest two messages from a long chat on Claude Sonnet 5.6. What is the likely result?</legend><label><input type="radio" name="q7" value="0"> <span>A <code>400</code>, because later thinking blocks belong to the full history</span></label><label><input type="radio" name="q7" value="1"> <span>A cheaper call with the same quality</span></label><label><input type="radio" name="q7" value="2"> <span>A <code>404</code></span></label><label><input type="radio" name="q7" value="3"> <span>The API restores them</span></label><p class="why" hidden aria-live="polite"><strong></strong> A thinking block is tied to everything before it. Start a new conversation from a summary, or use the API's own trimming.</p></fieldset>
+<fieldset class="q" data-right="2"><legend>8. The timeout is 120 seconds and <code>max_retries</code> is 2. How long can one call take?</legend><label><input type="radio" name="q8" value="0"> <span>120 seconds</span></label><label><input type="radio" name="q8" value="1"> <span>240 seconds</span></label><label><input type="radio" name="q8" value="2"> <span>A little over 360 seconds</span></label><label><input type="radio" name="q8" value="3"> <span>10 minutes</span></label><p class="why" hidden aria-live="polite"><strong></strong> Two retries mean three attempts of up to 120 seconds, plus the pauses between them. A long <code>retry-after</code> can add more.</p></fieldset>
+<fieldset class="q" data-right="3"><legend>9. Which error does the SDK repeat by itself?</legend><label><input type="radio" name="q9" value="0"> <span><code>400</code> invalid request</span></label><label><input type="radio" name="q9" value="1"> <span><code>401</code> bad credentials</span></label><label><input type="radio" name="q9" value="2"> <span><code>404</code> unknown model</span></label><label><input type="radio" name="q9" value="3"> <span><code>529</code> overloaded</span></label><p class="why" hidden aria-live="polite"><strong></strong> Overload passes. The other three fail in the same way until somebody changes the request or the credentials.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>10. Why write the log line before you check <code>stop_reason</code>?</legend><label><input type="radio" name="q10" value="0"> <span>Logging is faster than checking</span></label><label><input type="radio" name="q10" value="1"> <span>Otherwise the calls that failed the check are missing from the log</span></label><label><input type="radio" name="q10" value="2"> <span>The SDK requires it</span></label><label><input type="radio" name="q10" value="3"> <span>The request ID expires</span></label><p class="why" hidden aria-live="polite"><strong></strong> Cut-off and refused answers are the ones you need to find later, and they can cost money too.</p></fieldset>
+<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
+<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
+<h3>Key rules</h3>
+<ol>
+<li>A response is a list of blocks. Select them by <code>type</code>.</li>
+<li><code>200</code> means the request worked. <code>stop_reason</code> says whether the answer is finished.</li>
+<li>Accept <code>end_turn</code> with text. Everything else is an error, including values you do not know.</li>
+<li>Thinking is billed as output and uses the same <code>max_tokens</code> as the answer.</li>
+<li><code>max_tokens</code> limits the damage. Instructions set the length.</li>
+<li>Log request ID, stop reason, tokens and cost before you check. Never log the text.</li>
+<li>The API forgets. Send the whole conversation, and only ever add to it.</li>
+<li>Input adds up with the square of the number of turns.</li>
+<li>Longest wait = timeout x attempts + pauses.</li>
+<li>The SDK repeats passing failures. Fix the others.</li>
+</ol>
+<h3>Decision table</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Do this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>max_tokens</code>, with or without text</td>
+<td>Discard it. Raise the limit, or lower the effort if the task is easy</td>
+</tr>
+<tr>
+<td><code>refusal</code></td>
+<td>Clear message and a person, or a fallback model. No loop</td>
+</tr>
+<tr>
+<td>Empty text with <code>end_turn</code></td>
+<td>Error. Look at the messages you sent</td>
+</tr>
+<tr>
+<td><code>429</code> or 5xx after three attempts</td>
+<td>"Try again in a minute". Alert if it lasts</td>
+</tr>
+<tr>
+<td><code>429</code> with a reached spend limit</td>
+<td>Alert at once. Waiting does not help</td>
+</tr>
+<tr>
+<td><code>400</code></td>
+<td>Read the message. It is a bug in the request</td>
+</tr>
+<tr>
+<td>Answers are good but expensive</td>
+<td>Try a lower effort on real tickets</td>
+</tr>
+<tr>
+<td>Chat becomes long</td>
+<td>New conversation from a summary, or the API's own trimming</td>
+</tr>
+<tr>
+<td>Users wait too long for the first word</td>
+<td>Streaming (module F5)</td>
+</tr>
+</tbody>
+</table></div></section></article></div>
+<section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
+<div><h2 id="lab-h">The F3 lab is on GitHub</h2>
+<p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call/F3_code">Open the F3 lab</a></p>
+<p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call/F3_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 1 - Fundamental/F3- Your First Claude Call/F3_code</a></p></div>
+<div><h3>You build it in 7 steps</h3><ol><li>Set up</li><li>Make the first call</li><li>Stop unfinished answers</li><li>Log every call</li><li>Remember the conversation</li><li>Survive failures</li><li>Optional: call the real API</li></ol></div>
+<div><h3>Then you break it</h3><ul><li>Take the first block</li><li>A timeout that is too short</li><li>Save money by forgetting</li></ul><h3>And solve a challenge</h3><p>A cut-off answer can be repeated with more room. Without a limit, that loop can become expensive. Build a version with a budget.</p></div>
+</div></section>
+<nav class="near container" aria-label="Other modules"><a href="f2.html"><span>Previous</span><b>F2. Authentication</b></a><a href="f4.html"><span>Next</span><b>F4. Structured output</b></a></nav>
+</main>
+<footer class="foot container"><a class="wordmark" href="index.html"><span>ResolveDesk</span><span class="thin">Claude course</span></a>
+<p>All shops, people, orders and incidents in the lessons are invented.</p>
+<nav aria-label="Footer"><a href="index.html#level-1">Level 1</a><a href="index.html#level-2">Level 2</a><a href="index.html#level-3">Level 3</a><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise">Repository</a></nav></footer>
+<script src="assets/site.js"></script>
+<script>
+
+// --- diagram: limit
+(() => {
+  const lab = $("#limit-lab"), THINK = { low: 15, medium: 90, high: 110, xhigh: 250, max: 3000 }, ANSWER = 52;
+  const check = $("[data-do=check]", lab);
+  function draw() {
+    const [effort, l] = $$("select", lab).map(s => s.value), limit = Number(l), need = THINK[effort] + ANSWER;
+    const think = Math.min(THINK[effort], limit), text = Math.min(ANSWER, limit - think), cut = need > limit, on = check.getAttribute("aria-pressed") === "true";
+    const span = Math.max(need, Math.min(limit, need * 1.25)), x = n => 10 + n / span * 340, w = n => Math.max(n / span * 340, n ? 2 : 0);
+    const bar = (y, a, n, color) => `<rect x="${x(a)}" y="${y}" width="${w(n)}" height="26" style="fill:var(--color-${color})"/>`;
+    const shown = limit <= span;
+    $("svg", lab).innerHTML = `<text x="10" y="18">Claude would need ${need}</text>${bar(26, 0, THINK[effort], "rule-2")}${bar(26, THINK[effort], ANSWER, "good")}`
+      + `<text x="10" y="76">You get ${think + text}</text>${bar(84, 0, think, "rule-2")}${bar(84, think, text, "good")}`
+      + (shown ? `<line class="arrow now" x1="${x(limit)}" x2="${x(limit)}" y1="22" y2="116"/>` : "")
+      + `<rect x="10" y="130" width="10" height="10" style="fill:var(--color-rule-2)"/><text x="25" y="139">Thinking ${think}</text><rect x="130" y="130" width="10" height="10" style="fill:var(--color-good)"/><text x="145" y="139">Answer ${text}</text>`
+      + `<text x="350" y="139" text-anchor="end">Limit ${limit}</text>`;
+    $("[data-v=stop]", lab).textContent = cut ? "max_tokens" : "end_turn";
+    $("[data-v=paid]", lab).textContent = `${think + text} tokens, $${((think + text) / 1e5).toFixed(5)}`;
+    const seen = $("[data-v=seen]", lab), bad = cut && !on;
+    seen.textContent = !cut ? "The whole answer" : on ? "A clear error" : text ? "Half an answer that looks real" : "An empty box";
+    seen.classList.toggle("bad", bad);
+    const said = $(".said", lab); said.classList.toggle("bad", bad);
+    said.textContent = !cut ? `Both parts fit. ${limit - need} tokens of the limit are left, and you do not pay for them.`
+      : text ? `Thinking leaves room for ${text} of the ${ANSWER} answer tokens. ${on ? "Your code sees max_tokens and discards the text." : "Nobody notices."}`
+      : `Thinking uses the whole limit. The answer never starts, and you still pay. ${on ? "Your code reports it." : "The screen stays blank."}`;
+  }
+  lab.addEventListener("change", draw);
+  check.addEventListener("click", () => { check.setAttribute("aria-pressed", String(check.getAttribute("aria-pressed") !== "true")); draw(); });
+  draw();
+})();
+
+// --- diagram: history
+(() => {
+  const lab = $("#history-lab"), Q = ["Order ord_0001 was charged twice.", "Which order did I ask about?", "Write to the customer.", "Make it shorter."];
+  const GOOD = ["Claude says what to check first.", "You asked about order ord_0001.", "Claude writes a message about ord_0001.", "Claude shortens that message."];
+  const SYSTEM = 15, QUESTION = 10, REPLY = 140;
+  let turn = 0;
+  function at(mode, t) {
+    const from = mode === "new" ? t : mode === "trim" ? Math.max(0, t - 1) : 0;
+    // The oldest answer that is still sent was made with something that is gone.
+    const broken = (mode === "trim" && t >= 2) || (mode === "system" && t >= 2);
+    return { from, broken, input: SYSTEM + QUESTION + (t - from) * (QUESTION + REPLY) };
+  }
+  function draw() {
+    const mode = $("select", lab).value, now = at(mode, turn), rows = [];
+    const fresh = mode === "system" && turn >= 2;
+    rows.push([fresh ? "twice" : "read", "System prompt", fresh ? "changed" : SYSTEM]);
+    for (let i = 0; i < turn; i++) {
+      const sent = i >= now.from;
+      rows.push([sent ? "read" : "", `Question ${i + 1}`, sent ? QUESTION : "not sent"], [sent ? "read" : "", `Answer ${i + 1}`, sent ? REPLY : "not sent"]);
+    }
+    rows.push(["read", `Question ${turn + 1}`, QUESTION]);
+    $("[data-v=sent]", lab).innerHTML = rows.map(([c, a, b]) => `<li class="${c}"><span>${a}</span><span>${b}</span></li>`).join("");
+    let total = 0;
+    $("[data-v=tokens]", lab).innerHTML = Q.slice(0, turn + 1).map((_, i) => {
+      const r = at(mode, i); if (!r.broken) total += r.input;
+      return `<li class="${r.broken ? "missed" : "read"}"><span>Request ${i + 1}</span><span>${r.broken ? "400" : r.input}</span></li>`;
+    }).join("") + `<li><span>All together</span><span>${total}</span></li>`;
+    const lost = mode === "new" && turn > 0, said = $(".said", lab);
+    const answer = now.broken ? `400. ${mode === "trim" ? "Question 1 is gone, but answer 2 was made with it." : "The old answers were made with the old system prompt."} The block is bound to a different conversation.`
+      : lost ? ["", "I see no order number here.", "Which customer, and about what?", "Make what shorter?"][turn] : GOOD[turn];
+    said.textContent = `Question ${turn + 1}: "${Q[turn]}" ${now.broken ? "The API answers" : "Result:"} ${answer}`;
+    said.classList.toggle("bad", now.broken || lost);
+    $("[data-do=next]", lab).disabled = turn === 3 || now.broken; $("[data-do=back]", lab).disabled = turn === 0;
+  }
+  lab.addEventListener("change", () => { turn = 0; draw(); });
+  lab.addEventListener("click", e => {
+    const what = e.target.closest("[data-do]")?.dataset.do; if (!what) return;
+    turn = what === "reset" ? 0 : turn + (what === "next" ? 1 : -1); draw();
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
