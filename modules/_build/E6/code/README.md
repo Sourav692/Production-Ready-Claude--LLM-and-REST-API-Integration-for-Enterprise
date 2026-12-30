@@ -26,8 +26,8 @@ Windows PowerShell:
 
 ## Test
 
-    python -m pytest -q tests                      # your code. At the start: 29 failed, 68 passed, 1 skipped
-    python -m pytest -q tests --target solution    # the solution: 108 passed
+    python -m pytest -q tests                      # your code. At the start: 29 failed, 69 passed, 1 skipped
+    python -m pytest -q tests --target solution    # the solution: 109 passed
 
 ## Run
 
@@ -48,7 +48,11 @@ each ticket costs money, so set a spend limit in the Claude Console first:
     ant auth login             # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
     python run_all.py --real   # no mock of Claude. All other systems stay mocks
 
-Never run `ramp.py` with `--real`, because it sends many tickets at once. The drills always use the mock.
+With an OpenRouter key instead, start `openrouter.py` from the folder `openrouter` of the course in another terminal:
+
+    python run_all.py --openrouter   # each ticket costs money here too
+
+Never run `ramp.py` with `--real` or `--openrouter`, because it sends many tickets at once. The drills always use the mock.
 
 Stop `run_all.py` before the drills, because they start their own programs:
 

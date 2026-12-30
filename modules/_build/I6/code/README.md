@@ -48,6 +48,10 @@ each ticket costs money, so set a spend limit in the Claude Console first:
     ant auth login             # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
     python run_all.py --real   # no mock of Claude. The Orders API stays local
 
+With an OpenRouter key instead, start `openrouter.py` from the folder `openrouter` of the course in another terminal:
+
+    python run_all.py --openrouter   # each ticket costs money here too
+
 Terminal 2 sends a ticket and shows its trace:
 
     export RESOLVEDESK_KEY=dev-key

@@ -173,7 +173,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
   <button type="button" class="btn" id="theme">Dark mode</button>
 </header>
 <div class="shell">
-  <nav id="contents" aria-label="Contents"><ol><li><a href="#what-this-course-is">What this course is</a></li><li><a href="#course-map">Course map</a></li><li><a href="#what-you-will-build">What you will build</a></li><li><a href="#before-you-start">Before you start</a></li><li><a href="#choose-your-route">Choose your route</a></li><li><a href="#how-to-work-through-a-module">How to work through a module</a></li><li><a href="#mock-first-then-real-claude">Mock first, then real Claude</a></li><li><a href="#phase-1-fundamental-f1-to-f6">Phase 1: Fundamental (F1 to F6)</a></li><li><a href="#phase-2-intermediate-i1-to-i8">Phase 2: Intermediate (I1 to I8)</a></li><li><a href="#phase-3-expert-e1-to-e6">Phase 3: Expert (E1 to E6)</a></li><li><a href="#what-is-in-this-repository">What is in this repository</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#what-was-tested-and-what-was-not">What was tested, and what was not</a></li></ol>
+  <nav id="contents" aria-label="Contents"><ol><li><a href="#what-this-course-is">What this course is</a></li><li><a href="#course-map">Course map</a></li><li><a href="#what-you-will-build">What you will build</a></li><li><a href="#before-you-start">Before you start</a></li><li><a href="#choose-your-route">Choose your route</a></li><li><a href="#how-to-work-through-a-module">How to work through a module</a></li><li><a href="#mock-first-then-real-claude">Mock first, then real Claude</a></li><li><a href="#keys-and-settings">Keys and settings</a></li><li><a href="#phase-1-fundamental-f1-to-f6">Phase 1: Fundamental (F1 to F6)</a></li><li><a href="#phase-2-intermediate-i1-to-i8">Phase 2: Intermediate (I1 to I8)</a></li><li><a href="#phase-3-expert-e1-to-e6">Phase 3: Expert (E1 to E6)</a></li><li><a href="#what-is-in-this-repository">What is in this repository</a></li><li><a href="#troubleshooting">Troubleshooting</a></li><li><a href="#what-was-tested-and-what-was-not">What was tested, and what was not</a></li></ol>
   <button type="button" class="btn" id="reset">Clear my progress</button></nav>
   <main id="main">
     <div class="head">
@@ -247,7 +247,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 <ul>
 <li>Python 3.11 or newer</li>
 <li>About 1 GB of free disk space (the Agent SDK in E5 alone needs more than 300 MB)</li>
-<li>No API key for the labs. You need your own login only for the optional runs in <a href="#mock-first-then-real-claude">Mock first, then real Claude</a>.</li>
+<li>No API key for the labs. You need your own login or an OpenRouter key only for the optional runs in <a href="#mock-first-then-real-claude">Mock first, then real Claude</a>.</li>
 </ul>
 <p><strong>Get the course:</strong></p>
 <figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>git clone https://github.com/sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise.git
@@ -345,9 +345,9 @@ python -m pytest -q tests --target solution    # the finished solution
 <p><strong>The first test run fails, and it should.</strong> For F1 you see <code>24 failed, 7 passed, 3 skipped</code>. The failures are your work list. Each lab's <code>README.md</code> gives the numbers to expect.</p>
 </section><section id="mock-first-then-real-claude"><h2>Mock first, then real Claude</h2>
 <p>Do every lab on the mock first. It is free, and it gives the output that the lesson shows. Then run the finished program once with the real Claude, to see what a mock cannot show you.</p>
-<div class="lab" id="mode"><p><strong>Try it:</strong> switch between the mock and real Claude, and see what changes.</p>
-<div class="buttons" role="group" aria-label="Which Claude"><button type="button" class="btn" data-mode="mock">Mock</button><button type="button" class="btn" data-mode="real">Real Claude</button></div><div class="flow" id="flow" aria-live="polite"></div></div>
-<p><strong>Nobody has run this code with the real API for this course.</strong> Expect different numbers and perhaps a surprise. Use only invented data.</p>
+<div class="lab" id="mode"><p><strong>Try it:</strong> switch between the three ways to reach Claude, and see what changes.</p>
+<div class="buttons" role="group" aria-label="Which Claude"><button type="button" class="btn" data-mode="mock">Mock</button><button type="button" class="btn" data-mode="real">Real Claude</button><button type="button" class="btn" data-mode="router">OpenRouter</button></div><div class="flow" id="flow" aria-live="polite"></div></div>
+<p><strong>Nobody has run this code with the real API or with OpenRouter for this course.</strong> Expect different numbers and perhaps a surprise. Use only invented data.</p>
 <h3 id="what-only-real-claude-can-show-you">What only real Claude can show you</h3>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -411,6 +411,55 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 </code></pre></figure>
 <p>To go back to the mock, close this terminal, or set the two lab settings again.</p>
+<h3 id="use-openrouter-in-the-place-of-the-claude-api">Use OpenRouter in the place of the Claude API</h3>
+<p><a href="openrouter/openrouter.py"><code>openrouter/openrouter.py</code></a> is a small bridge. It runs where the mock would run, sends each request to <a href="https://openrouter.ai">OpenRouter</a>, and translates the names of the models. The code of the lessons does not change, so prices, limits and the gateway keep working.</p>
+<ol>
+<li>Create a key at OpenRouter and <strong>give it a credit limit</strong>.</li>
+<li>Open a terminal, activate the environment of any lab from F3 on, and start the bridge from the folder of this repository. It asks for your key and hides what you type:</li>
+</ol>
+<figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python openrouter/openrouter.py
+</code></pre></figure>
+<ol start="3">
+<li>In the terminal of the lab, change only the address. The key stays the fake one, because the bridge has the real one:</li>
+</ol>
+<figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>export ANTHROPIC_BASE_URL=http://127.0.0.1:9006
+export ANTHROPIC_API_KEY=not-a-real-key
+python first_call.py --effort low
+</code></pre></figure>
+<p>In Windows PowerShell:</p>
+<figure class="code"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>$env:ANTHROPIC_BASE_URL=&quot;http://127.0.0.1:9006&quot;
+$env:ANTHROPIC_API_KEY=&quot;not-a-real-key&quot;
+python first_call.py --effort low
+</code></pre></figure>
+<ul>
+<li><strong>The seven runs below work the same way,</strong> with these two settings.</li>
+<li><strong>The whole system (I6 and E6):</strong> leave the bridge running and use <code>python run_all.py --openrouter</code>.</li>
+<li><strong>To go back to the mock,</strong> stop the bridge and set the address to <code>http://127.0.0.1:9002</code> again.</li>
+<li><strong>No typing each time:</strong> set <code>OPENROUTER_API_KEY</code> in the terminal of the bridge, or copy <code>openrouter/.env.example</code> to <code>openrouter/.env</code> and put the key there. Git ignores that file.</li>
+</ul>
+<p>These parts need the mock or the Claude API, because OpenRouter does not have the same feature:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F3 <code>budget.py</code>, I5 <code>context_budget.py</code> and <code>long_chat.py</code></td>
+<td>OpenRouter cannot count tokens before a request</td>
+</tr>
+<tr>
+<td>E5 <code>batch.py</code></td>
+<td>Its batches work in another way</td>
+</tr>
+<tr>
+<td>From E3 on, the shop <code>second_shop</code></td>
+<td>It demands the US as the place of processing. The bridge refuses, because it cannot promise that</td>
+</tr>
+</tbody>
+</table></div>
 <h3 id="the-seven-runs-that-are-worth-the-money">The seven runs that are worth the money</h3>
 <p>If you only do three, choose F3, I1 and E4. The costs are estimates, not measured bills.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -480,6 +529,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 <li><strong>It checks your login first,</strong> with a free request, and stops if that fails.</li>
 <li><strong>Without <code>--real</code>, it always uses the mock,</strong> even if your terminal has a real key.</li>
 <li><strong>Send single tickets</strong> with <code>shop.py</code>. Never run <code>ramp.py</code> against it, because it sends many tickets at once.</li>
+<li><strong>With OpenRouter,</strong> use <code>--openrouter</code> in the place of <code>--real</code>.</li>
 </ul>
 <h3 id="what-stays-on-the-mock">What stays on the mock</h3>
 <ul>
@@ -487,6 +537,92 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 <li><strong>"Break it on purpose" and <code>drills.py</code>:</strong> you cannot order an outage from the real API.</li>
 <li><strong><code>leaks.py</code>, <code>rehearse.py</code> and <code>compare.py</code>:</strong> they set the address of a mock themselves.</li>
 </ul>
+</section><section id="keys-and-settings"><h2>Keys and settings</h2>
+<p>The programs read every key from <strong>environment variables</strong>. You type them in the terminal, and they are gone when you close it. Nearly all of them are invented for the labs, so there is nothing to buy.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Variables</th>
+<th>Where the value comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude, on the mock</td>
+<td><code>ANTHROPIC_BASE_URL</code>, <code>ANTHROPIC_API_KEY</code></td>
+<td><code>http://127.0.0.1:9002</code> and <code>not-a-real-key</code></td>
+</tr>
+<tr>
+<td>Claude, real</td>
+<td>None after <code>ant auth login</code>, or <code>ANTHROPIC_API_KEY</code></td>
+<td><a href="#switch-to-real-claude">Your own login</a></td>
+</tr>
+<tr>
+<td>Claude, through OpenRouter</td>
+<td>The same two, with <code>http://127.0.0.1:9006</code> and <code>not-a-real-key</code></td>
+<td><a href="#use-openrouter-in-the-place-of-the-claude-api">The bridge</a> asks for the real key</td>
+</tr>
+<tr>
+<td>Orders API (from F2)</td>
+<td><code>ORDERS_CLIENT_ID</code>, <code>ORDERS_CLIENT_SECRET</code></td>
+<td><code>python orders_auth.py add ...</code> in the lab shows them once</td>
+</tr>
+<tr>
+<td>Your own app (from F5)</td>
+<td><code>RESOLVEDESK_KEY</code></td>
+<td>You choose it. The labs use <code>dev-key</code></td>
+</tr>
+<tr>
+<td>Webhooks (from I4)</td>
+<td><code>WEBHOOK_SECRET</code>, <code>CALLBACK_SECRET</code></td>
+<td>Lab values from the lesson</td>
+</tr>
+<tr>
+<td>MCP server (E5)</td>
+<td><code>MCP_KEY</code>, <code>MCP_TOKEN</code></td>
+<td>A lab value, and a command that makes the token</td>
+</tr>
+<tr>
+<td>Company systems (from I7)</td>
+<td><code>ENTERPRISE_URL</code></td>
+<td><code>http://127.0.0.1:9000</code>, the mock. It needs no real key</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Each terminal is separate.</strong> Set the variables again in a new one.</li>
+<li><strong><code>run_all.py</code> in I6 and E6</strong> sets the lab keys for its own programs. Your second terminal still needs the ones that it shows or that the lesson names.</li>
+<li><strong>An OpenRouter key opens only OpenRouter.</strong> It does not work for any other row.</li>
+</ul>
+<p><strong>A real company system</strong> is optional, from I7 on, and nobody has tried it for this course. Leave <code>ENTERPRISE_URL</code> unset, because the mock wins when it is set. Then set three variables for one system:</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>System</th>
+<th>Variables</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Salesforce</td>
+<td><code>SF_URL</code>, <code>SF_USER</code>, <code>SF_SECRET</code></td>
+</tr>
+<tr>
+<td>ServiceNow</td>
+<td><code>SNOW_URL</code>, <code>SNOW_USER</code>, <code>SNOW_SECRET</code></td>
+</tr>
+<tr>
+<td>Jira</td>
+<td><code>JIRA_URL</code>, <code>JIRA_USER</code>, <code>JIRA_SECRET</code></td>
+</tr>
+<tr>
+<td>SAP</td>
+<td><code>SAP_URL</code>, <code>SAP_USER</code>, <code>SAP_SECRET</code>. The public sandbox also needs a small change in the code</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="modules/I7/I7.md">I7</a> says which account each one needs, and shows how to type the secret at a hidden prompt.</p>
 </section><section id="phase-1-fundamental-f1-to-f6"><h2>Phase 1: Fundamental (F1 to F6)</h2>
 <p><strong>Goal:</strong> make one Claude call that you can trust, and put it behind your own API.</p>
 <p><strong>Why this order:</strong> F1 and F2 teach the web rules that everything else depends on. Claude appears in F3. F4 to F6 turn its answers into data, a service, and a reader of documents.</p>
@@ -809,6 +945,7 @@ ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.co
 Claude_API_Integration_Course_English.md/.html The syllabus: a short version of every module
 Claude_API_Course_Code.zip                     The starting state of your resolvedesk project
 modules/&lt;ID&gt;/                                  The 20 modules: HTML, Markdown and code
+openrouter/                                    Optional: a bridge to OpenRouter, with its tests
 modules/_build/                                Sources that generate the modules. Learners can ignore it
 Master_Prompt.md, .claude/, .agents/           Instructions used to write the course with an AI assistant
 </code></pre></figure>
@@ -852,6 +989,10 @@ Master_Prompt.md, .claude/, .agents/           Instructions used to write the co
 <td>9005</td>
 <td>Mock of Ollama (E1)</td>
 </tr>
+<tr>
+<td>9006</td>
+<td>Bridge to OpenRouter (optional)</td>
+</tr>
 </tbody>
 </table></div>
 <ul>
@@ -862,6 +1003,7 @@ Master_Prompt.md, .claude/, .agents/           Instructions used to write the co
 <ul>
 <li><strong>Tested:</strong> the test suites of all 20 modules, against both <code>starter/</code> and <code>solution/</code>, on Linux with Python 3.13 in December 2026. The results match the numbers in each lab's <code>README.md</code>.</li>
 <li><strong>Not tested:</strong> the real Claude API, and real Salesforce, ServiceNow, Jira, SAP, SOAP or Ollama systems. The labs use mocks of them. <code>run_all.py --real</code> was tested with a local stand-in for the API, not with real answers.</li>
+<li><strong>OpenRouter:</strong> the bridge was tested with a local stand-in. The names, prices and missing features were compared with the public information of OpenRouter on 30 December 2026. No request was paid for.</li>
 <li><strong>May change:</strong> model names, prices and limits are from December 2026. Check the <a href="https://platform.claude.com/docs">official documentation</a> before you rely on them.</li>
 <li><strong>Do not reuse:</strong> all keys in the labs are public examples. All people, shops and orders are invented.</li>
 </ul></section>
@@ -894,6 +1036,7 @@ function go(i){at=i;const t=T[i];$$("#track button").forEach((b,j)=>{b.classList
   $("#back").disabled=!i;$("#next").textContent=i===T.length-1?"Start again":"Next step";}
 $$("#track button").forEach((b,i)=>b.onclick=()=>go(i));$("#back").onclick=()=>go(at-1);$("#next").onclick=()=>go((at+1)%T.length);go(0);
 const FLOW={mock:[["Your terminal","ANTHROPIC_BASE_URL points to port 9002."],["Claude is a mock","Free. Fixed rules, the same answers each time, and outages on command.",1],["Company systems","The Orders API and the others run on your computer."]],
+router:[["Your terminal","ANTHROPIC_BASE_URL points to port 9006. The key is still the fake one."],["The bridge asks OpenRouter","Billed by OpenRouter. The bridge holds your key and translates the names of the models.",1],["Company systems","No change. They still run on your computer."]],
 real:[["Your terminal","ANTHROPIC_BASE_URL is not set, and you are signed in."],["Claude is real","Billed. New wording each time, real token counts and real speed.",1],["Company systems","No change. They still run on your computer."]]};
 const mode=k=>{$$("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===k));$("#flow").innerHTML=FLOW[k].map(([h,p,x])=>`<div${x?' class="hot"':""}><h3>${h}</h3><p>${p}</p></div>`).join("")};
 $$("[data-mode]").forEach(b=>b.onclick=()=>mode(b.dataset.mode));mode("mock");

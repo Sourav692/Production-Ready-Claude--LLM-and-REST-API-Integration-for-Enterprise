@@ -1,7 +1,7 @@
 """Starts all programs of ResolveDesk with settings for this computer. run_all.py and drills.py use it.
 
 The secrets below protect nothing, since they stand in a public file. The programs can only reach the mocks,
-except with real=True: then Claude is real, and everything else is still a mock."""
+except with claude="real" or claude="openrouter": then Claude is real, and everything else is still a mock."""
 import os
 import socket
 import subprocess
@@ -15,6 +15,7 @@ from orders_auth import add_client
 
 HERE = Path(__file__).resolve().parent
 MOCK_PORT = int(os.getenv("MOCK_PORT", 9002))
+BRIDGE = "http://127.0.0.1:9006"  # openrouter.py of this course. It holds the key, and no program here sees it
 PORTS = {"orders_api": 9001, "mock_claude": MOCK_PORT, "mock_enterprise": 9000, "app": 9003, "shop": 9004}
 SECRET = "whsec_bGFiLW9ubHktc2VjcmV0LW5vdC1mb3ItcmVhbC11c2U="  # gitleaks:allow
 SECOND = "whsec_c2Vjb25kLXNob3AtbGFiLW9ubHktbm90LXJlYWw="  # gitleaks:allow
@@ -31,7 +32,7 @@ FIXED = {  # nobody can change these from outside, so a real key or a real addre
 USUAL = {"ORDERS_FAIL_RATE": "0", "ORDERS_SLOW_RATE": "0", "LEASE_SECONDS": "20", "RETRY_SECONDS": "1"}  # you can
 FILES = {"ORDERS_DB": "orders.db", "JOBS_DB": "jobs.db", "SPEND_DB": "spend.db", "PAYMENTS_DB": "payments.db",
          "RELEASE_FILE": "release.json", "PASSED_FILE": "passed.json", "TRACE_DIR": "traces"}
-NOT_REAL = ("ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY", "LEASE_SECONDS", "RETRY_SECONDS")  # left out with real=True
+NOT_REAL = ("ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY")  # left out with claude="real"
 # [/settings]
 
 
@@ -39,15 +40,18 @@ NOT_REAL = ("ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY", "LEASE_SECONDS", "RETRY_S
 class Stack:
     """with Stack(folder) as stack: everything runs, and all data is in the folder. Afterwards, everything is stopped."""
 
-    def __init__(self, folder: str | Path, show: bool = False, real: bool = False, **settings: str):
+    def __init__(self, folder: str | Path, show: bool = False, claude: str = "mock", **settings: str):
         self.folder, self.show, self.programs = Path(folder).resolve(), show, {}
-        self.ports = {name: port for name, port in PORTS.items() if not (real and name == "mock_claude")}
+        self.ports = {name: port for name, port in PORTS.items() if claude == "mock" or name != "mock_claude"}
         files = {name: str(self.folder / file) for name, file in FILES.items()}
         usual, outside, fixed = dict(USUAL), dict(os.environ), dict(FIXED)
-        if real:  # your own login, and the usual times of worker.py: a real answer takes longer than one of the mock
+        if claude != "mock":  # the usual times of worker.py: a real answer takes longer than one of the mock
+            del usual["LEASE_SECONDS"], usual["RETRY_SECONDS"]
+        if claude == "openrouter":
+            fixed["ANTHROPIC_BASE_URL"] = BRIDGE
+        if claude == "real":  # your own login
             for name in NOT_REAL:
-                usual.pop(name, None)
-                fixed.pop(name, None)
+                del fixed[name]
             outside.pop("ANTHROPIC_BASE_URL", None)
             if outside.get("ANTHROPIC_API_KEY") == FAKE_KEY:
                 del outside["ANTHROPIC_API_KEY"]

@@ -2,6 +2,7 @@
 
 python run_all.py          Claude is the mock, and nothing costs money
 python run_all.py --real   Claude is real, with your own login. Costs money. The Orders API stays local
+python run_all.py --openrouter   Claude comes through openrouter.py, which must run already. Costs money too
 
 Settings: MOCK_PORT (9002) and all settings of the programs, such as MOCK_DELAY. The secrets below are for this lab.
 They protect nothing, since they stand in a public file."""
@@ -11,12 +12,14 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 
 from anthropic import Anthropic, AnthropicError
 
 from orders_auth import add_client
 
 MOCK_PORT = os.getenv("MOCK_PORT", "9002")
+BRIDGE = "http://127.0.0.1:9006"  # openrouter.py of this course. It holds the key, and no program here sees it
 FAKE_KEY = "not-a-real-key"
 # Without --real, these two win over your terminal, so a real key never gets in by accident.
 MOCK = {"ANTHROPIC_BASE_URL": f"http://127.0.0.1:{MOCK_PORT}", "ANTHROPIC_API_KEY": FAKE_KEY}
@@ -42,11 +45,26 @@ def check_login() -> None:
         sys.exit(f"No access to the real Claude API: {type(e).__name__}. Sign in with ant auth login, or set ANTHROPIC_API_KEY.")
 
 
-def main(real: bool) -> None:
-    if real:
+def check_bridge() -> None:
+    """Free: only the bridge answers, and OpenRouter hears nothing."""
+    try:
+        with urllib.request.urlopen(BRIDGE, timeout=5) as reply:
+            found = b'"openrouter"' in reply.read(100)
+    except OSError:
+        found = False
+    if not found:
+        sys.exit(f"openrouter.py does not answer at {BRIDGE}. Start it in another terminal first.")
+
+
+def main(claude: str) -> None:
+    if claude == "real":
         check_login()
         env = {**LAB, **os.environ}
         print("REAL CLAUDE: every ticket costs money", flush=True)
+    elif claude == "openrouter":
+        check_bridge()
+        env = {**LAB, **os.environ, **MOCK, "ANTHROPIC_BASE_URL": BRIDGE}
+        print("OPENROUTER: every ticket costs money", flush=True)
     else:
         env = {**LAB, **FAST, **os.environ, **MOCK}
     # A new database for each start: new logins, and no refunds from the last time. Jobs stay in jobs.db.
@@ -59,7 +77,7 @@ def main(real: bool) -> None:
     worker = login("resolvedesk-refunds", "orders:read", "refunds:write")
     servers = [subprocess.Popen(web("orders_api:app", "9001"), env=env),
                subprocess.Popen(web("app:app", "9003"), env=app)]
-    if not real:
+    if claude == "mock":
         servers.append(subprocess.Popen(web("mock_claude:app", MOCK_PORT), env=env))
     running = [*servers]
     try:
@@ -84,5 +102,7 @@ def main(real: bool) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--real", action="store_true", help="the real Claude API. Costs money")
-    main(parser.parse_args().real)
+    which = parser.add_mutually_exclusive_group()
+    which.add_argument("--real", dest="claude", action="store_const", const="real", help="the real Claude API. Costs money")
+    which.add_argument("--openrouter", dest="claude", action="store_const", const="openrouter", help="through openrouter.py. Costs money")
+    main(parser.parse_args().claude or "mock")

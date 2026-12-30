@@ -970,7 +970,7 @@ python<span class="w"> </span>run_all.py</code></pre></figure><figure class="cod
 <span class="p">..\.</span><span class="n">venv</span><span class="p">\</span><span class="n">Scripts</span><span class="p">\</span><span class="n">Activate</span><span class="p">.</span><span class="n">ps1</span>
 <span class="n">python</span> <span class="n">run_all</span><span class="p">.</span><span class="n">py</span></code></pre></figure></div>
 <p>If port 9002 is taken, set <code>MOCK_PORT</code> to another one. The script also uses 9001 and 9003.</p>
-<p><strong>Optional, with the real Claude:</strong> <code>python run_all.py --real</code> leaves out the mock and uses your own login. Each ticket costs money, so set a spend limit in the <a href="https://platform.claude.com">Claude Console</a> first. The Orders API stays local, and the settings that begin with <code>MOCK_</code> do nothing. Nobody has run this with the real API for this course.</p>
+<p><strong>Optional, with the real Claude:</strong> <code>python run_all.py --real</code> leaves out the mock and uses your own login. Each ticket costs money, so set a spend limit in the <a href="https://platform.claude.com">Claude Console</a> first. The Orders API stays local, and the settings that begin with <code>MOCK_</code> do nothing. With an OpenRouter key instead, start <a href="../../openrouter/openrouter.py">openrouter.py</a> in another terminal, and use <code>--openrouter</code> in the place of <code>--real</code>. Nobody has run this with a real API for this course.</p>
 <p>In the lab terminal, send a ticket. The two secrets belong to this lab and protect nothing:</p>
 <div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">export</span><span class="w"> </span><span class="nv">RESOLVEDESK_KEY</span><span class="o">=</span>dev-key
 <span class="nb">export</span><span class="w"> </span><span class="nv">WEBHOOK_SECRET</span><span class="o">=</span><span class="nv">whsec_bGFiLW9ubHktc2VjcmV0LW5vdC1mb3ItcmVhbC11c2U</span><span class="o">=</span>
@@ -2714,6 +2714,7 @@ python<span class="w"> </span>show_trace.py<span class="w"> </span>evt_ticket_70
 
 <span class="sd">python run_all.py          Claude is the mock, and nothing costs money</span>
 <span class="sd">python run_all.py --real   Claude is real, with your own login. Costs money. The Orders API stays local</span>
+<span class="sd">python run_all.py --openrouter   Claude comes through openrouter.py, which must run already. Costs money too</span>
 
 <span class="sd">Settings: MOCK_PORT (9002) and all settings of the programs, such as MOCK_DELAY. The secrets below are for this lab.</span>
 <span class="sd">They protect nothing, since they stand in a public file."""</span>
@@ -2723,12 +2724,14 @@ python<span class="w"> </span>show_trace.py<span class="w"> </span>evt_ticket_70
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">urllib.request</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">anthropic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Anthropic</span><span class="p">,</span> <span class="n">AnthropicError</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">orders_auth</span><span class="w"> </span><span class="kn">import</span> <span class="n">add_client</span>
 
 <span class="n">MOCK_PORT</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"MOCK_PORT"</span><span class="p">,</span> <span class="s2">"9002"</span><span class="p">)</span>
+<span class="n">BRIDGE</span> <span class="o">=</span> <span class="s2">"http://127.0.0.1:9006"</span>  <span class="c1"># openrouter.py of this course. It holds the key, and no program here sees it</span>
 <span class="n">FAKE_KEY</span> <span class="o">=</span> <span class="s2">"not-a-real-key"</span>
 <span class="c1"># Without --real, these two win over your terminal, so a real key never gets in by accident.</span>
 <span class="n">MOCK</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ANTHROPIC_BASE_URL"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"http://127.0.0.1:</span><span class="si">{</span><span class="n">MOCK_PORT</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">:</span> <span class="n">FAKE_KEY</span><span class="p">}</span>
@@ -2754,11 +2757,26 @@ python<span class="w"> </span>show_trace.py<span class="w"> </span>evt_ticket_70
         <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No access to the real Claude API: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">e</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">. Sign in with ant auth login, or set ANTHROPIC_API_KEY."</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">real</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="k">if</span> <span class="n">real</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">check_bridge</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Free: only the bridge answers, and OpenRouter hears nothing."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">with</span> <span class="n">urllib</span><span class="o">.</span><span class="n">request</span><span class="o">.</span><span class="n">urlopen</span><span class="p">(</span><span class="n">BRIDGE</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span> <span class="k">as</span> <span class="n">reply</span><span class="p">:</span>
+            <span class="n">found</span> <span class="o">=</span> <span class="sa">b</span><span class="s1">'"openrouter"'</span> <span class="ow">in</span> <span class="n">reply</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">100</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="sa">f</span><span class="s2">"openrouter.py does not answer at </span><span class="si">{</span><span class="n">BRIDGE</span><span class="si">}</span><span class="s2">. Start it in another terminal first."</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">claude</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">claude</span> <span class="o">==</span> <span class="s2">"real"</span><span class="p">:</span>
         <span class="n">check_login</span><span class="p">()</span>
         <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">LAB</span><span class="p">,</span> <span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">}</span>
         <span class="nb">print</span><span class="p">(</span><span class="s2">"REAL CLAUDE: every ticket costs money"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="n">claude</span> <span class="o">==</span> <span class="s2">"openrouter"</span><span class="p">:</span>
+        <span class="n">check_bridge</span><span class="p">()</span>
+        <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">LAB</span><span class="p">,</span> <span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="o">**</span><span class="n">MOCK</span><span class="p">,</span> <span class="s2">"ANTHROPIC_BASE_URL"</span><span class="p">:</span> <span class="n">BRIDGE</span><span class="p">}</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"OPENROUTER: every ticket costs money"</span><span class="p">,</span> <span class="n">flush</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">else</span><span class="p">:</span>
         <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">LAB</span><span class="p">,</span> <span class="o">**</span><span class="n">FAST</span><span class="p">,</span> <span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="o">**</span><span class="n">MOCK</span><span class="p">}</span>
     <span class="c1"># A new database for each start: new logins, and no refunds from the last time. Jobs stay in jobs.db.</span>
@@ -2771,7 +2789,7 @@ python<span class="w"> </span>show_trace.py<span class="w"> </span>evt_ticket_70
     <span class="n">worker</span> <span class="o">=</span> <span class="n">login</span><span class="p">(</span><span class="s2">"resolvedesk-refunds"</span><span class="p">,</span> <span class="s2">"orders:read"</span><span class="p">,</span> <span class="s2">"refunds:write"</span><span class="p">)</span>
     <span class="n">servers</span> <span class="o">=</span> <span class="p">[</span><span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span><span class="n">web</span><span class="p">(</span><span class="s2">"orders_api:app"</span><span class="p">,</span> <span class="s2">"9001"</span><span class="p">),</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">),</span>
                <span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span><span class="n">web</span><span class="p">(</span><span class="s2">"app:app"</span><span class="p">,</span> <span class="s2">"9003"</span><span class="p">),</span> <span class="n">env</span><span class="o">=</span><span class="n">app</span><span class="p">)]</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">real</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">claude</span> <span class="o">==</span> <span class="s2">"mock"</span><span class="p">:</span>
         <span class="n">servers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">subprocess</span><span class="o">.</span><span class="n">Popen</span><span class="p">(</span><span class="n">web</span><span class="p">(</span><span class="s2">"mock_claude:app"</span><span class="p">,</span> <span class="n">MOCK_PORT</span><span class="p">),</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">))</span>
     <span class="n">running</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">servers</span><span class="p">]</span>
     <span class="k">try</span><span class="p">:</span>
@@ -2796,8 +2814,10 @@ python<span class="w"> </span>show_trace.py<span class="w"> </span>evt_ticket_70
 
 <span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
     <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span><span class="n">description</span><span class="o">=</span><span class="vm">__doc__</span><span class="p">,</span> <span class="n">formatter_class</span><span class="o">=</span><span class="n">argparse</span><span class="o">.</span><span class="n">RawDescriptionHelpFormatter</span><span class="p">)</span>
-    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--real"</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"the real Claude API. Costs money"</span><span class="p">)</span>
-    <span class="n">main</span><span class="p">(</span><span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">()</span><span class="o">.</span><span class="n">real</span><span class="p">)</span></code></pre></figure></div></details>
+    <span class="n">which</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">add_mutually_exclusive_group</span><span class="p">()</span>
+    <span class="n">which</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--real"</span><span class="p">,</span> <span class="n">dest</span><span class="o">=</span><span class="s2">"claude"</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s2">"store_const"</span><span class="p">,</span> <span class="n">const</span><span class="o">=</span><span class="s2">"real"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"the real Claude API. Costs money"</span><span class="p">)</span>
+    <span class="n">which</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">"--openrouter"</span><span class="p">,</span> <span class="n">dest</span><span class="o">=</span><span class="s2">"claude"</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s2">"store_const"</span><span class="p">,</span> <span class="n">const</span><span class="o">=</span><span class="s2">"openrouter"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"through openrouter.py. Costs money"</span><span class="p">)</span>
+    <span class="n">main</span><span class="p">(</span><span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">()</span><span class="o">.</span><span class="n">claude</span> <span class="ow">or</span> <span class="s2">"mock"</span><span class="p">)</span></code></pre></figure></div></details>
 <details><summary>Show the challenge solution</summary><div><figure class="code"><figcaption><span>solution/where_time_went.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="sd">"""Which work took the time of a ticket? python where_time_went.py evt_ticket_701"""</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
