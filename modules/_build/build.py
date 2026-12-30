@@ -1,4 +1,4 @@
-"""Build modules/<ID>/ (HTML, Markdown, ZIP) from modules/_build/<ID>/.
+"""Build modules/Level <N> - <Level>/<ID>- <Title>/ (HTML, Markdown, ZIP) from modules/_build/<ID>/.
 
 Run from anywhere: python modules/_build/build.py F1
 Needs: pip install markdown pygments"""
@@ -19,7 +19,8 @@ from pygments.lexers import TextLexer, get_lexer_by_name
 
 HERE = Path(__file__).resolve().parent
 MOD = sys.argv[1]
-SRC, OUT = HERE / MOD, HERE.parent / MOD
+SRC = HERE / MOD
+OUT = next(HERE.parent.glob(f"Level */{MOD}- *"))  # a new module needs its folder first
 spec = importlib.util.spec_from_file_location("data", SRC / "data.py")
 data = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(data)
@@ -196,7 +197,6 @@ def fonts() -> str:
 
 
 def build() -> None:
-    OUT.mkdir(exist_ok=True)
     text = (SRC / "content.md").read_text().strip("\n")
     title = f"{MOD}. {data.TITLE}"
     parts = re.split(r"^(?=## )", text, flags=re.M)[1:]

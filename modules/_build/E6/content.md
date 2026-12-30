@@ -469,7 +469,7 @@ ResolveDesk is running. In a second terminal, set these and send a ticket:
 
 One command has started five servers and the worker. If port 9002 belongs to another program, set `MOCK_PORT=9012` for all commands of this lab.
 
-**Optional, with the real Claude:** `python run_all.py --real` starts everything except the mock of Claude and uses your own login. Each ticket costs money, so set a spend limit in the [Claude Console](https://platform.claude.com) first. All other systems stay mocks. Send single tickets with `shop.py`. Never run `ramp.py` against it, because it sends many tickets at once. With an OpenRouter key instead, start [openrouter.py](../../openrouter/openrouter.py) in another terminal, and use `--openrouter` in the place of `--real`. Nobody has run this with a real API for this course.
+**Optional, with the real Claude:** `python run_all.py --real` starts everything except the mock of Claude and uses your own login. Each ticket costs money, so set a spend limit in the [Claude Console](https://platform.claude.com) first. All other systems stay mocks. Send single tickets with `shop.py`. Never run `ramp.py` against it, because it sends many tickets at once. With an OpenRouter key instead, start [openrouter.py](../../../openrouter/openrouter.py) in another terminal, and use `--openrouter` in the place of `--real`. Nobody has run this with a real API for this course.
 
 Open a third one, the **lab terminal**, in `E6_code` as well. Send four different tickets:
 

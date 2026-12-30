@@ -298,7 +298,7 @@ py -3 -m zipfile -e Claude_API_Course_Code.zip $HOME\course
 <li><strong>On the placement route:</strong> answer the checkpoint questions at the start of each phase below without looking. If you can answer all of them, go straight to the labs of that phase.</li>
 </ul>
 </section><section id="how-to-work-through-a-module"><h2>How to work through a module</h2>
-<p>Each folder in <code>modules/</code> holds the same lesson in two formats, plus the code:</p>
+<p>Each module folder, such as <code>modules/Level 1 - Fundamental/F1- HTTP and REST Foundation/</code>, holds the same lesson in two formats, plus the code:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -333,7 +333,7 @@ py -3 -m zipfile -e Claude_API_Course_Code.zip $HOME\course
 </ol>
 <p>Set up every lab in the same way. Here is F1 as an example:</p>
 <figure class="code"><figcaption><span>Terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>cd ~/course
-python3 -m zipfile -e &lt;path-to-repository&gt;/modules/F1/F1_code.zip .
+python3 -m zipfile -e "&lt;path-to-repository&gt;/modules/Level 1 - Fundamental/F1- HTTP and REST Foundation/F1_code.zip" .
 cd F1_code
 python3 -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
@@ -622,7 +622,7 @@ python first_call.py --effort low
 </tr>
 </tbody>
 </table></div>
-<p><a href="modules/I7/I7.md">I7</a> says which account each one needs, and shows how to type the secret at a hidden prompt.</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7.md">I7</a> says which account each one needs, and shows how to type the secret at a hidden prompt.</p>
 </section><section id="phase-1-fundamental-f1-to-f6"><h2>Phase 1: Fundamental (F1 to F6)</h2>
 <p><strong>Goal:</strong> make one Claude call that you can trust, and put it behind your own API.</p>
 <p><strong>Why this order:</strong> F1 and F2 teach the web rules that everything else depends on. Claude appears in F3. F4 to F6 turn its answers into data, a service, and a reader of documents.</p>
@@ -634,7 +634,7 @@ python first_call.py --effort low
 <li>Why is a response that stopped at <code>max_tokens</code> dangerous?</li>
 </ul>
 <h3 id="f1-http-and-rest-foundations">F1. HTTP and REST foundations</h3>
-<p><a href="modules/F1/F1.html">Open the lesson</a> · <a href="modules/F1/F1.md">Markdown</a> · <a href="modules/F1/F1_code.zip">Code</a> · 6 h</p>
+<p><a href="modules/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1.html">Open the lesson</a> · <a href="modules/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1.md">Markdown</a> · <a href="modules/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code.zip">Code</a> · 6 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a slow order system makes a program pay the same refund twice.</li>
 <li><strong>You will learn:</strong><ul>
@@ -647,7 +647,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> a mock Orders API that fails and stalls on purpose. Almost every later module calls it.</li>
 </ul>
 <h3 id="f2-authentication">F2. Authentication</h3>
-<p><a href="modules/F2/F2.html">Open the lesson</a> · <a href="modules/F2/F2.md">Markdown</a> · <a href="modules/F2/F2_code.zip">Code</a> · 6 h</p>
+<p><a href="modules/Level%201%20-%20Fundamental/F2-%20Authentication/F2.html">Open the lesson</a> · <a href="modules/Level%201%20-%20Fundamental/F2-%20Authentication/F2.md">Markdown</a> · <a href="modules/Level%201%20-%20Fundamental/F2-%20Authentication/F2_code.zip">Code</a> · 6 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> 50 requests notice an expired token together and lock themselves out of the login server.</li>
 <li><strong>You will learn:</strong><ul>
@@ -660,7 +660,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> a login for the Orders API, and a client that stays logged in under load.</li>
 </ul>
 <h3 id="f3-your-first-claude-call">F3. Your first Claude call</h3>
-<p><a href="modules/F3/F3.html">Open the lesson</a> · <a href="modules/F3/F3.md">Markdown</a> · <a href="modules/F3/F3_code.zip">Code</a> · 5 h</p>
+<p><a href="modules/Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call/F3.html">Open the lesson</a> · <a href="modules/Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call/F3.md">Markdown</a> · <a href="modules/Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call/F3_code.zip">Code</a> · 5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> an answer cut off after "Refund the customer in full. Do not" is shown as if it were complete.</li>
 <li><strong>You will learn:</strong><ul>
@@ -673,7 +673,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> one function for all Claude calls, with a log line and a cost for each.</li>
 </ul>
 <h3 id="f4-structured-output">F4. Structured output</h3>
-<p><a href="modules/F4/F4.html">Open the lesson</a> · <a href="modules/F4/F4.md">Markdown</a> · <a href="modules/F4/F4_code.zip">Code</a> · 5 h</p>
+<p><a href="modules/Level%201%20-%20Fundamental/F4-%20Structured%20Output/F4.html">Open the lesson</a> · <a href="modules/Level%201%20-%20Fundamental/F4-%20Structured%20Output/F4.md">Markdown</a> · <a href="modules/Level%201%20-%20Fundamental/F4-%20Structured%20Output/F4_code.zip">Code</a> · 5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a report about a burning charger gets a low priority, in perfectly valid JSON.</li>
 <li><strong>You will learn:</strong><ul>
@@ -686,7 +686,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> ticket triage with one repair.</li>
 </ul>
 <h3 id="f5-fastapi-service-and-streaming">F5. FastAPI service and streaming</h3>
-<p><a href="modules/F5/F5.html">Open the lesson</a> · <a href="modules/F5/F5.md">Markdown</a> · <a href="modules/F5/F5_code.zip">Code</a> · 5 h</p>
+<p><a href="modules/Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming/F5.html">Open the lesson</a> · <a href="modules/Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming/F5.md">Markdown</a> · <a href="modules/Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming/F5_code.zip">Code</a> · 5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a stream breaks in the middle of a sentence, and the page shows a green tick.</li>
 <li><strong>You will learn:</strong><ul>
@@ -699,7 +699,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> the triage endpoint and a streaming reply endpoint.</li>
 </ul>
 <h3 id="f6-images-and-pdfs">F6. Images and PDFs</h3>
-<p><a href="modules/F6/F6.html">Open the lesson</a> · <a href="modules/F6/F6.md">Markdown</a> · <a href="modules/F6/F6_code.zip">Code</a> · 7 h, including the end of the phase</p>
+<p><a href="modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6.html">Open the lesson</a> · <a href="modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6.md">Markdown</a> · <a href="modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6_code.zip">Code</a> · 7 h, including the end of the phase</p>
 <ul>
 <li><strong>The failure it prevents:</strong> edited or blurred receipts lead to 212 refunds that are too high.</li>
 <li><strong>You will learn:</strong><ul>
@@ -715,8 +715,8 @@ python first_call.py --effort low
 <ul class="checks">
 <li><label><input type="checkbox" data-save="c1"><span>Project v1 runs: triage with repair, streamed replies, receipt reading and the Orders API</span></label></li>
 <li><label><input type="checkbox" data-save="c2"><span>Your project README shows the path of one request, five kinds of error, and the average cost per ticket</span></label></li>
-<li><label><input type="checkbox" data-save="c3"><span>You can answer the <a href="modules/F6/F6.html#checkpoint">checkpoint questions</a> without looking</span></label></li>
-<li><label><input type="checkbox" data-save="c4"><span>You have done the <a href="modules/F6/F6.html#mock-interview">45-minute mock interview</a> at the end of F6</span></label></li>
+<li><label><input type="checkbox" data-save="c3"><span>You can answer the <a href="modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6.html#checkpoint">checkpoint questions</a> without looking</span></label></li>
+<li><label><input type="checkbox" data-save="c4"><span>You have done the <a href="modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6.html#mock-interview">45-minute mock interview</a> at the end of F6</span></label></li>
 </ul>
 </section><section id="phase-2-intermediate-i1-to-i8"><h2>Phase 2: Intermediate (I1 to I8)</h2>
 <p><strong>Goal:</strong> let Claude act through your code, and keep every action safe when something fails.</p>
@@ -731,7 +731,7 @@ python first_call.py --effort low
 <li>Why should an agent not see raw Salesforce or SAP responses?</li>
 </ul>
 <h3 id="i1-the-tool-calling-loop">I1. The tool calling loop</h3>
-<p><a href="modules/I1/I1.html">Open the lesson</a> · <a href="modules/I1/I1.md">Markdown</a> · <a href="modules/I1/I1_code.zip">Code</a> · 6 h</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I1-%20The%20Tool%20Calling%20Loop/I1.html">Open the lesson</a> · <a href="modules/Level%202%20-%20Intermediate/I1-%20The%20Tool%20Calling%20Loop/I1.md">Markdown</a> · <a href="modules/Level%202%20-%20Intermediate/I1-%20The%20Tool%20Calling%20Loop/I1_code.zip">Code</a> · 6 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> an assistant repeats a failing lookup all night, and shows one customer another customer's order.</li>
 <li><strong>You will learn:</strong><ul>
@@ -744,7 +744,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> an agent that answers questions about orders.</li>
 </ul>
 <h3 id="i2-external-rest-apis-and-idempotency">I2. External REST APIs and idempotency</h3>
-<p><a href="modules/I2/I2.html">Open the lesson</a> · <a href="modules/I2/I2.md">Markdown</a> · <a href="modules/I2/I2_code.zip">Code</a> · 6 h</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I2-%20External%20REST%20APIs%20and%20Idempotency/I2.html">Open the lesson</a> · <a href="modules/Level%202%20-%20Intermediate/I2-%20External%20REST%20APIs%20and%20Idempotency/I2.md">Markdown</a> · <a href="modules/Level%202%20-%20Intermediate/I2-%20External%20REST%20APIs%20and%20Idempotency/I2_code.zip">Code</a> · 6 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a timeout is treated as "failed", and the refund is paid again.</li>
 <li><strong>You will learn:</strong><ul>
@@ -757,7 +757,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> a refund tool that pays exactly once for each order in a ticket.</li>
 </ul>
 <h3 id="i3-reliability">I3. Reliability</h3>
-<p><a href="modules/I3/I3.html">Open the lesson</a> · <a href="modules/I3/I3.md">Markdown</a> · <a href="modules/I3/I3_code.zip">Code</a> · 6 h</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I3-%20Reliability/I3.html">Open the lesson</a> · <a href="modules/Level%202%20-%20Intermediate/I3-%20Reliability/I3.md">Markdown</a> · <a href="modules/Level%202%20-%20Intermediate/I3-%20Reliability/I3_code.zip">Code</a> · 6 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> retries in three layers send twelve requests for each question to a system that is already weak.</li>
 <li><strong>You will learn:</strong><ul>
@@ -770,7 +770,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> limits on concurrency, time and calls per request.</li>
 </ul>
 <h3 id="i4-webhooks-and-background-jobs">I4. Webhooks and background jobs</h3>
-<p><a href="modules/I4/I4.html">Open the lesson</a> · <a href="modules/I4/I4.md">Markdown</a> · <a href="modules/I4/I4_code.zip">Code</a> · 6 h</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I4-%20Webhooks%20and%20Background%20Jobs/I4.html">Open the lesson</a> · <a href="modules/Level%202%20-%20Intermediate/I4-%20Webhooks%20and%20Background%20Jobs/I4.md">Markdown</a> · <a href="modules/Level%202%20-%20Intermediate/I4-%20Webhooks%20and%20Background%20Jobs/I4_code.zip">Code</a> · 6 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a restart silently loses 40 tickets that were already accepted.</li>
 <li><strong>You will learn:</strong><ul>
@@ -783,7 +783,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> a webhook endpoint, a job queue and a separate worker.</li>
 </ul>
 <h3 id="i5-context-and-prompt-caching">I5. Context and prompt caching</h3>
-<p><a href="modules/I5/I5.html">Open the lesson</a> · <a href="modules/I5/I5.md">Markdown</a> · <a href="modules/I5/I5_code.zip">Code</a> · 5 h</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching/I5.html">Open the lesson</a> · <a href="modules/Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching/I5.md">Markdown</a> · <a href="modules/Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching/I5_code.zip">Code</a> · 5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a clock at the top of the prompt makes caching 25 percent more expensive instead of cheaper.</li>
 <li><strong>You will learn:</strong><ul>
@@ -796,7 +796,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> a cached policy assistant, and a context budget for long chats.</li>
 </ul>
 <h3 id="i6-testing-and-tracing">I6. Testing and tracing</h3>
-<p><a href="modules/I6/I6.html">Open the lesson</a> · <a href="modules/I6/I6.md">Markdown</a> · <a href="modules/I6/I6_code.zip">Code</a> · 5.5 h</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing/I6.html">Open the lesson</a> · <a href="modules/Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing/I6.md">Markdown</a> · <a href="modules/Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing/I6_code.zip">Code</a> · 5.5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> Salesforce renames a field, and all 600 tests stay green.</li>
 <li><strong>You will learn:</strong><ul>
@@ -809,7 +809,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> contract tests, and one trace for each ticket from webhook to refund.</li>
 </ul>
 <h3 id="i7-enterprise-systems-salesforce-servicenow-jira-and-sap">I7. Enterprise systems: Salesforce, ServiceNow, Jira and SAP</h3>
-<p><a href="modules/I7/I7.html">Open the lesson</a> · <a href="modules/I7/I7.md">Markdown</a> · <a href="modules/I7/I7_code.zip">Code</a> · 5.5 h</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7.html">Open the lesson</a> · <a href="modules/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7.md">Markdown</a> · <a href="modules/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7_code.zip">Code</a> · 5.5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a misspelt ServiceNow filter is ignored, and a customer sees other people's incidents.</li>
 <li><strong>You will learn:</strong><ul>
@@ -822,7 +822,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> one tool, <code>find_cases(system)</code>, that reads four systems.</li>
 </ul>
 <h3 id="i8-legacy-systems-soap-and-files">I8. Legacy systems: SOAP and files</h3>
-<p><a href="modules/I8/I8.html">Open the lesson</a> · <a href="modules/I8/I8.md">Markdown</a> · <a href="modules/I8/I8_code.zip">Code</a> · 6 h, including the end of the phase</p>
+<p><a href="modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8.html">Open the lesson</a> · <a href="modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8.md">Markdown</a> · <a href="modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8_code.zip">Code</a> · 6 h, including the end of the phase</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a half-arrived bank file is imported as complete, and 340 customers hear that they have not paid.</li>
 <li><strong>You will learn:</strong><ul>
@@ -838,8 +838,8 @@ python first_call.py --effort low
 <ul class="checks">
 <li><label><input type="checkbox" data-save="c5"><span>Project v2 runs: a ticket enters by webhook, the worker answers from every source, and refunds are paid once</span></label></li>
 <li><label><input type="checkbox" data-save="c6"><span>You have written one failure story: what broke, what the trace showed, what you changed, and the numbers before and after</span></label></li>
-<li><label><input type="checkbox" data-save="c7"><span>You can answer the <a href="modules/I8/I8.html#checkpoint">checkpoint questions</a> without looking</span></label></li>
-<li><label><input type="checkbox" data-save="c8"><span>You have done the <a href="modules/I8/I8.html#mock-interview">45-minute mock interview</a> at the end of I8</span></label></li>
+<li><label><input type="checkbox" data-save="c7"><span>You can answer the <a href="modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8.html#checkpoint">checkpoint questions</a> without looking</span></label></li>
+<li><label><input type="checkbox" data-save="c8"><span>You have done the <a href="modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8.html#mock-interview">45-minute mock interview</a> at the end of I8</span></label></li>
 </ul>
 </section><section id="phase-3-expert-e1-to-e6"><h2>Phase 3: Expert (E1 to E6)</h2>
 <p><strong>Goal:</strong> make the system safe for many customers, prove its quality, and explain your decisions.</p>
@@ -852,7 +852,7 @@ python first_call.py --effort low
 <li>What evidence do you need before a new prompt goes to production?</li>
 </ul>
 <h3 id="e1-llm-gateway-and-fallback">E1. LLM gateway and fallback</h3>
-<p><a href="modules/E1/E1.html">Open the lesson</a> · <a href="modules/E1/E1.md">Markdown</a> · <a href="modules/E1/E1_code.zip">Code</a> · 5.5 h</p>
+<p><a href="modules/Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback/E1.html">Open the lesson</a> · <a href="modules/Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback/E1.md">Markdown</a> · <a href="modules/Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback/E1_code.zip">Code</a> · 5.5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a silent fallback doubles the bill, and sends hospital tickets to a provider outside the contract.</li>
 <li><strong>You will learn:</strong><ul>
@@ -865,7 +865,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> a gateway that every model call passes through, with an optional local provider.</li>
 </ul>
 <h3 id="e2-security">E2. Security</h3>
-<p><a href="modules/E2/E2.html">Open the lesson</a> · <a href="modules/E2/E2.md">Markdown</a> · <a href="modules/E2/E2_code.zip">Code</a> · 5.5 h</p>
+<p><a href="modules/Level%203%20-%20Expert/E2-%20Security/E2.html">Open the lesson</a> · <a href="modules/Level%203%20-%20Expert/E2-%20Security/E2.md">Markdown</a> · <a href="modules/Level%203%20-%20Expert/E2-%20Security/E2_code.zip">Code</a> · 5.5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> one friendly ticket gets 40 small refunds approved, INR 40,000 in one afternoon.</li>
 <li><strong>You will learn:</strong><ul>
@@ -878,7 +878,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> refund rules, an approval step and redaction. You then attack them with 15 tickets.</li>
 </ul>
 <h3 id="e3-multi-tenancy-audit-and-data-residency">E3. Multi-tenancy, audit and data residency</h3>
-<p><a href="modules/E3/E3.html">Open the lesson</a> · <a href="modules/E3/E3.md">Markdown</a> · <a href="modules/E3/E3_code.zip">Code</a> · 5.5 h</p>
+<p><a href="modules/Level%203%20-%20Expert/E3-%20Multi-tenancy,%20Audit%20and%20Data%20Residency/E3.html">Open the lesson</a> · <a href="modules/Level%203%20-%20Expert/E3-%20Multi-tenancy,%20Audit%20and%20Data%20Residency/E3.md">Markdown</a> · <a href="modules/Level%203%20-%20Expert/E3-%20Multi-tenancy,%20Audit%20and%20Data%20Residency/E3_code.zip">Code</a> · 5.5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a toy shop's customer gets a pharmacy's order from a shared cache.</li>
 <li><strong>You will learn:</strong><ul>
@@ -891,7 +891,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> two shops on one app, a test that tries ten doors between them, and a full history for each refund.</li>
 </ul>
 <h3 id="e4-evals-and-release">E4. Evals and release</h3>
-<p><a href="modules/E4/E4.html">Open the lesson</a> · <a href="modules/E4/E4.md">Markdown</a> · <a href="modules/E4/E4_code.zip">Code</a> · 5.5 h</p>
+<p><a href="modules/Level%203%20-%20Expert/E4-%20Evals%20and%20Release/E4.html">Open the lesson</a> · <a href="modules/Level%203%20-%20Expert/E4-%20Evals%20and%20Release/E4.md">Markdown</a> · <a href="modules/Level%203%20-%20Expert/E4-%20Evals%20and%20Release/E4_code.zip">Code</a> · 5.5 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> a shorter prompt works on five English tickets and breaks Bengali ones in every shop.</li>
 <li><strong>You will learn:</strong><ul>
@@ -904,7 +904,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> a release gate that blocks a worse prompt, and versioned prompts.</li>
 </ul>
 <h3 id="e5-batch-mcp-and-the-agent-sdk">E5. Batch, MCP and the Agent SDK</h3>
-<p><a href="modules/E5/E5.html">Open the lesson</a> · <a href="modules/E5/E5.md">Markdown</a> · <a href="modules/E5/E5_code.zip">Code</a> · 6 h</p>
+<p><a href="modules/Level%203%20-%20Expert/E5-%20Batch,%20MCP%20and%20the%20Agent%20SDK/E5.html">Open the lesson</a> · <a href="modules/Level%203%20-%20Expert/E5-%20Batch,%20MCP%20and%20the%20Agent%20SDK/E5.md">Markdown</a> · <a href="modules/Level%203%20-%20Expert/E5-%20Batch,%20MCP%20and%20the%20Agent%20SDK/E5_code.zip">Code</a> · 6 h</p>
 <ul>
 <li><strong>The failure it prevents:</strong> an SDK agent reads a secret file, although everybody thought it had only one tool.</li>
 <li><strong>You will learn:</strong><ul>
@@ -917,7 +917,7 @@ python first_call.py --effort low
 <li><strong>You will build:</strong> a nightly batch job and a shared MCP server for the order tools.</li>
 </ul>
 <h3 id="e6-load-failure-and-defending-the-design">E6. Load, failure and defending the design</h3>
-<p><a href="modules/E6/E6.html">Open the lesson</a> · <a href="modules/E6/E6.md">Markdown</a> · <a href="modules/E6/E6_code.zip">Code</a> · 7 h, plus a 45-minute mock interview</p>
+<p><a href="modules/Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design/E6.html">Open the lesson</a> · <a href="modules/Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design/E6.md">Markdown</a> · <a href="modules/Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design/E6_code.zip">Code</a> · 7 h, plus a 45-minute mock interview</p>
 <ul>
 <li><strong>The failure it prevents:</strong> "Tested with 1,000 users" turns out to mean a fake model that answers at once.</li>
 <li><strong>You will learn:</strong><ul>
@@ -937,19 +937,19 @@ python first_call.py --effort low
 <li><label><input type="checkbox" data-save="c12"><span>One enterprise adapter and one legacy source work, with a note on what was a mock</span></label></li>
 <li><label><input type="checkbox" data-save="c13"><span>All five drills have evidence: Claude down for 10 minutes, a slow Orders API, 100 copies of one webhook, a worker that dies during a refund, and a bad prompt version</span></label></li>
 <li><label><input type="checkbox" data-save="c14"><span>A 5-minute demo is ready, with at least one minute about a failure</span></label></li>
-<li><label><input type="checkbox" data-save="c15"><span>You have done the <a href="modules/E6/E6.html#mock-interview">final mock interview</a></span></label></li>
+<li><label><input type="checkbox" data-save="c15"><span>You have done the <a href="modules/Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design/E6.html#mock-interview">final mock interview</a></span></label></li>
 </ul>
 <p><strong>In an interview, be honest about the project.</strong> Say that it is a production-style project without a real customer, and say which parts were mocks. Then tell what broke and what you changed.</p>
 </section><section id="what-is-in-this-repository"><h2>What is in this repository</h2>
 <figure class="code"><figcaption><span>Files</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>README.md, README.html                         This guide
 Claude_API_Integration_Course_English.md/.html The syllabus: a short version of every module
 Claude_API_Course_Code.zip                     The starting state of your resolvedesk project
-modules/&lt;ID&gt;/                                  The 20 modules: HTML, Markdown and code
+modules/Level &lt;N&gt; - &lt;Level&gt;/&lt;ID&gt;- &lt;Title&gt;/      The 20 modules: HTML, Markdown and code
 openrouter/                                    Optional: a bridge to OpenRouter, with its tests
 modules/_build/                                Sources that generate the modules. Learners can ignore it
 Master_Prompt.md, .claude/, .agents/           Instructions used to write the course with an AI assistant
 </code></pre></figure>
-<p><code>modules/F1/F1_code/</code> is an unpacked copy of the F1 ZIP. Work in your own copy, so that <code>git pull</code> stays clean.</p>
+<p><code>modules/Level 1 - Fundamental/F1- HTTP and REST Foundation/F1_code/</code> is an unpacked copy of the F1 ZIP. Work in your own copy, so that <code>git pull</code> stays clean.</p>
 </section><section id="troubleshooting"><h2>Troubleshooting</h2>
 <ul>
 <li><strong>Tests fail right after setup:</strong> this is expected in <code>starter/</code>. Compare the numbers with the lab's <code>README.md</code>.</li>
@@ -1011,6 +1011,7 @@ Master_Prompt.md, .claude/, .agents/           Instructions used to write the co
 </div>
 <script>
 const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)];
+const DIR={"F1": "Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation", "F2": "Level%201%20-%20Fundamental/F2-%20Authentication", "F3": "Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call", "F4": "Level%201%20-%20Fundamental/F4-%20Structured%20Output", "F5": "Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming", "F6": "Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs", "I1": "Level%202%20-%20Intermediate/I1-%20The%20Tool%20Calling%20Loop", "I2": "Level%202%20-%20Intermediate/I2-%20External%20REST%20APIs%20and%20Idempotency", "I3": "Level%202%20-%20Intermediate/I3-%20Reliability", "I4": "Level%202%20-%20Intermediate/I4-%20Webhooks%20and%20Background%20Jobs", "I5": "Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching", "I6": "Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing", "I7": "Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems", "I8": "Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files", "E1": "Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback", "E2": "Level%203%20-%20Expert/E2-%20Security", "E3": "Level%203%20-%20Expert/E3-%20Multi-tenancy,%20Audit%20and%20Data%20Residency", "E4": "Level%203%20-%20Expert/E4-%20Evals%20and%20Release", "E5": "Level%203%20-%20Expert/E5-%20Batch,%20MCP%20and%20the%20Agent%20SDK", "E6": "Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design"};
 const M=[{"id": "F1", "t": "HTTP and REST foundations", "h": 6.0, "f": "a slow order system makes a program pay the same refund twice.", "l": ["HTTP methods, status codes, and what each one tells the caller to do", "When a repeated request is safe", "Cursor pagination over data that changes while you read", "API versions that do not break old clients, and <code>ETag</code> for two writers"], "b": "a mock Orders API that fails and stalls on purpose. Almost every later module calls it."}, {"id": "F2", "t": "Authentication", "h": 6.0, "f": "50 requests notice an expired token together and lock themselves out of the login server.", "l": ["API keys, OAuth client credentials and user logins, and when to use each", "What is inside a token and which parts to check", "How many requests share one token refresh", "Whose identity an agent should act with"], "b": "a login for the Orders API, and a client that stays logged in under load."}, {"id": "F3", "t": "Your first Claude call", "h": 5.0, "f": "an answer cut off after \"Refund the customer in full. Do not\" is shown as if it were complete.", "l": ["Every part of a Claude response, above all <code>stop_reason</code>", "Tokens, effort and the cost of a call", "How to hold a conversation with an API that has no memory", "Timeouts and retries for model calls"], "b": "one function for all Claude calls, with a log line and a cost for each."}, {"id": "F4", "t": "Structured output", "h": 5.0, "f": "a report about a burning charger gets a low priority, in perfectly valid JSON.", "l": ["What a JSON schema guarantees and what it cannot", "Schemas that let the model say \"I don't know\"", "Checking facts in your own code", "One repair attempt, then a person"], "b": "ticket triage with one repair."}, {"id": "F5", "t": "FastAPI service and streaming", "h": 5.0, "f": "a stream breaks in the middle of a sentence, and the page shows a green tick.", "l": ["Async code that does not block other users", "One shared client and one deadline", "A small, documented error contract", "Streaming with server-sent events, and every way a stream can end"], "b": "the triage endpoint and a streaming reply endpoint."}, {"id": "F6", "t": "Images and PDFs", "h": 7.0, "f": "edited or blurred receipts lead to 212 refunds that are too high.", "l": ["Refusing bad files before they cost anything", "What an image costs, and how to make it cheaper", "Getting \"unreadable\" instead of a guess", "Comparing a claim on a receipt with your own records"], "b": "receipt reading. This completes <strong>Project v1</strong>."}, {"id": "I1", "t": "The tool calling loop", "h": 6.0, "f": "an assistant repeats a failing lookup all night, and shows one customer another customer's order.", "l": ["The loop of <code>tool_use</code> and <code>tool_result</code>, with parallel calls", "Tool descriptions that Claude chooses correctly", "Error messages that help the model recover", "Limits by turns, time, money and repetition"], "b": "an agent that answers questions about orders."}, {"id": "I2", "t": "External REST APIs and idempotency", "h": 6.0, "f": "a timeout is treated as \"failed\", and the refund is paid again.", "l": ["Why no answer means \"unknown\"", "Idempotency keys that stay the same across retries, crashes and new runs", "How a server recognises a repeat", "Polite retries with backoff and jitter, only where they are safe"], "b": "a refund tool that pays exactly once for each order in a ticket."}, {"id": "I3", "t": "Reliability", "h": 6.0, "f": "retries in three layers send twelve requests for each question to a system that is already weak.", "l": ["How retries multiply, and why they belong in one layer", "One deadline around a whole request", "Saying no early when you are full", "The different kinds of <code>429</code>, and the right answer to each"], "b": "limits on concurrency, time and calls per request."}, {"id": "I4", "t": "Webhooks and background jobs", "h": 6.0, "f": "a restart silently loses 40 tickets that were already accepted.", "l": ["Checking the signature of a webhook", "Turning several deliveries of one event into one job", "A queue with leases that survives a crash at any line", "Returning results by polling and by callback"], "b": "a webhook endpoint, a job queue and a separate worker."}, {"id": "I5", "t": "Context and prompt caching", "h": 5.0, "f": "a clock at the top of the prompt makes caching 25 percent more expensive instead of cheaper.", "l": ["How the prompt cache works, and what one changed character does", "Calculating the cost with and without the cache", "Reading cache hits in the log", "Keeping a long conversation inside a token budget without losing key facts"], "b": "a cached policy assistant, and a context budget for long chats."}, {"id": "I6", "t": "Testing and tracing", "h": 5.5, "f": "Salesforce renames a field, and all 600 tests stay green.", "l": ["Which kind of test fits which risk", "Testing a tool loop without a network", "Contracts for APIs that you do not own", "Following one ticket through four programs with OpenTelemetry"], "b": "contract tests, and one trace for each ticket from webhook to refund."}, {"id": "I7", "t": "Enterprise systems: Salesforce, ServiceNow, Jira and SAP", "h": 5.5, "f": "a misspelt ServiceNow filter is ignored, and a customer sees other people's incidents.", "l": ["One adapter for each system, and one result shape for all", "Keeping values out of queries, so that nothing can be injected", "Paging, quotas and logins that differ from system to system", "Creating an SAP order without creating it twice"], "b": "one tool, <code>find_cases(system)</code>, that reads four systems."}, {"id": "I8", "t": "Legacy systems: SOAP and files", "h": 6.0, "f": "a half-arrived bank file is imported as complete, and 340 customers hear that they have not paid.", "l": ["Reading and writing SOAP messages safely", "Telling a wrong question from a broken server when both return <code>500</code>", "Importing a file completely or not at all", "Giving Claude old data together with its date"], "b": "the tools <code>get_stock</code> and <code>get_payment</code>. This completes <strong>Project v2</strong>."}, {"id": "E1", "t": "LLM gateway and fallback", "h": 5.5, "f": "a silent fallback doubles the bill, and sends hospital tickets to a provider outside the contract.", "l": ["Which failures another model can solve", "Circuit breakers with a single test request", "Fallbacks that show up in logs and traces", "Reserving money before a call, and limits for each tenant"], "b": "a gateway that every model call passes through, with an optional local provider."}, {"id": "E2", "t": "Security", "h": 5.5, "f": "one friendly ticket gets 40 small refunds approved, INR 40,000 in one afternoon.", "l": ["Direct and hidden prompt injection", "Limits in code that hold even when the model is fooled", "Approval by a person, and paying exactly what was approved", "Redacting personal data, and rotating secrets while the system runs"], "b": "refund rules, an approval step and redaction. You then attack them with 15 tickets."}, {"id": "E3", "t": "Multi-tenancy, audit and data residency", "h": 5.5, "f": "a toy shop's customer gets a pharmacy's order from a shared cache.", "l": ["Taking the tenant from the login and from nothing else", "Separating caches, files, queues and costs", "Row-level security and its traps", "Audit logs that reveal changes, and rules for residency and retention"], "b": "two shops on one app, a test that tries ten doors between them, and a full history for each refund."}, {"id": "E4", "t": "Evals and release", "h": 5.5, "f": "a shorter prompt works on five English tickets and breaks Bengali ones in every shop.", "l": ["Building a golden set and choosing measures that matter", "Finding weak slices, and telling progress from noise", "Checking a judge model against people", "Shadow runs, canaries and rollback with one command"], "b": "a release gate that blocks a worse prompt, and versioned prompts."}, {"id": "E5", "t": "Batch, MCP and the Agent SDK", "h": 6.0, "f": "an SDK agent reads a secret file, although everybody thought it had only one tool.", "l": ["Message Batches at half the price, and recovery without paying twice", "An MCP server that knows who is asking", "Locking an Agent SDK agent away from files and the shell", "Choosing between your own loop, a batch, MCP and the SDK"], "b": "a nightly batch job and a shared MCP server for the order tools."}, {"id": "E6", "t": "Load, failure and defending the design", "h": 7.0, "f": "\"Tested with 1,000 users\" turns out to mean a fake model that answers at once.", "l": ["p50, p95 and p99, error rate, and cost for each solved ticket", "Calculating which limit runs out first", "What a load test proves and what it does not", "Writing a design document that explains what you rejected"], "b": "a one-command start, five failure drills with evidence, and a two-page design document. This completes <strong>Project v3</strong>."}],FAST=["F3", "F4", "I1", "I2", "I3", "I7", "E2", "E4"],T=[["The shop sends a ticket", "A customer writes to a shop. The shop sends the ticket to ResolveDesk as a signed webhook.", ["I4"], "A stranger sends invented tickets."], ["The app checks who is calling", "The app verifies the signature and takes the shop from the login, never from the text.", ["I4", "E3"], "One shop reads the data of another."], ["The queue stores it", "The ticket is saved before the app says yes. A repeated delivery of the same event becomes the same job.", ["I4"], "A restart loses accepted tickets."], ["The worker starts the agent loop", "A worker takes the job and starts a loop with limits for turns, time and money.", ["I1", "I3", "I4"], "One ticket runs all night."], ["Personal data is replaced", "Emails, phone numbers and card numbers become placeholders before anything is sent.", ["E2"], "Card numbers end up in prompts and logs."], ["The gateway picks a model", "It checks the budget of the shop, avoids a model that keeps failing, and records which one answers.", ["E1"], "An outage or a silent fallback surprises you."], ["Claude asks for facts", "Claude requests a tool. Your code runs it, with the permissions of the customer who is logged in.", ["I1", "I7", "I8"], "The model guesses, or shows someone else's order."], ["The refund is decided by code", "Small refunds are paid by rules. Larger ones wait for a person. A key makes sure that each is paid once.", ["I2", "E2"], "A timeout or a clever ticket pays too much."], ["The shop gets the answer", "The result goes back by callback, or the shop asks for it. A trace and an audit log keep the whole history.", ["I4", "I6", "E3"], "Nobody can explain what happened."]],NAMES={F:"Phase 1: Fundamental",I:"Phase 2: Intermediate",E:"Phase 3: Expert"},KEY="resolvedesk-readme";
 let s={};try{s=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
 s.done??={};s.box??={};s.route??="full";s.pick??="F1";
@@ -1023,16 +1024,16 @@ function draw(){
   $("#left").textContent=h?`${d.length} of ${r.length} modules done, about ${h} hours left`:"All modules of this route are done";
   $$("[data-route]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.route===s.route));
   $$(".mod").forEach(b=>{const m=M.find(x=>x.id===b.dataset.id);b.classList.toggle("out",!inRoute(m));b.setAttribute("aria-pressed",m.id===s.pick);b.title=m.t;$("small",b).textContent=s.done[m.id]?"done":inRoute(m)?m.h+" h":"skip";});
-  const next=r.find(m=>!s.done[m.id]),go=$("#resume");go.href=next?`modules/${next.id}/${next.id}.html`:"#map";go.textContent=next?(d.length?"Continue with ":"Start with ")+next.id:"See the course map";
+  const next=r.find(m=>!s.done[m.id]),go=$("#resume");go.href=next?`modules/${DIR[next.id]}/${next.id}.html`:"#map";go.textContent=next?(d.length?"Continue with ":"Start with ")+next.id:"See the course map";
 }
 function card(){const m=M.find(x=>x.id===s.pick);
-  $("#card").innerHTML=`<h3>${m.id}. ${m.t}</h3><p><strong>The failure it prevents:</strong> ${m.f}</p><p><strong>You will learn:</strong></p><ul>${m.l.map(x=>`<li>${x}</li>`).join("")}</ul><p><strong>You will build:</strong> ${m.b}</p><label class="mark"><input type="checkbox" id="fin" ${s.done[m.id]?"checked":""}>I have finished ${m.id}</label><div class="buttons"><a class="btn primary" href="modules/${m.id}/${m.id}.html">Open ${m.id}</a></div>`;
+  $("#card").innerHTML=`<h3>${m.id}. ${m.t}</h3><p><strong>The failure it prevents:</strong> ${m.f}</p><p><strong>You will learn:</strong></p><ul>${m.l.map(x=>`<li>${x}</li>`).join("")}</ul><p><strong>You will build:</strong> ${m.b}</p><label class="mark"><input type="checkbox" id="fin" ${s.done[m.id]?"checked":""}>I have finished ${m.id}</label><div class="buttons"><a class="btn primary" href="modules/${DIR[m.id]}/${m.id}.html">Open ${m.id}</a></div>`;
   $("#fin").onchange=e=>{s.done[m.id]=e.target.checked;save();draw()};}
 $$(".mod").forEach(b=>b.onclick=()=>{s.pick=b.dataset.id;save();draw();card()});
 $$("[data-route]").forEach(b=>b.onclick=()=>{s.route=b.dataset.route;save();draw()});draw();card();
 let at=0;$("#track").innerHTML=T.map((t,i)=>`<li><button type="button" aria-label="Step ${i+1}: ${t[0]}">${i+1}</button></li>`).join("");
 function go(i){at=i;const t=T[i];$$("#track button").forEach((b,j)=>{b.classList.toggle("past",j<i);j===i?b.setAttribute("aria-current","step"):b.removeAttribute("aria-current")});
-  $("#stop").innerHTML=`<h3>${i+1}. ${t[0]}</h3><p>${t[1]}</p><p><strong>Without it:</strong> ${t[3]}</p><p><strong>Built in:</strong> ${t[2].map(x=>`<a href="modules/${x}/${x}.html">${x}</a>`).join(", ")}</p>`;
+  $("#stop").innerHTML=`<h3>${i+1}. ${t[0]}</h3><p>${t[1]}</p><p><strong>Without it:</strong> ${t[3]}</p><p><strong>Built in:</strong> ${t[2].map(x=>`<a href="modules/${DIR[x]}/${x}.html">${x}</a>`).join(", ")}</p>`;
   $("#back").disabled=!i;$("#next").textContent=i===T.length-1?"Start again":"Next step";}
 $$("#track button").forEach((b,i)=>b.onclick=()=>go(i));$("#back").onclick=()=>go(at-1);$("#next").onclick=()=>go((at+1)%T.length);go(0);
 const FLOW={mock:[["Your terminal","ANTHROPIC_BASE_URL points to port 9002."],["Claude is a mock","Free. Fixed rules, the same answers each time, and outages on command.",1],["Company systems","The Orders API and the others run on your computer."]],
