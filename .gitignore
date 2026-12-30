@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Local secrets and lab data
+.env
+*.db
+
+# macOS
+.DS_Store
