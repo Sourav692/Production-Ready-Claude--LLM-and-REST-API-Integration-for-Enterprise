@@ -325,6 +325,7 @@
 </tr>
 </tbody>
 </table></div>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">Claude answers</div><p></p></li><li class="do"><div class="box">Read input_tokens and output_tokens. Thinking is output</div><p></p></li><li class="ask"><div class="box">Haiku 5.5 and a prompt over 100,000 tokens?</div><ul><li><b>yes</b><span class="box">Take the prices for longer prompts</span><i>go to “Tokens x price, for input and for output”</i></li></ul><p>no</p></li><li class="do"><div class="box">Take the normal prices of the model</div><p></p></li><li class="do"><div class="box">Tokens x price, for input and for output</div><p></p></li><li class="do"><div class="box">Add both and divide by 1,000,000</div></li></ol></figure>
 <p><strong>Effort</strong> has five levels: <code>low</code>, <code>medium</code>, <code>high</code>, <code>xhigh</code> and <code>max</code>. On all three models the <a href="https://platform.claude.com/docs/en/build-with-claude/effort">default is <code>medium</code></a>. It is a signal and not a budget. A hard question still gets some thinking at <code>low</code>. Anthropic publishes <a href="https://platform.claude.com/docs/en/build-with-claude/thinking/examples/comparing-effort-levels">one measured example</a>, one prompt sent to Claude Opus 5.6 at each level:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>

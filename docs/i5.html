@@ -131,6 +131,7 @@
 </table></div>
 <p>The size of the prompt is the sum of all three. This is easy to get wrong: with a good cache, <code>input_tokens</code> is a very small number, and a dashboard that shows only this field tells you that the prompts have become tiny.</p>
 <p>Before you send something, you can ask for its size. <a href="https://platform.claude.com/docs/en/build-with-claude/token-counting">Token counting</a> costs nothing and has rate limits of its own. The result is an estimate. It counts tools, system prompt, messages and files, and it does not know about the cache.</p>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">One part of the prompt</div><p></p></li><li class="ask"><div class="box">Was it found in the cache?</div><ul><li><b>yes</b><span class="box">cache_read_input_tokens</span><i>go to “Size of the prompt: the sum of all three”</i></li></ul><p>no</p></li><li class="ask"><div class="box">Was it written to the cache?</div><ul><li><b>yes</b><span class="box">cache_creation_input_tokens</span><i>go to “Size of the prompt: the sum of all three”</i></li></ul><p>no, it is after the last mark</p></li><li class="do"><div class="box">input_tokens</div><p></p></li><li class="do"><div class="box">Size of the prompt: the sum of all three</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>A chat about the refund policy with 30 short questions, measured on our mock:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>

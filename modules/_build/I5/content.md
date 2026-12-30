@@ -70,6 +70,18 @@ The size of the prompt is the sum of all three. This is easy to get wrong: with 
 
 Before you send something, you can ask for its size. [Token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting) costs nothing and has rate limits of its own. The result is an estimate. It counts tools, system prompt, messages and files, and it does not know about the cache.
 
+```mermaid
+flowchart TD
+  A["One part of the prompt"] --> B{"Was it found in the cache?"}
+  B -->|no| C{"Was it written to the cache?"}
+  B -->|yes| X["cache_read_input_tokens"]
+  X --> E
+  C -->|no, it is after the last mark| D["input_tokens"]
+  C -->|yes| Y["cache_creation_input_tokens"]
+  Y --> E
+  D --> E["Size of the prompt: the sum of all three"]
+```
+
 ### Worked example
 
 A chat about the refund policy with 30 short questions, measured on our mock:

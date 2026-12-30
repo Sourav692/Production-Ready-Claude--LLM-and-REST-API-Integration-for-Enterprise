@@ -209,6 +209,7 @@ X-Tenant: demo_shop
 </table></div>
 <p>The last row is common in other AI systems. A vector index stores texts as lists of numbers and finds similar ones. Give each tenant its own area, often called a namespace. A filter after the search is worse: the ten best hits may all belong to others, and your tenant gets nothing. And one forgotten filter is a leak.</p>
 <p><strong>What may be shared?</strong> Things without data of a tenant. Our circuit breakers from E1 are shared on purpose. If Claude Sonnet is down, it is down for all shops, and the second one should not have to find out alone.</p>
+<figure class="diagram"><ol class="flow"><li class="do"><div class="box">A place that remembers something</div><p></p></li><li class="ask"><div class="box">Does it hold data of a tenant?</div><ul><li><b>no, like a circuit breaker</b><span class="box">All shops may share it</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Does the key, row or file name the shop?</div><ul><li><b>no</b><span class="box">Add the shop</span><i>go to “Does the key, row or file name the shop?”</i></li></ul><p>yes</p></li><li class="do"><div class="box">The shops are separate</div></li></ol></figure>
 <h3>Worked example</h3>
 <p>Both shops ask the same question within 30 seconds:</p>
 <figure class="code"><figcaption><span>Key: the question</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>demo_shop    "How expensive was ord_0001?"   nothing saved   INR 510
