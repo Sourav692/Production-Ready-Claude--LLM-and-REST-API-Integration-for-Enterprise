@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResolveDesk course map</title>
+<meta name="claude:search" content="Animated infographic of the Production-Ready Claude course. Four diagrams show how the ResolveDesk support assistant grows over 20 modules: one for the whole system and one for each level. Moving dots are requests. Choose a module to see its part of the system. Also a course map or architecture diagram.">
+<meta name="description" content="Animated diagrams of the 20 modules of the Production-Ready Claude course and the ResolveDesk project.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+/* Hallmark · shape: app screen · genre: editorial · theme: Almanac (from README.html) · signature: the system map that grows from v1 to v3 */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(oklch(84% 0.012 245), oklch(20% 0.016 245));
+  --sheet: light-dark(oklch(93.5% 0.008 245), oklch(15.5% 0.014 245));
+  --ink: light-dark(oklch(16% 0.020 245), oklch(95% 0.008 245));
+  --ink-2: light-dark(oklch(24% 0.018 245), oklch(87% 0.010 245));
+  --muted: light-dark(oklch(36% 0.016 245), oklch(75% 0.012 245));
+  --rule: light-dark(oklch(58% 0.016 240), oklch(48% 0.016 240));
+  --accent: light-dark(oklch(43% 0.180 350), oklch(78% 0.130 350));
+  --accent-ink: light-dark(oklch(97% 0.006 245), oklch(18% 0.020 350));
+  --font: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+*, *::before, *::after { box-sizing: border-box; min-width: 0; }
+html, body { overflow-x: clip; }
+body { margin: 0; background: var(--paper); color: var(--ink-2); font: 400 17px/1.5 var(--font); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.in { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+header { background: var(--accent); color: var(--accent-ink); padding: 28px 0 24px; }
+header .in { display: flex; flex-wrap: wrap; gap: 12px 32px; align-items: end; justify-content: space-between; }
+header div div { flex: 1 1 460px; }
+h1, h2, h3 { margin: 0; line-height: 1.08; letter-spacing: -0.015em; text-wrap: balance; overflow-wrap: break-word; }
+h1 { font-size: clamp(32px, 4.6vw, 50px); font-weight: 600; }
+h2 { font-size: clamp(28px, 3.4vw, 38px); font-weight: 600; color: var(--ink); }
+p { margin: 8px 0 0; max-width: 66ch; }
+section { padding: 36px 0 48px; }
+section:nth-of-type(odd) { background: var(--sheet); }
+#play { flex: none; min-height: 44px; padding: 0 20px; font: 600 16px/1 var(--font); color: var(--accent); background: var(--accent-ink); border: 0; border-radius: 2px; cursor: pointer; }
+#play:hover { text-decoration: underline; }
+#play:active, .steps button:active { transform: translateY(1px); }
+#play:focus-visible { outline-color: var(--accent-ink); }
+figure { margin: 24px 0 0; }
+.scroll { overflow-x: auto; }
+svg { display: block; width: 100%; min-width: 800px; height: auto; font-family: var(--font); }
+figcaption { margin-top: 8px; font-size: 15px; color: var(--muted); max-width: 80ch; }
+.node rect { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.5; transition: fill .3s, stroke .3s; }
+section:nth-of-type(even) .node rect { fill: var(--sheet); }
+.node text { fill: var(--ink); text-anchor: middle; font-size: 14px; font-weight: 600; transition: fill .3s; }
+.node .id { font-size: 12.5px; font-weight: 500; fill: var(--muted); }
+.node.on rect { fill: var(--accent) !important; stroke: var(--accent); }
+.node.on text { fill: var(--accent-ink) !important; }
+.node.later rect { fill: none !important; stroke: var(--rule); stroke-dasharray: 4 5; }
+.node.later text { fill: var(--muted); font-weight: 400; }
+.edge path { fill: none; stroke: var(--rule); stroke-width: 1.5; marker-end: url(#a); transition: stroke .3s; }
+.edge text { font-size: 12.5px; fill: var(--muted); }
+.edge.on path { stroke: var(--accent); stroke-width: 2.5; marker-end: url(#b); }
+.edge.on text { fill: var(--ink); font-weight: 600; }
+.edge.off { visibility: hidden; }
+.dot circle { fill: var(--accent); stroke: var(--sheet); stroke-width: 2; }
+.dot path { display: none; stroke: var(--sheet); stroke-width: 2.2; }
+.dot.fail circle { fill: var(--ink); }
+.dot.fail path { display: block; }
+.steps { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 4px 24px; }
+@media (min-width: 900px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } .steps.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.steps button { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; height: 100%; padding: 12px; text-align: left; font: 400 15.5px/1.42 var(--font); color: var(--ink-2); background: none; border: 0; border-top: 2px solid var(--rule); border-radius: 0; cursor: pointer; }
+.steps button:hover { border-top-color: var(--accent); }
+.steps button[aria-pressed="true"] { background: var(--accent); border-top-color: var(--accent); color: var(--accent-ink); }
+.steps b { display: block; font-size: 17px; line-height: 1.25; font-weight: 600; }
+.steps span { display: block; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;min-width:0;width:0" aria-hidden="true"><defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--rule)"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--accent)"/></marker>
+</defs></svg>
+<header><div class="in"><div>
+<h1>How ResolveDesk grows in 20 modules</h1>
+<p>One support assistant, three versions, about 115 hours of work.</p>
+</div><button id="play" type="button">Pause</button></div></header>
+<main></main>
+<noscript><p class="in">The diagrams need JavaScript. README.md has the course map as text.</p></noscript>
+<script>
+{
+// Node: [x, y, label, second line, width, version]. Edge: [path, label, x, y, versions, anchor].
+// Step: {t: title, s: lines, on: nodes, flow: phases}. A phase is a list of "edge", "edge*5" (five dots),
+// "edge!" (fails on the way) or "-edge" (runs backwards).
+const MAPS = [
+{ id: "system", h: 560, title: "The whole system",
+  text: "Each version keeps what the last one could do. Dashed parts are not built yet.",
+  cap: "Dots are requests. A dark dot with a cross is a request that failed.",
+  nodes: {
+    shop: [90, 70, "Shop", "sends a ticket", , 1], app: [285, 70, "App", "F4 to F6, I4, E3", , 1], queue: [480, 70, "Queue", "I4", , 2],
+    worker: [675, 70, "Worker", "I1, I3, I4", , 2], redact: [870, 70, "Redaction", "E2", , 3], gate: [870, 185, "Gateway", "E1", , 3],
+    claude: [870, 300, "Claude", "F3, I5", , 1], person: [90, 420, "A person", "E2", , 3], refund: [285, 420, "Refund tool", "I2, E2", , 2],
+    orders: [480, 420, "Orders API", "F1, F2, E5", , 1], cases: [675, 420, "Four systems", "I7", , 2], legacy: [870, 420, "SOAP, bank file", "I8", , 2],
+    trace: [130, 515, "Traces and tests", "I6", 212, 2], audit: [363, 515, "Audit log", "E3", 212, 3],
+    evals: [597, 515, "Evals before release", "E4", 212, 3], drills: [830, 515, "Load tests and drills", "E6", 212, 3] },
+  edges: {
+    in: ["M156 60H216", "", 0, 0], out: ["M219 82H159", "", 0, 0], q: ["M351 70H411", "", 0, 0, [2, 3]], w: ["M546 70H606", "", 0, 0, [2, 3]],
+    ac: ["M300 96V300H801", "ticket", 520, 292, [1]], ao: ["M270 96V360H480V391", "checks the order", 330, 352, [1]],
+    r: ["M741 70H801", "", 0, 0, [3]], g: ["M870 96V156", "", 0, 0, [3]], c: ["M870 211V271", "", 0, 0, [3]],
+    wc: ["M700 96V300H801", "", 0, 0, [2]], cw: ["M804 300H700V99", "asks for a tool", 708, 292, [2, 3]],
+    t1: ["M650 96V360H285V391", "", 0, 0, [2, 3]], t2: ["M650 96V360H480V391", "", 0, 0, [2, 3]],
+    t3: ["M650 96V360H675V391", "", 0, 0, [2, 3]], t4: ["M650 96V360H870V391", "tools", 760, 352, [2, 3]],
+    pay: ["M351 420H411", "pays", 366, 412, [2, 3]], ask: ["M219 420H159", "large", 173, 412, [3]], back: ["M675 44V20H90V41", "answer", 370, 14, [2, 3]] },
+  steps: [
+    { v: 1, t: "Version 1", s: ["Modules F1 to F6, 34 hours", "A service that calls Claude, checks the JSON, streams replies and reads receipts."],
+      flow: [["in"], ["ac"], ["-ac"], ["ao"], ["-ao"], ["out"]] },
+    { v: 2, t: "Version 2", s: ["Modules I1 to I8, 46 hours", "Claude uses tools. Tickets survive a crash, and each refund is paid once."],
+      flow: [["in*5"], ["q"], ["w"], ["wc"], ["cw"], ["t2", "t3", "t4"], ["-t2", "-t3", "-t4"], ["t1"], ["pay"], ["back"]] },
+    { v: 3, t: "Version 3", s: ["Modules E1 to E6, 35 hours", "Several shops, a budget for each, limits on refunds, and evidence that it holds under load."],
+      flow: [["in*3"], ["q*3"], ["w"], ["r"], ["g"], ["c"], ["cw"], ["t1", "t3", "t4"], ["pay", "ask"], ["back"]] }] },
+
+{ id: "level-1", h: 500, title: "Level 1: one call you can trust",
+  text: "F1 and F2 teach the web rules. Claude arrives in F3, and its answers become data, a service and a reader of receipts.",
+  cap: "Project version 1. Choose a module to see its part.",
+  nodes: {
+    user: [90, 70, "Browser", "waits for a reply"], app: [285, 70, "FastAPI app", "F5"], call: [480, 70, "One call function", "F3"], claude: [870, 70, "Claude", ""],
+    file: [90, 205, "Receipt", "photo or PDF"], check: [675, 205, "Schema and rules", "F4"], person: [870, 205, "A person", "F4"],
+    look: [285, 340, "File checks", "F6"], read: [480, 340, "Claude reads it", "F6"], cmp: [675, 340, "Compare amounts", "F6"], cli: [870, 340, "Orders client", "F2"],
+    login: [675, 450, "Login server", "F2"], orders: [870, 450, "Orders API", "F1"] },
+  edges: {
+    in: ["M156 60H216", "", 0, 0], out: ["M219 82H159", "", 0, 0], ac: ["M351 70H411", "", 0, 0], cc: ["M546 70H801", "tokens, effort, cost", 610, 62],
+    rep: ["M850 96V138H675V176", "answer and stop_reason", 690, 131], fix: ["M609 193H480V99", "one repair", 510, 185], ok: ["M609 220H300V99", "valid labels", 400, 238],
+    give: ["M741 205H801", "gives up", 746, 197], up: ["M156 205H240V99", "upload", 166, 197], lk: ["M270 96V311", "", 0, 0], rd: ["M351 340H411", "", 0, 0],
+    cp: ["M546 340H606", "", 0, 0], co: ["M741 340H801", "", 0, 0], lo: ["M850 366V396H675V421", "one refresh", 715, 389], or: ["M885 366V421", "", 0, 0] },
+  steps: [
+    { t: "F1 HTTP and REST", s: ["Without it, a slow order system makes a program pay the same refund twice.", "You build a mock Orders API that fails on purpose."], on: ["cli", "orders"], flow: [["or!"], ["or"], ["-or"]] },
+    { t: "F2 Authentication", s: ["Without it, 50 requests see an expired token and lock themselves out.", "You build a client that shares one token refresh."], on: ["cli", "login", "orders"], flow: [["co*6"], ["lo"], ["-lo"], ["or*6"]] },
+    { t: "F3 First Claude call", s: ["Without it, an answer cut off after “Do not” looks complete.", "You build one function for all calls, with a log and a cost."], on: ["call", "claude"], flow: [["ac"], ["cc"], ["rep"]] },
+    { t: "F4 Structured output", s: ["Without it, a burning charger gets low priority in valid JSON.", "You build ticket triage with one repair, then a person."], on: ["check", "call", "person"], flow: [["cc"], ["rep"], ["fix"], ["cc"], ["rep"], ["ok", "give"]] },
+    { t: "F5 Service and streaming", s: ["Without it, a stream breaks mid-sentence and the page shows a green tick.", "You build the triage endpoint and a streaming reply."], on: ["user", "app"], flow: [["in"], ["ac"], ["cc"], ["rep"], ["ok"], ["out*7"]] },
+    { t: "F6 Images and PDFs", s: ["Without it, edited receipts lead to 212 refunds that are too high.", "You build receipt reading, checked against your own records."], on: ["file", "look", "read", "cmp"], flow: [["up"], ["lk"], ["rd"], ["cp"], ["co"], ["or"], ["-or"]] }] },
+
+{ id: "level-2", h: 500, title: "Level 2: actions that survive failure",
+  text: "Claude now acts through your code. Every action stays safe under timeouts, load and crashes.",
+  cap: "Project version 2. In I4, five copies of one webhook become one job.",
+  nodes: {
+    shop: [90, 75, "Shop", "sends webhooks"], sig: [285, 75, "Signature check", "I4"], queue: [480, 75, "Job queue", "I4"], worker: [675, 75, "Worker loop", "I1"], claude: [870, 75, "Claude", ""],
+    lim: [675, 200, "Limits, retries", "I3"], cache: [870, 200, "Prompt cache", "I5"],
+    refund: [285, 335, "Refund tool", "I2"], orders: [480, 335, "Orders API", ""], cases: [675, 335, "find_cases", "I7"], old: [870, 335, "Stock, payments", "I8"],
+    trace: [285, 450, "One trace through four programs", "I6", 390], four: [675, 450, "Salesforce, ServiceNow, Jira, SAP", "I7", 236], bank: [870, 450, "SOAP, bank file", "I8", 132] },
+  edges: {
+    in: ["M156 75H216", "", 0, 0], q: ["M351 75H411", "", 0, 0], w: ["M546 75H606", "", 0, 0], c: ["M741 65H801", "", 0, 0], cr: ["M804 87H744", "", 0, 0],
+    ca: ["M870 101V171", "same start", 878, 140], l: ["M675 101V171", "", 0, 0],
+    t1: ["M675 226V270H285V306", "", 0, 0], t2: ["M675 226V270H480V306", "", 0, 0], t3: ["M675 226V306", "", 0, 0], t4: ["M675 226V270H870V306", "", 0, 0],
+    pay: ["M351 335H411", "one key", 358, 327], f: ["M675 361V421", "", 0, 0], b: ["M870 361V421", "", 0, 0], back: ["M675 49V22H90V46", "answer by callback", 330, 16] },
+  steps: [
+    { t: "I1 Tool calling loop", s: ["Without it, an assistant repeats a failing lookup all night.", "You build an agent that answers questions about orders."], on: ["worker", "claude", "orders"], flow: [["c"], ["cr"], ["l"], ["t2"], ["-t2"], ["-l"], ["c"], ["cr"]] },
+    { t: "I2 Idempotency", s: ["Without it, a timeout counts as “failed” and the refund is paid again.", "You build a refund tool that pays once for each order."], on: ["refund", "orders"], flow: [["t1"], ["pay"], ["-pay!"], ["pay"], ["-pay"]] },
+    { t: "I3 Reliability", s: ["Without it, three layers of retries send twelve requests for one question.", "You build limits on time, calls and concurrency."], on: ["lim"], flow: [["l*6"], ["t2!"], ["t2"], ["-t2"]] },
+    { t: "I4 Webhooks and jobs", s: ["Without it, a restart loses 40 accepted tickets.", "You build a webhook endpoint, a queue and a separate worker."], on: ["sig", "queue", "worker"], flow: [["in*5"], ["q*5"], ["w!"], ["w"], ["back"]] },
+    { t: "I5 Prompt caching", s: ["Without it, a clock at the top of the prompt makes caching cost 25% more.", "You build a cached policy assistant with a token budget."], on: ["claude", "cache"], flow: [["c"], ["ca"], ["c*4"], ["-ca*4"], ["cr*4"]] },
+    { t: "I6 Testing and tracing", s: ["Without it, Salesforce renames a field and all 600 tests stay green.", "You build contract tests and one trace for each ticket."], on: ["trace", "shop", "sig", "worker", "orders"], flow: [["in"], ["q"], ["w"], ["l"], ["t2"]] },
+    { t: "I7 Enterprise systems", s: ["Without it, a misspelt filter shows a customer other people’s incidents.", "You build one tool that reads four systems."], on: ["cases", "four"], flow: [["t3"], ["f*4"], ["-f*4"], ["-t3"]] },
+    { t: "I8 Legacy systems", s: ["Without it, 340 customers hear that they have not paid.", "You build tools for a SOAP warehouse and a bank file."], on: ["old", "bank"], flow: [["t4"], ["b"], ["-b!"], ["b"], ["-b"], ["-t4"]] }] },
+
+{ id: "level-3", h: 595, title: "Level 3: safe for many shops",
+  text: "One door for all models, hard limits on what can go wrong, and evidence for each decision.",
+  cap: "Project version 3. In E1, the first model is down and the gateway tries the next one.",
+  nodes: {
+    a: [90, 55, "Shop A", "own login", 132], b: [90, 125, "Shop B", "own login", 132], app: [285, 90, "App", "E3"], worker: [480, 90, "Worker", ""], redact: [675, 90, "Redaction", "E2"], gate: [870, 90, "Gateway", "E1"],
+    son: [560, 225, "Sonnet", "first choice"], opus: [715, 225, "Opus", "second"], oll: [870, 225, "Ollama", "local"],
+    paid: [90, 225, "Paid once", "I2"], rules: [285, 225, "Refund rules", "E2"], person: [285, 335, "A person", "E2"], audit: [480, 335, "Audit log", "E3"],
+    prompt: [675, 335, "New prompt", "E4"], evals: [870, 335, "Eval gate", "E4"], shadow: [870, 440, "Shadow run", "E4"], canary: [675, 440, "One shop", "E4"], live: [480, 440, "All shops", "E4"],
+    old: [90, 440, "Old tickets", "E5"], batch: [285, 440, "Batch at night", "E5, half price"],
+    sdk: [90, 545, "Agent SDK", "E5"], mcp: [285, 545, "MCP server", "E5"], orders: [480, 545, "Orders API", ""], drills: [772, 545, "Load tests and five failure drills", "E6", 328] },
+  edges: {
+    ia: ["M156 55H190V82H216", "", 0, 0], ib: ["M156 125H190V98H216", "", 0, 0], w: ["M351 90H411", "", 0, 0], r: ["M546 90H606", "", 0, 0], g: ["M741 90H801", "", 0, 0],
+    m1: ["M870 116V160H560V196", "", 0, 0], m2: ["M870 116V160H715V196", "", 0, 0], m3: ["M870 116V196", "", 0, 0],
+    rf: ["M455 116V225H354", "refund", 374, 217], sm: ["M219 225H159", "small", 172, 217], lg: ["M285 251V306", "large", 293, 283], ap: ["M219 335H90V254", "approved", 125, 327], au: ["M351 335H411", "", 0, 0],
+    e1: ["M741 335H801", "", 0, 0], e2: ["M870 361V411", "passes", 878, 391], e3: ["M804 440H744", "", 0, 0], e4: ["M609 440H549", "", 0, 0],
+    ba: ["M156 440H216", "", 0, 0], sd: ["M156 545H216", "", 0, 0], mo: ["M351 545H411", "", 0, 0] },
+  steps: [
+    { t: "E1 Gateway and fallback", s: ["Without it, a silent fallback doubles the bill.", "You build a gateway that every model call passes through."], on: ["gate", "son", "opus", "oll"], flow: [["g"], ["m1!"], ["m2"], ["-m2"]] },
+    { t: "E2 Security", s: ["Without it, one friendly ticket gets 40 small refunds approved.", "You build refund rules, an approval step and redaction, then attack them."], on: ["redact", "rules", "person"], flow: [["r"], ["rf*3"], ["sm", "lg"], ["ap"]] },
+    { t: "E3 Tenants and audit", s: ["Without it, a toy shop’s customer gets a pharmacy’s order.", "You build two shops on one app and test ten doors between them."], on: ["a", "b", "app", "audit"], flow: [["ia"], ["-ia"], ["ib"], ["-ib"], ["w"], ["au"]] },
+    { t: "E4 Evals and release", s: ["Without it, a shorter prompt breaks Bengali tickets in every shop.", "You build a gate that blocks a worse prompt."], on: ["prompt", "evals", "shadow", "canary", "live"], flow: [["e1"], ["e2!"], ["e1"], ["e2"], ["e3"], ["e4"]] },
+    { t: "E5 Batch, MCP, Agent SDK", s: ["Without it, an SDK agent reads a secret file.", "You build a nightly batch job and a shared server for the order tools."], on: ["old", "batch", "sdk", "mcp"], flow: [["ba*6"], ["sd"], ["mo"], ["-mo"], ["-sd"]] },
+    { t: "E6 Load and design", s: ["Without it, “tested with 1,000 users” means a fake model that answers at once.", "You build a one-command start, five drills and a design document."], on: ["drills", "app", "worker", "gate"], flow: [["ia*6", "ib*6"], ["w*6"], ["r*6"], ["g*6"], ["m1!", "m2*3"], ["rf"]] }] }
+];
+const NS = "http://www.w3.org/2000/svg", still = matchMedia("(prefers-reduced-motion: reduce)");
+const PHASE = 850, REST = 700, LEAST = 5000, main = document.querySelector("main"), play = document.getElementById("play");
+let playing = !still.matches;
+
+main.innerHTML = MAPS.map(m => `<section id="${m.id}"><div class="in"><h2>${m.title}</h2><p>${m.text}</p>
+<figure><div class="scroll" tabindex="0" role="region" aria-label="Diagram: ${m.title}"><svg viewBox="0 0 960 ${m.h}" role="img" aria-label="${m.title}. ${m.text}">
+${Object.entries(m.edges).map(([k, e]) => `<g class="edge" data-k="${k}"><path d="${e[0]}"/>${e[1] ? `<text x="${e[2]}" y="${e[3]}">${e[1]}</text>` : ""}</g>`).join("")}
+${Object.entries(m.nodes).map(([k, [x, y, t, id, w = 132]]) => `<g class="node" data-k="${k}"><rect x="${x - w / 2}" y="${y - 26}" width="${w}" height="52" rx="3"/><text x="${x}" y="${y + (id ? -2 : 5)}">${t}</text>${id ? `<text class="id" x="${x}" y="${y + 16}">${id}</text>` : ""}</g>`).join("")}
+<g class="dots"></g></svg></div><figcaption>${m.cap}</figcaption></figure>
+<ul class="steps${m.steps.length > 6 ? " four" : ""}">${m.steps.map((s, i) => `<li><button type="button" data-i="${i}" aria-pressed="false"><b>${s.t}</b>${s.s.map(x => `<span>${x}</span>`).join("")}</button></li>`).join("")}</ul></div></section>`).join("");
+
+const parse = f => { const [, back, e, n, bad] = f.match(/^(-?)(\w+?)(?:\*(\d+))?(!?)$/); return { back: !!back, e, n: +(n || 1), bad: !!bad }; };
+for (const m of MAPS) {
+  m.el = document.getElementById(m.id); m.dots = m.el.querySelector(".dots"); m.clock = 0;
+  m.path = Object.fromEntries([...m.el.querySelectorAll(".edge")].map(g => [g.dataset.k, g.firstElementChild]));
+  for (const s of m.steps) s.flow = s.flow.map(p => p.map(parse));
+  m.el.querySelector(".steps").addEventListener("click", ev => {
+    const b = ev.target.closest("button"); if (!b) return;
+    m.held = true; show(m, +b.dataset.i);
+    m.el.querySelector("figure").scrollIntoView({ block: "nearest", behavior: still.matches ? "auto" : "smooth" });
+  });
+  show(m, still.matches && m.id === "system" ? 2 : 0);
+}
+function show(m, i) {
+  const s = m.steps[i], used = new Set(s.flow.flat().map(f => f.e)); m.step = i; m.clock = 0; m.dots.replaceChildren();
+  for (const g of m.el.querySelectorAll(".node")) {
+    const v = m.nodes[g.dataset.k][5];
+    g.classList.toggle("on", s.v ? v === s.v : s.on.includes(g.dataset.k)); g.classList.toggle("later", !!s.v && v > s.v);
+  }
+  for (const g of m.el.querySelectorAll(".edge")) {
+    const vs = m.edges[g.dataset.k][4];
+    g.classList.toggle("on", used.has(g.dataset.k)); g.classList.toggle("off", !!s.v && !!vs && !vs.includes(s.v));
+    if (used.has(g.dataset.k)) m.el.querySelector(".node").before(g); // active lines on top of grey ones
+  }
+  m.el.querySelectorAll(".steps button").forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+}
+function draw(m) {
+  const flow = m.steps[m.step].flow, cycle = flow.length * PHASE + REST, t = m.clock % cycle, k = Math.floor(t / PHASE), want = [];
+  for (const f of flow[k] || []) {
+    const p = m.path[f.e], len = f.len ??= p.getTotalLength();
+    for (let i = 0; i < f.n; i++) {
+      let u = (t % PHASE) / PHASE * (1 + (f.n - 1) * .09) - i * .09; if (u < 0 || u > 1) continue;
+      u = u * u * (3 - 2 * u); const stop = f.bad && u > .5; if (stop) u = .5;
+      const q = p.getPointAtLength((f.back ? 1 - u : u) * len); want.push([q.x, q.y, stop]);
+    }
+  }
+  while (m.dots.childElementCount < want.length) {
+    const g = document.createElementNS(NS, "g"); g.setAttribute("class", "dot");
+    g.innerHTML = '<circle r="7"/><path d="M-3-3L3 3M3-3L-3 3"/>'; m.dots.append(g);
+  }
+  [...m.dots.children].forEach((g, i) => {
+    const w = want[i]; g.style.display = w ? "" : "none"; if (!w) return;
+    g.setAttribute("transform", `translate(${w[0]} ${w[1]})`); g.classList.toggle("fail", w[2]);
+  });
+  if (!m.held && m.clock >= cycle * Math.ceil(LEAST / cycle)) show(m, (m.step + 1) % m.steps.length);
+}
+const seen = new Map(), watch = new IntersectionObserver(es => { for (const e of es) seen.set(e.target, e.isIntersecting); }, { threshold: .05 });
+for (const m of MAPS) watch.observe(m.el.querySelector("svg"));
+let last = 0;
+function frame(now) {
+  const dt = Math.min(now - last, 60); last = now;
+  if (playing) for (const m of MAPS) if (seen.get(m.el.querySelector("svg"))) { m.clock += dt; draw(m); }
+  requestAnimationFrame(frame);
+}
+const label = () => { play.textContent = playing ? "Pause" : "Play"; };
+play.addEventListener("click", () => { playing = !playing; if (playing) for (const m of MAPS) m.held = false; label(); });
+label(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

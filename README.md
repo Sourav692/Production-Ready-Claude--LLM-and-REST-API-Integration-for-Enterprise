@@ -58,6 +58,10 @@ flowchart TB
 
 ## What you will build
 
+![Animated diagram: ResolveDesk grows from version 1 to version 3](diagrams/system.svg)
+
+For the interactive version, download the repository and open `COURSE_MAP.html` in a browser.
+
 ResolveDesk is a support ticket assistant. It reads a ticket, looks up facts in company systems, answers the customer and pays refunds within strict limits. This is the path of one ticket in the finished version, with the module that builds each part:
 
 ```mermaid
@@ -282,6 +286,8 @@ The programs read every key from **environment variables**. You type them in the
 
 ## Phase 1: Fundamental (F1 to F6)
 
+![Animated diagram of modules F1 to F6: one checked Claude call behind an API](diagrams/level-1.svg)
+
 **Goal:** make one Claude call that you can trust, and put it behind your own API.
 
 **Why this order:** F1 and F2 teach the web rules that everything else depends on. Claude appears in F3. F4 to F6 turn its answers into data, a service, and a reader of documents.
@@ -375,6 +381,8 @@ The programs read every key from **environment variables**. You type them in the
 ---
 
 ## Phase 2: Intermediate (I1 to I8)
+
+![Animated diagram of modules I1 to I8: tools, jobs and company systems](diagrams/level-2.svg)
 
 **Goal:** let Claude act through your code, and keep every action safe when something fails.
 
@@ -495,6 +503,8 @@ The programs read every key from **environment variables**. You type them in the
 ---
 
 ## Phase 3: Expert (E1 to E6)
+
+![Animated diagram of modules E1 to E6: gateway, security, release and load tests](diagrams/level-3.svg)
 
 **Goal:** make the system safe for many customers, prove its quality, and explain your decisions.
 
