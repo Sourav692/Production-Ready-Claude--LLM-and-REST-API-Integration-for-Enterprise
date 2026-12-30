@@ -9,7 +9,7 @@ __pycache__/
 *.db
 
 # Your unzipped labs
-/labs/
+# /labs/
 
 # macOS
 .DS_Store

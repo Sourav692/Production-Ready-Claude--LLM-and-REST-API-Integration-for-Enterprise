@@ -1,0 +1,16 @@
+# Copy it to .github/workflows/cross_tenant.yml in the repository of the project.
+name: cross-tenant
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  leaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python leaks.py   # exit code 1 if a door is open. Mocks only, so no key is needed

@@ -1,0 +1,5 @@
+anthropic==2.25.0
+fastapi==0.168.5       # only for the mock
+python-dotenv==1.2.5
+uvicorn==0.58.0        # only for the mock
+pytest==9.2.0

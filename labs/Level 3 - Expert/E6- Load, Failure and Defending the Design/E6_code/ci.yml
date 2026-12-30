@@ -1,0 +1,43 @@
+# Copy it to .github/workflows/ci.yml in the repository of the project. It replaces evals.yml from E4.
+# Make both jobs required status checks in the rules of the main branch. Nothing here talks to a real service.
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:   # unit tests, contracts and the tests for data of other shops
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python prompts.py check
+      - run: python evals.py golden.jsonl --version v2
+  drills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python drills.py
+      - uses: actions/upload-artifact@v7
+        if: always()   # the proof is most interesting when a promise was broken
+        with:
+          name: evidence
+          path: evidence
