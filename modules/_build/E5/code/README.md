@@ -53,6 +53,21 @@ In a second terminal, in the same folder:
 In Windows PowerShell, use `$env:NAME="value"` instead of `export`, and `$env:MCP_TOKEN = python orders_mcp.py token cust_001`.
 
 The keys here protect nothing, since they stand in a public file. Never use them outside the lab.
-Nothing was tried with the real Claude API for this course.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Leave `serve_lab.py` running. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    mv batch.db batch-mock.db
+    python mcp_tools.py "Where is ord_0001?"
+    python agent_sdk_demo.py "Where is ord_0001?"
+    python make_old_tickets.py
+    head -3 old_tickets.jsonl > three.jsonl
+    python batch.py send three.jsonl
+    python batch.py collect
+
+Step 7 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
+
+The other programs were tested only against the mock.
 
 All names, shops, orders and tickets are invented.

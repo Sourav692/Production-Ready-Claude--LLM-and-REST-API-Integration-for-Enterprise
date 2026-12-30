@@ -744,19 +744,17 @@ Token counts of the mock are rough guesses. The number of turns is exact.
 
 ### Step 8. Optional: the real API
 
-This step costs money. One question costs around one cent on Sonnet 5.6, and the loop stops soon after $0.05. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The author has never run this code against the real API. The Orders API stays local.
+This step costs money. One question costs around one cent on Sonnet 5.6, and the loop stops soon after $0.05. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The author has never run this code against the real API. The Orders API stays local. The programs read your key from the file `.env`, as in F3.
 
 In the client terminal:
 
 @@shell
 unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python order_tools.py cust_001 "Which was more expensive, ord_0001 or ord_0021?"
 python order_tools.py cust_001 "Where is my order ord_9999?"
 python order_tools.py cust_001 "Where is my last order?"
 @@windows
 Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python order_tools.py cust_001 "Which was more expensive, ord_0001 or ord_0021?"
 python order_tools.py cust_001 "Where is my order ord_9999?"
 python order_tools.py cust_001 "Where is my last order?"

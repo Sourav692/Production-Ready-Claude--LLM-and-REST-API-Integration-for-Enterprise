@@ -7,7 +7,7 @@ So far, every request in ResolveDesk went the same way. Your own program called 
 | **You will be able to** | Send many requests through the Message Batches API and handle each kind of result. Find a batch again after a crash without paying twice. Turn a REST API into an MCP server that knows who is asking. Use this server from your own loop and from the Agent SDK. Lock an SDK agent, so that it cannot read files or run commands. Say in three lines why you chose one way. |
 | **Before you start** | Modules F1 to F6, I1 to I8 and E1 to E4. You need the agent loop and order tools (I1), the login of the Orders API (F2), the gateway (E1), redaction (E2), the shops (E3) and the prompt versions (E4). |
 | **Time** | About 6 hours: 1.5 hours for the lessons, 3 hours for the lab and the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz. |
-| **Cost** | Nothing. The lab runs against mocks. The Agent SDK is a download of about 100 MB and needs more than 300 MB on the disk, because it contains the Claude Code program. |
+| **Cost** | Nothing. The lab runs against mocks. One optional step calls the real API. The Agent SDK is a download of about 100 MB and needs more than 300 MB on the disk, because it contains the Claude Code program. |
 | **ResolveDesk milestone** | Old tickets are labelled at night for half the price. The order tools are available to every agent of the company, and each customer sees only the own orders. |
 
 Words used throughout:
@@ -849,6 +849,40 @@ The SDK says three turns and our loop says two, for the same two requests. It co
 
 Now write your own comparison into a file `comparison.md`, with at most one page: a table with effort, control, cost, security and what you would miss, and then three lines with your choice for the customer chat. The solutions contain an example.
 
+### Step 7. Optional: the real API
+
+This step costs money. Everything here cost $0.015 in our run. Set a spend limit in the [Claude Console](https://platform.claude.com) first. Leave `serve_lab.py` running, because the order tools come from there. The program reads your key from the file `.env`, as in F3. Move `batch.db` away first, if you have one. Its batches exist only on the mock:
+
+@@shell
+unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+mv batch.db batch-mock.db
+python mcp_tools.py "Where is ord_0001?"
+python agent_sdk_demo.py "Where is ord_0001?"
+python make_old_tickets.py
+head -3 old_tickets.jsonl > three.jsonl
+python batch.py send three.jsonl
+python batch.py collect
+@@windows
+Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+Rename-Item batch.db batch-mock.db
+python mcp_tools.py "Where is ord_0001?"
+python agent_sdk_demo.py "Where is ord_0001?"
+python make_old_tickets.py
+Get-Content old_tickets.jsonl -TotalCount 3 -Encoding utf8 | Set-Content three.jsonl -Encoding utf8
+python batch.py send three.jsonl
+python batch.py collect
+@@end
+
+Repeat the last command until no ticket is `sent`. Our batch was ready in less than two minutes. The [documentation](https://platform.claude.com/docs/en/build-with-claude/batch-processing) allows up to 24 hours.
+
+```text title="The costs of our run on 30 December 2026. Yours will differ"
+own loop, MCP server     $0.0041
+Agent SDK, MCP server    $0.0057
+batch of two tickets     $0.0029, at the normal price $0.0057
+```
+
+The order is the same as with the mock: the Agent SDK costs more for the same question, and the batch costs half. Afterwards, set the two lab variables again.
+
 ## Break it on purpose {#break}
 
 Undo each change afterwards. The server terminal must be running. All commands run in the lab terminal.
@@ -1297,7 +1331,7 @@ python mcp_tools.py "Where is ord_0001?"
 Order ord_0001 is shipped and cost INR 510.
 ```
 
-For the real night, a timer such as cron starts `batch.py send` in the evening and `batch.py collect` every 15 minutes. Before the first real batch, send ten tickets with a real key and compare the bill in the Console with `spend.py`. This was not done for this course.
+For the real night, a timer such as cron starts `batch.py send` in the evening and `batch.py collect` every 15 minutes. Before the first real batch, send ten tickets with a real key and compare the bill in the Console with `spend.py`. We have sent three, as in step 7 of the lab, and have not compared the bill.
 
 ### Done when
 

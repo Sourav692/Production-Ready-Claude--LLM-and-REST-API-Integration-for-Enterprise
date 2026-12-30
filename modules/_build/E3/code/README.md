@@ -66,4 +66,15 @@ In Windows PowerShell, write each setting like this: `$env:ORDERS_FAIL_RATE="0"`
 `$env:TENANT="second_shop"` first and `Remove-Item Env:TENANT` afterwards.
 
 All names, shops, orders and tickets are invented.
-This code was tested only against the mocks, never against the real Claude API.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. The Orders API must run. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    python order_tools.py cust_001 "How much was ord_0001?"
+    TENANT=second_shop python order_tools.py cust_001 "How much was ord_0001?"
+    python spend.py
+
+Step 7 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
+
+The other programs were tested only against the mocks.

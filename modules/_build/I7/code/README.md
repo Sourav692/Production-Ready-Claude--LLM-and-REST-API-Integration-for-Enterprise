@@ -57,4 +57,13 @@ In Windows PowerShell, write each setting like this: `$env:ENTERPRISE_URL="http:
 | `TRACE_DIR` | none | Folder for the spans |
 
 The logins of the mock, such as `sap-user` with `lab-only`, stand in a public file and protect nothing.
-This code was tested only against the mocks, never against a real Salesforce, ServiceNow, Jira, SAP or Claude.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Leave `ENTERPRISE_URL` set. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    python case_tools.py cust_001 "What is still open for me?"
+
+Step 7 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
+
+Salesforce, ServiceNow, Jira and SAP were always mocks.

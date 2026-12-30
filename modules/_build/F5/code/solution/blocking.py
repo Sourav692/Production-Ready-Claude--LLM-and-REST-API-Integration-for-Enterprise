@@ -5,6 +5,9 @@ import asyncio
 import time
 
 from anthropic import Anthropic, AsyncAnthropic
+from dotenv import load_dotenv
+
+load_dotenv()
 
 REQUEST = {"model": "claude-sonnet-5-6", "max_tokens": 1000, "messages": [{"role": "user", "content": "Hello"}]}
 

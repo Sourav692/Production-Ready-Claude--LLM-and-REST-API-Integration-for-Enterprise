@@ -14,6 +14,7 @@ import httpx2
 from anthropic import Anthropic, AsyncAnthropic
 from anthropic.lib.streaming import AsyncMessageStream
 from anthropic.types import Message, MessageParam, Usage
+from dotenv import load_dotenv
 
 from reliability import which_limit
 
@@ -23,7 +24,9 @@ MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-6")
 MAX_TOKENS = 4096  # thinking and answer share this
 SYSTEM = "You are a support analyst. Answer in two sentences."
 
-# Takes the credentials and the address from the environment.
+# The SDK takes the key and the address from the environment. load_dotenv() puts the key there from the file .env,
+# in this folder or in one above it. A value that is already set in the terminal wins.
+load_dotenv()
 client = Anthropic(timeout=120, max_retries=2)
 # [/setup]
 

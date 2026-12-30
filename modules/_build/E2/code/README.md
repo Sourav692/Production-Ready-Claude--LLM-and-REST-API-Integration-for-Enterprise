@@ -63,4 +63,13 @@ Terminal 3. The first command prints a secret for the fourth line:
 In Windows PowerShell, write each setting like this: `$env:ORDERS_FAIL_RATE="0"`.
 
 All names, orders and tickets are invented. The card numbers are public test numbers.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    python attack.py --ask
+
+Step 7 of the lab shows the costs and what to look at. This was not run for this course.
+
 This code was tested only against the mocks, never against the real Claude API.

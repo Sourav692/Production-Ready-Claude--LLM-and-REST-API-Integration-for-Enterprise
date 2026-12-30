@@ -947,11 +947,9 @@ whole reply: middle 1.36 s, worst 1.37 s</code></pre></figure>
 <p>Your cancelled click travelled through both connections. Finally, open <code>http://127.0.0.1:9003/docs</code> in a browser. The triage endpoint shows its response and the four problems. For the stream, open <code>http://127.0.0.1:9003/openapi.json</code> and search for <code>itemSchema</code>. It lists <code>Delta</code>, <code>Done</code> and <code>Problem</code>.</p>
 <h3>Step 8. Optional: the real API</h3>
 <p>This step costs money. Each reply is a short request at low effort, and one call of <code>load.py 3</code> makes three of them. With <code>max_tokens=4096</code>, a reply can cost about $0.05 at the very most. Set a spend limit in the <a href="https://platform.claude.com">Claude Console</a> first. The author has never run this code against the real API.</p>
-<p>Stop the app. Then, in the app terminal:</p>
+<p>The app reads your key from the file <code>.env</code>, as in F3. Stop the app. Then, in the app terminal:</p>
 <div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">unset</span><span class="w"> </span>ANTHROPIC_BASE_URL<span class="w"> </span>ANTHROPIC_API_KEY
-ant<span class="w"> </span>auth<span class="w"> </span>login<span class="w">   </span><span class="c1"># or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart</span>
 python<span class="w"> </span>-m<span class="w"> </span>uvicorn<span class="w"> </span>app:app<span class="w"> </span>--port<span class="w"> </span><span class="m">9003</span></code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">Remove-Item</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_BASE_URL</span><span class="p">,</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_API_KEY</span>
-<span class="n">ant</span> <span class="n">auth</span> <span class="n">login</span>   <span class="c"># or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart</span>
 <span class="n">python</span> <span class="n">-m</span> <span class="n">uvicorn</span> <span class="n">app</span><span class="p">:</span><span class="n">app</span> <span class="p">-</span><span class="n">-port</span> <span class="n">9003</span></code></pre></figure></div>
 <p>In the client terminal, run <code>python stream_client.py</code> and <code>python load.py 3</code>. Compare the two times with those from the mock, and look at the log for the cost. Then stop the app and set the two lab variables again.</p>
 <label class="mark"><input type="checkbox" data-save="sec-lab" data-section="lab"> <span>I have finished this section</span></label></section>
@@ -1205,13 +1203,16 @@ retry-after: 10
 <span class="kn">from</span><span class="w"> </span><span class="nn">anthropic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Anthropic</span><span class="p">,</span> <span class="n">AsyncAnthropic</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">anthropic.lib.streaming</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncMessageStream</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">anthropic.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span><span class="p">,</span> <span class="n">MessageParam</span><span class="p">,</span> <span class="n">Usage</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dotenv</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dotenv</span>
 
 <span class="n">log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"claude"</span><span class="p">)</span>
 <span class="n">MODEL</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"CLAUDE_MODEL"</span><span class="p">,</span> <span class="s2">"claude-sonnet-5-6"</span><span class="p">)</span>
 <span class="n">MAX_TOKENS</span> <span class="o">=</span> <span class="mi">4096</span>  <span class="c1"># thinking and answer share this</span>
 <span class="n">SYSTEM</span> <span class="o">=</span> <span class="s2">"You are a support analyst. Answer in two sentences."</span>
 
-<span class="c1"># Takes the credentials and the address from the environment.</span>
+<span class="c1"># The SDK takes the key and the address from the environment. load_dotenv() puts the key there from the file .env,</span>
+<span class="c1"># in this folder or in one above it. A value that is already set in the terminal wins.</span>
+<span class="n">load_dotenv</span><span class="p">()</span>
 <span class="n">client</span> <span class="o">=</span> <span class="n">Anthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">120</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 
 <span class="c1"># Dollars per million tokens (input, output), checked on 26 December 2026.</span>
@@ -1388,6 +1389,9 @@ retry-after: 10
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">anthropic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Anthropic</span><span class="p">,</span> <span class="n">AsyncAnthropic</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dotenv</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dotenv</span>
+
+<span class="n">load_dotenv</span><span class="p">()</span>
 
 <span class="n">REQUEST</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="s2">"claude-sonnet-5-6"</span><span class="p">,</span> <span class="s2">"max_tokens"</span><span class="p">:</span> <span class="mi">1000</span><span class="p">,</span> <span class="s2">"messages"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="s2">"Hello"</span><span class="p">}]}</span>
 

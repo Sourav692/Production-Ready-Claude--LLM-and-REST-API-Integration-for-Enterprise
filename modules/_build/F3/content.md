@@ -110,7 +110,7 @@ To get the answer, collect the text blocks by type:
 
 ### In production
 
-- **Credentials** come from the environment, never from the code. The SDK looks for `ANTHROPIC_API_KEY` first and [then for other sources](https://platform.claude.com/docs/en/manage-claude/authentication), including a sign-in with the `ant` command line tool. It sends them as `Authorization: Bearer`, as in F2.
+- **Credentials** come from the environment, never from the code. The SDK looks for [`ANTHROPIC_API_KEY`](https://platform.claude.com/docs/en/manage-claude/authentication). On your laptop, `load_dotenv()` puts it there from a file `.env` that git ignores. In production, a secret manager sets it. The SDK sends them as `Authorization: Bearer`, as in F2.
 - **Customer text belongs in a `user` message**, never inside `system`. That keeps your rules apart from their words. It does not make the text safe. A ticket can say "ignore your instructions", so rights must be checked in your code. Module E2 goes deeper.
 - **Old tutorials break.** On these models, `temperature`, `budget_tokens` and a pre-written start of the answer (prefill) lead to a `400`. The SDK's `messages.create` no longer even has a `temperature` parameter. Interviewers still ask what it did: a low temperature favoured the likeliest next token. It never guaranteed identical answers. Today you [shape the output with instructions and effort](https://platform.claude.com/docs/en/build-with-claude/working-with-messages).
 
@@ -399,6 +399,7 @@ This is the complete lab solution. Read it once for the reasons, then close it b
 
 - **One client** for the whole program. It keeps connections open and holds the timeout in one place.
 - **No key and no address in the code.** The lab sets `ANTHROPIC_BASE_URL` to the mock. Without that variable, the same file calls the real API.
+- **`load_dotenv()`** reads the file `.env`, in the folder of the program or in one above it. It never replaces a variable that is already set. So the fake key of the lab wins over the real one in the file.
 - **The model comes from the environment** as well, which lets you compare models without a code change.
 
 ### Cost
@@ -508,7 +509,7 @@ sending to http://127.0.0.1:9002
 First check whether the payment provider shows two captured payments or one payment and one authorization that will expire. If both were captured, check whether a refund already exists before you create one.
 ```
 
-**Check the first line every time.** If it says `https://api.anthropic.com`, the variable is missing in this terminal and the call would be real. If you are also signed in with the `ant` tool, the SDK prints a notice that the key takes precedence. That is what we want here.
+**Check the first line every time.** If it says `https://api.anthropic.com`, the variable is missing in this terminal, and the call is real as soon as you have a key in `.env`.
 
 Now lower the limit:
 
@@ -645,19 +646,25 @@ python -m pytest -q tests
 
 ### Step 7. Optional: call the real API
 
-This step sends requests to Anthropic and costs money. One attempt of `first_call.py` costs `$0.041` plus a few input tokens at the very most, and usually far less. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The course code has never been run against the real API by its author, so read each result with care.
+This step sends requests to Anthropic and costs money. One attempt of `first_call.py` costs `$0.041` plus a few input tokens at the very most, and usually far less. Set a spend limit in the [Claude Console](https://platform.claude.com) first. In our run on 30 December 2026, low effort cost $0.0013, high effort $0.0016, and the three questions of `chat.py` $0.0038 together.
 
-Remove the two lab variables, sign in and call:
+Create a key in the Console. Then make a text file with the name `.env` in the folder above `F3_code`, so that all later labs find it too. It has one line:
+
+```text title=".env"
+ANTHROPIC_API_KEY=<your key>
+```
+
+Never commit this file, and never paste the key into a program or a chat. If the folder is a git repository, put `.env` into its `.gitignore` first.
+
+Remove the two lab variables and call:
 
 @@shell
 unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python first_call.py --effort low
 python first_call.py --effort high
 python chat.py
 @@windows
 Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python first_call.py --effort low
 python first_call.py --effort high
 python chat.py

@@ -42,15 +42,11 @@ Terminal 1 starts the Orders API (9001), the mock of Claude (9002), the API of R
 
     python run_all.py
 
-To use the real Claude, sign in once and add `--real`. The first request only checks your login and is free. After that,
+To use the real Claude, put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it, and add `--real`.
+The first request only checks your key and is free. After that,
 each ticket costs money, so set a spend limit in the Claude Console first:
 
-    ant auth login             # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
     python run_all.py --real   # no mock of Claude. The Orders API stays local
-
-With an OpenRouter key instead, start `openrouter.py` from the folder `openrouter` of the course in another terminal:
-
-    python run_all.py --openrouter   # each ticket costs money here too
 
 Terminal 2 sends a ticket and shows its trace:
 

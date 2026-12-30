@@ -727,7 +727,7 @@ The skipped file belongs to the challenge. One of the tests kills a real process
 
 ### Step 7. Optional: the real Claude
 
-This step costs a few cents at most. The refund itself still goes to the mock Orders API on your computer. Use a new terminal in `starter`, without `ANTHROPIC_BASE_URL`, with your own credentials for the Claude API and the two `ORDERS_` values:
+This step costs a few cents at most. The refund itself still goes to the mock Orders API on your computer. Use a new terminal in `starter`, without `ANTHROPIC_BASE_URL`, without `ANTHROPIC_API_KEY`, and with the two `ORDERS_` values. The program reads your key from the file `.env`, as in F3:
 
 @@shell
 source ../.venv/bin/activate

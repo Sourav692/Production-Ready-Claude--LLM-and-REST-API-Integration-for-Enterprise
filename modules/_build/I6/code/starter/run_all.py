@@ -1,8 +1,7 @@
 """Starts the four programs of the lab, and starts the worker again if it dies. Ctrl+C stops all of them.
 
 python run_all.py          Claude is the mock, and nothing costs money
-python run_all.py --real   Claude is real, with your own login. Costs money. The Orders API stays local
-python run_all.py --openrouter   Claude comes through openrouter.py, which must run already. Costs money too
+python run_all.py --real   Claude is real, with the key from your file .env. Costs money. The Orders API stays local
 
 Settings: MOCK_PORT (9002) and all settings of the programs, such as MOCK_DELAY. The secrets below are for this lab.
 They protect nothing, since they stand in a public file."""
@@ -12,14 +11,13 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 
 from anthropic import Anthropic, AnthropicError
+from dotenv import load_dotenv
 
 from orders_auth import add_client
 
 MOCK_PORT = os.getenv("MOCK_PORT", "9002")
-BRIDGE = "http://127.0.0.1:9006"  # openrouter.py of this course. It holds the key, and no program here sees it
 FAKE_KEY = "not-a-real-key"
 # Without --real, these two win over your terminal, so a real key never gets in by accident.
 MOCK = {"ANTHROPIC_BASE_URL": f"http://127.0.0.1:{MOCK_PORT}", "ANTHROPIC_API_KEY": FAKE_KEY}
@@ -33,38 +31,24 @@ def web(app: str, port: str) -> list[str]:
     return [sys.executable, "-m", "uvicorn", app, "--port", port, "--log-level", "warning"]
 
 
-def check_login() -> None:
-    """One free request. Without a working login, we stop before anything starts."""
+def check_key() -> None:
+    """One free request. Without a working key, we stop before anything starts."""
     os.environ.pop("ANTHROPIC_BASE_URL", None)
     if os.environ.get("ANTHROPIC_API_KEY") == FAKE_KEY:
         del os.environ["ANTHROPIC_API_KEY"]
+    load_dotenv()
     try:
         with Anthropic(timeout=20) as client:
             client.models.list(limit=1)
-    except (AnthropicError, TypeError) as e:  # TypeError: there is no login at all
-        sys.exit(f"No access to the real Claude API: {type(e).__name__}. Sign in with ant auth login, or set ANTHROPIC_API_KEY.")
-
-
-def check_bridge() -> None:
-    """Free: only the bridge answers, and OpenRouter hears nothing."""
-    try:
-        with urllib.request.urlopen(BRIDGE, timeout=5) as reply:
-            found = b'"openrouter"' in reply.read(100)
-    except OSError:
-        found = False
-    if not found:
-        sys.exit(f"openrouter.py does not answer at {BRIDGE}. Start it in another terminal first.")
+    except (AnthropicError, TypeError) as e:  # TypeError: there is no key at all
+        sys.exit(f"No access to the real Claude API: {type(e).__name__}. Put ANTHROPIC_API_KEY into a file .env.")
 
 
 def main(claude: str) -> None:
     if claude == "real":
-        check_login()
+        check_key()
         env = {**LAB, **os.environ}
         print("REAL CLAUDE: every ticket costs money", flush=True)
-    elif claude == "openrouter":
-        check_bridge()
-        env = {**LAB, **os.environ, **MOCK, "ANTHROPIC_BASE_URL": BRIDGE}
-        print("OPENROUTER: every ticket costs money", flush=True)
     else:
         env = {**LAB, **FAST, **os.environ, **MOCK}
     # A new database for each start: new logins, and no refunds from the last time. Jobs stay in jobs.db.
@@ -102,7 +86,5 @@ def main(claude: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    which = parser.add_mutually_exclusive_group()
-    which.add_argument("--real", dest="claude", action="store_const", const="real", help="the real Claude API. Costs money")
-    which.add_argument("--openrouter", dest="claude", action="store_const", const="openrouter", help="through openrouter.py. Costs money")
+    parser.add_argument("--real", dest="claude", action="store_const", const="real", help="the real Claude API. Costs money")
     main(parser.parse_args().claude or "mock")

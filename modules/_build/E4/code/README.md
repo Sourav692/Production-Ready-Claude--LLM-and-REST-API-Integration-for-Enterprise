@@ -44,6 +44,15 @@ No other terminal is needed. The programs start the mock themselves. In `solutio
 
 In Windows PowerShell, use `$env:JOBS_DB="shadow.db"` first, and then `python rehearse.py`.
 
-`RUN_LIVE=1` makes `evals.py` and `judge.py` ask the real Claude, which costs money. This was never tried for this course.
+## Run against the real API (optional, billed)
+
+Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one above it. Then:
+
+    unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+    RUN_LIVE=1 python evals.py golden.jsonl --version v2
+
+Step 7 of the lab shows the costs and what to look at. This was not run for this course.
+
+`RUN_LIVE=1` makes `evals.py` and `judge.py` ask the real Claude, which costs money.
 
 All names, shops, orders and tickets are invented.

@@ -180,7 +180,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Cost</strong></td>
-<td>Nothing. The lab runs against mocks.</td>
+<td>Nothing. The lab runs against mocks. One optional step calls the real API.</td>
 </tr>
 <tr>
 <td><strong>ResolveDesk milestone</strong></td>
@@ -1058,6 +1058,16 @@ python3<span class="w"> </span>-m<span class="w"> </span>venv<span class="w"> </
          Operations:
             GetStock(Sku: xsd:string) -&gt; Sku: xsd:string, Quantity: xsd:int</code></pre></figure>
 <p>This is the fastest way to get an overview of an unknown SOAP service.</p>
+<h3>Step 8. Optional: the real API</h3>
+<p>This step costs money. The question cost half a cent in our run. Set a spend limit in the <a href="https://platform.claude.com">Claude Console</a> first. The warehouse stays a mock, so leave <code>ENTERPRISE_URL</code> set, and <code>payments.db</code> must contain the file from step 5. The program reads your key from the file <code>.env</code>, as in F3.</p>
+<div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">unset</span><span class="w"> </span>ANTHROPIC_BASE_URL<span class="w"> </span>ANTHROPIC_API_KEY
+python<span class="w"> </span>legacy_tools.py<span class="w"> </span>cust_001<span class="w"> </span><span class="s2">"Is SKU-1 in stock, and has my payment for ord_0001 arrived?"</span></code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">Remove-Item</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_BASE_URL</span><span class="p">,</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_API_KEY</span> <span class="n">-ErrorAction</span> <span class="n">SilentlyContinue</span>
+<span class="n">python</span> <span class="n">legacy_tools</span><span class="p">.</span><span class="n">py</span> <span class="n">cust_001</span> <span class="s2">"Is SKU-1 in stock, and has my payment for ord_0001 arrived?"</span></code></pre></figure></div>
+<figure class="code"><figcaption><span>From our run on 30 December 2026. Your answer will differ</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>  get_stock {"sku": "SKU-1"}: ok
+  get_payment {"order_id": "ord_0001"}: ok
+  turns: 2, tool calls: 2, cost: $0.0049
+Yes, SKU-1 is in stock, with 7 pieces available. The bank had reported your payment of ₹510 for ord_0001 as received, according to data up to 29 December 2026.</code></pre></figure>
+<p>Look at the last words. Claude passes on the age of the data, because every result carries <code>as_of</code>. Afterwards, set the two lab variables again.</p>
 <label class="mark"><input type="checkbox" data-save="sec-lab" data-section="lab"> <span>I have finished this section</span></label></section>
 <section id="break" aria-labelledby="break-h"><h2 id="break-h">Break it on purpose</h2>
 <p>Undo each change afterwards.</p>

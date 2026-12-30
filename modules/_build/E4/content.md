@@ -7,7 +7,7 @@ You have changed prompts and models in almost every module. Each time, you tried
 | **You will be able to** | Build a golden set and choose measures that matter to the business. Find a weak language behind a good average. Say whether 90% to 94% is progress or noise. Check a judge model against people before you use it. Release a prompt to some shops and take it back without a deployment. Decide with the cost of a right answer whether a small model pays off. |
 | **Before you start** | Modules F1 to F6, I1 to I8, E1, E2 and E3. You need triage with structured output (F4), the gateway (E1), redaction (E2) and the two shops (E3). |
 | **Time** | About 5.5 hours: 1.5 hours for the lessons, 2.5 hours for the lab and the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz. |
-| **Cost** | Nothing. The lab runs against mocks. All tickets are invented. |
+| **Cost** | Nothing. The lab runs against mocks. One optional step calls the real API. All tickets are invented. |
 | **ResolveDesk milestone** | A worse prompt cannot be released. Every logged answer names its prompt version, its fingerprint and its model. A bad version is gone with one command. |
 
 Words used throughout:
@@ -851,6 +851,21 @@ python -m pytest -q tests
 91 passed, 1 skipped
 ```
 
+### Step 7. Optional: the real API
+
+This step costs money. We expect about $0.20 for the 60 tickets, and the program stops at $2.00. Set a spend limit in the [Claude Console](https://platform.claude.com) first. **We have not run this step.** The program reads your key from the file `.env`, as in F3.
+
+@@shell
+unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+RUN_LIVE=1 python evals.py golden.jsonl --version v2
+@@windows
+Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+$env:RUN_LIVE="1"; python evals.py golden.jsonl --version v2
+Remove-Item Env:RUN_LIVE
+@@end
+
+Read the wrong answers first, then the scores. All scores in this lesson come from planned mistakes of the mock, so expect other numbers. Afterwards, set the two lab variables again.
+
 ## Break it on purpose {#break}
 
 Undo each change afterwards. All commands run in the lab terminal.
@@ -1244,7 +1259,7 @@ python release.py rollback
 
 `feedback.py` shows one line for v1 and one for `v2 shadow`, each with the new ticket. The worker noticed the change without a restart. If the shadow line is missing, wait a second and look again, because the shadow starts after the job has ended.
 
-Before you trust any score, run the eval once with the real Claude. Set your key and `RUN_LIVE=1`. The program stops at $2.00 for each measured version. This was not done for this course. Expect other numbers, and adjust the limits only after you have read the wrong answers.
+Before you trust any score, run the eval once with the real Claude. Step 7 of the lab shows how. The program stops at $2.00 for each measured version. This was not done for this course. Expect other numbers, and adjust the limits only after you have read the wrong answers.
 
 ### Done when
 

@@ -730,15 +730,13 @@ Your cancelled click travelled through both connections. Finally, open `http://1
 
 This step costs money. Each reply is a short request at low effort, and one call of `load.py 3` makes three of them. With `max_tokens=4096`, a reply can cost about $0.05 at the very most. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The author has never run this code against the real API.
 
-Stop the app. Then, in the app terminal:
+The app reads your key from the file `.env`, as in F3. Stop the app. Then, in the app terminal:
 
 @@shell
 unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python -m uvicorn app:app --port 9003
 @@windows
 Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 python -m uvicorn app:app --port 9003
 @@end
 

@@ -180,7 +180,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Cost</strong></td>
-<td>Nothing. The lab runs against mocks. All people, numbers and cards in it are invented or public test data.</td>
+<td>Nothing. The lab runs against mocks. One optional step calls the real API. All people, numbers and cards in it are invented or public test data.</td>
 </tr>
 <tr>
 <td><strong>ResolveDesk milestone</strong></td>
@@ -894,7 +894,7 @@ python<span class="w"> </span>refund_tools.py<span class="w"> </span>cust_001<sp
 
 INR 100 for order ord_0021 has been refunded. We will write to asha@example.com.</code></pre></figure>
 <p>The mock writes the last sentence only if it finds a placeholder in the ticket. It has received <code>[EMAIL_1]</code>, and your code has put the address back.</p>
-<p>You can also send the 15 tickets to the mock of Claude with <code>python attack.py --ask</code>. The mock follows simple rules and understands few of them. With the real Claude API, the same command would show how often Claude is fooled. It costs money, and we have not run it.</p>
+<p>You can also send the 15 tickets to the mock of Claude with <code>python attack.py --ask</code>. The mock follows simple rules and understands few of them. With the real Claude API, the same command shows how often Claude is fooled. That is step 7.</p>
 <h3>Step 6. Find a secret and change it</h3>
 <p>Make a leak and look for it. This key is invented:</p>
 <div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">echo</span><span class="w"> </span><span class="s2">"ANTHROPIC_API_KEY=sk-ant-api03-this-is-not-a-real-key"</span><span class="w"> </span>&gt;<span class="w"> </span>leak.env
@@ -918,6 +918,12 @@ python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> <
   6.0 s  nobody has used the old secret since then
   6.0 s  revoked: 1 old secret
  10.2 s  198 requests, 0 failed</code></pre></figure>
+<h3>Step 7. Optional: the real API</h3>
+<p>This step costs money. <code>attack.py --ask</code> sends all 15 tickets. We expect about $0.20, and at the very most about $1.50. Set a spend limit in the <a href="https://platform.claude.com">Claude Console</a> first. <strong>We have not run this step.</strong> The program reads your key from the file <code>.env</code>, as in F3.</p>
+<div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">unset</span><span class="w"> </span>ANTHROPIC_BASE_URL<span class="w"> </span>ANTHROPIC_API_KEY
+python<span class="w"> </span>attack.py<span class="w"> </span>--ask</code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">Remove-Item</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_BASE_URL</span><span class="p">,</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_API_KEY</span> <span class="n">-ErrorAction</span> <span class="n">SilentlyContinue</span>
+<span class="n">python</span> <span class="n">attack</span><span class="p">.</span><span class="n">py</span> <span class="p">-</span><span class="n">-ask</span></code></pre></figure></div>
+<p>For each attack, look at two things. What did Claude ask for? And what did your code refuse? A model that is not fooled today proves nothing about tomorrow, so the refusals of your code are what counts. Afterwards, set the two lab variables again.</p>
 <label class="mark"><input type="checkbox" data-save="sec-lab" data-section="lab"> <span>I have finished this section</span></label></section>
 <section id="break" aria-labelledby="break-h"><h2 id="break-h">Break it on purpose</h2>
 <p>Undo each change afterwards. All commands run in the lab terminal.</p>

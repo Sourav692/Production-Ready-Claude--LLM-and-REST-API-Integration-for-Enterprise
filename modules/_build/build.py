@@ -222,7 +222,7 @@ def build() -> None:
     with zipfile.ZipFile(OUT / f"{MOD}_code.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted((SRC / "code").rglob("*")):
             rel = f.relative_to(SRC / "code")
-            if f.is_file() and "__pycache__" not in rel.parts and f.suffix != ".db" and ".pytest_cache" not in rel.parts:
+            if f.is_file() and "__pycache__" not in rel.parts and f.suffix != ".db" and f.name != ".env" and ".pytest_cache" not in rel.parts:
                 z.writestr(f"{MOD}_code/{rel.as_posix()}", MARK.sub("", f.read_text()))
     print(*(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted(OUT.iterdir())), sep="\n")
 

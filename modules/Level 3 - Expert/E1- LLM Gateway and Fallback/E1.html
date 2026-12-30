@@ -180,7 +180,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Cost</strong></td>
-<td>Nothing. The lab runs against mocks. You need no GPU and no real Ollama.</td>
+<td>Nothing. The lab runs against mocks. One optional step calls the real API. You need no GPU and no real Ollama.</td>
 </tr>
 <tr>
 <td><strong>ResolveDesk milestone</strong></td>
@@ -996,6 +996,23 @@ ollama/gemma4:e2b    right 1 of 4  $0.000000 and 0.0 s for each ticket</code></p
 python<span class="w"> </span>drill.py</code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">ollama</span> <span class="n">pull</span> <span class="n">gemma4</span><span class="p">:</span><span class="n">e2b</span>
 <span class="nv">$env:OLLAMA_URL</span><span class="p">=</span><span class="s2">"http://127.0.0.1:11434"</span>
 <span class="n">python</span> <span class="n">drill</span><span class="p">.</span><span class="n">py</span></code></pre></figure></div>
+<h3>Step 8. Optional: the real API</h3>
+<p>This step costs money. One ticket cost $0.0022 in our run. Set a spend limit in the <a href="https://platform.claude.com">Claude Console</a> first. The program reads your key from the file <code>.env</code>, as in F3. If Sonnet fails, the gateway asks Opus, which costs twice as much.</p>
+<div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">unset</span><span class="w"> </span>ANTHROPIC_BASE_URL<span class="w"> </span>ANTHROPIC_API_KEY
+python<span class="w"> </span>triage.py<span class="w"> </span><span class="s2">"Order ord_0001 was charged twice."</span>
+python<span class="w"> </span>spend.py</code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">Remove-Item</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_BASE_URL</span><span class="p">,</span> <span class="n">Env</span><span class="p">:</span><span class="n">ANTHROPIC_API_KEY</span> <span class="n">-ErrorAction</span> <span class="n">SilentlyContinue</span>
+<span class="n">python</span> <span class="n">triage</span><span class="p">.</span><span class="n">py</span> <span class="s2">"Order ord_0001 was charged twice."</span>
+<span class="n">python</span> <span class="n">spend</span><span class="p">.</span><span class="n">py</span></code></pre></figure></div>
+<figure class="code"><figcaption><span>From our run on 30 December 2026. Your answer will differ</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>sending to https://api.anthropic.com
+{
+  "category": "billing",
+  "priority": 2,
+  "order_id": "ord_0001",
+  "summary": "The customer reports being charged twice for an order.",
+  "needs_human": false
+}
+demo_shop    claude-sonnet-5-6       1 calls  $0.002230</code></pre></figure>
+<p>We left out the line of the log. If you did the lab with the same <code>spend.db</code>, your ledger also contains the calls to the mock. You cannot order an outage from the real API, so <code>drill.py</code> belongs to the mock. Afterwards, set the two lab variables again.</p>
 <label class="mark"><input type="checkbox" data-save="sec-lab" data-section="lab"> <span>I have finished this section</span></label></section>
 <section id="break" aria-labelledby="break-h"><h2 id="break-h">Break it on purpose</h2>
 <p>Undo each change afterwards. All commands run in the lab terminal.</p>
@@ -1490,6 +1507,7 @@ demo_shop    claude-sonnet-5-6       1 calls  $0.041685  1 not settled</code></p
 <span class="kn">from</span><span class="w"> </span><span class="nn">anthropic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Anthropic</span><span class="p">,</span> <span class="n">AsyncAnthropic</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">anthropic.lib.streaming</span><span class="w"> </span><span class="kn">import</span> <span class="n">AsyncMessageStream</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">anthropic.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">Message</span><span class="p">,</span> <span class="n">MessageParam</span><span class="p">,</span> <span class="n">Usage</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dotenv</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dotenv</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">reliability</span><span class="w"> </span><span class="kn">import</span> <span class="n">which_limit</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">tracing</span><span class="w"> </span><span class="kn">import</span> <span class="n">note</span><span class="p">,</span> <span class="n">prompt_version</span><span class="p">,</span> <span class="n">span</span>
@@ -1499,7 +1517,9 @@ demo_shop    claude-sonnet-5-6       1 calls  $0.041685  1 not settled</code></p
 <span class="n">MAX_TOKENS</span> <span class="o">=</span> <span class="mi">4096</span>  <span class="c1"># thinking and answer share this</span>
 <span class="n">SYSTEM</span> <span class="o">=</span> <span class="s2">"You are a support analyst. Answer in two sentences."</span>
 
-<span class="c1"># Takes the credentials and the address from the environment.</span>
+<span class="c1"># The SDK takes the key and the address from the environment. load_dotenv() puts the key there from the file .env,</span>
+<span class="c1"># in this folder or in one above it. A value that is already set in the terminal wins.</span>
+<span class="n">load_dotenv</span><span class="p">()</span>
 <span class="n">client</span> <span class="o">=</span> <span class="n">Anthropic</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">120</span><span class="p">,</span> <span class="n">max_retries</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
 
 <span class="c1"># Dollars per million tokens (input, output), checked on 28 December 2026.</span>

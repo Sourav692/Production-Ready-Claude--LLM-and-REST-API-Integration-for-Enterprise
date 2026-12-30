@@ -1,8 +1,7 @@
 """Starts ResolveDesk with one command: five servers and the worker. Ctrl+C stops all of them.
 
 python run_all.py          everything talks to mocks and costs nothing
-python run_all.py --real   Claude is real, with your own login. Costs money. All other systems are still mocks
-python run_all.py --openrouter   Claude comes through openrouter.py, which must run already. Costs money too
+python run_all.py --real   Claude is real, with the key from your file .env. Costs money. All other systems are still mocks
 
 Data goes into the current folder: jobs.db, orders.db, spend.db and traces.
 Settings that you can change: MOCK_PORT (9002), MOCK_DELAY, MOCK_PER_SECOND, ORDERS_FAIL_RATE, LEASE_SECONDS, RETRY_SECONDS."""
@@ -12,40 +11,31 @@ import signal
 import sys
 import time
 
-import httpx
 from anthropic import Anthropic, AnthropicError
+from dotenv import load_dotenv
 
-from stack import BRIDGE, FAKE_KEY, FIXED, Stack
+from stack import FAKE_KEY, FIXED, Stack
 
 FOR_THE_SHOP = ("RESOLVEDESK_KEY", "WEBHOOK_SECRET", "ANTHROPIC_BASE_URL")
 
 
-def check_login() -> None:
-    """One free request. Without a working login, we stop before anything starts."""
+def check_key() -> None:
+    """One free request. Without a working key, we stop before anything starts."""
     os.environ.pop("ANTHROPIC_BASE_URL", None)
     if os.environ.get("ANTHROPIC_API_KEY") == FAKE_KEY:
         del os.environ["ANTHROPIC_API_KEY"]
+    load_dotenv()
     try:
         with Anthropic(timeout=20) as client:
             client.models.list(limit=1)
-    except (AnthropicError, TypeError) as e:  # TypeError: there is no login at all
-        sys.exit(f"No access to the real Claude API: {type(e).__name__}. Sign in with ant auth login, or set ANTHROPIC_API_KEY.")
-
-
-def check_bridge() -> None:
-    """Free: only the bridge answers, and OpenRouter hears nothing."""
-    try:
-        found = httpx.get(BRIDGE, timeout=5).json() == {"bridge": "openrouter"}
-    except (httpx.HTTPError, ValueError):
-        found = False
-    if not found:
-        sys.exit(f"openrouter.py does not answer at {BRIDGE}. Start it in another terminal first.")
+    except (AnthropicError, TypeError) as e:  # TypeError: there is no key at all
+        sys.exit(f"No access to the real Claude API: {type(e).__name__}. Put ANTHROPIC_API_KEY into a file .env.")
 
 
 def main(claude: str) -> None:
-    if claude != "mock":
-        check_login() if claude == "real" else check_bridge()
-        print(f"{'REAL CLAUDE' if claude == 'real' else 'OPENROUTER'}: every ticket costs money. Do not run ramp.py now, because it sends many tickets at once.\n", flush=True)
+    if claude == "real":
+        check_key()
+        print("REAL CLAUDE: every ticket costs money. Do not run ramp.py now, because it sends many tickets at once.\n", flush=True)
     with Stack(".", show=True, claude=claude) as stack:
         print("ResolveDesk is running. In a second terminal, set these and send a ticket:\n")
         for name in FOR_THE_SHOP if claude == "mock" else FOR_THE_SHOP[:2]:
@@ -62,9 +52,7 @@ def main(claude: str) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    which = parser.add_mutually_exclusive_group()
-    which.add_argument("--real", dest="claude", action="store_const", const="real", help="the real Claude API. Costs money")
-    which.add_argument("--openrouter", dest="claude", action="store_const", const="openrouter", help="through openrouter.py. Costs money")
+    parser.add_argument("--real", dest="claude", action="store_const", const="real", help="the real Claude API. Costs money")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("stopped"))  # a plain kill must not leave the servers behind
     try:

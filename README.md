@@ -92,7 +92,7 @@ flowchart TB
 
 - Python 3.11 or newer
 - About 1 GB of free disk space (the Agent SDK in E5 alone needs more than 300 MB)
-- No API key for the labs. You need your own login or an OpenRouter key only for the optional runs in [Mock first, then real Claude](#mock-first-then-real-claude).
+- No API key for the labs. You need your own Claude API key only for the optional runs in [Mock first, then real Claude](#mock-first-then-real-claude).
 
 **Get the course:**
 
@@ -174,12 +174,11 @@ Do every lab on the mock first. It is free, and it gives the output that the les
 flowchart LR
     P["Course program"] --> Q{"ANTHROPIC_BASE_URL<br/>is set?"}
     Q -->|"yes, to port 9002"| M["Mock of Claude<br/>free, fixed rules"]
-    Q -->|"yes, to port 9006"| B["Bridge to OpenRouter<br/>billed, new answers"]
-    Q -->|"no, and you are signed in"| R["Real Claude<br/>billed, new answers"]
+    Q -->|"no, and your key is in .env"| R["Real Claude<br/>billed, new answers"]
     P --> O["Orders API and other<br/>company systems:<br/>always on your computer"]
 ```
 
-**Nobody has run this code with the real API or with OpenRouter for this course.** Expect different numbers and perhaps a surprise. Use only invented data.
+**The optional steps of F3, I4, I5, I7, I8, E1, E3 and E5 were run once with the real API,** on 30 December 2026, for about $0.10 in total. The others were not. Expect different numbers and perhaps a surprise. Use only invented data.
 
 ### What only real Claude can show you
 
@@ -196,61 +195,22 @@ flowchart LR
 
 1. Set a spend limit in the [Claude Console](https://platform.claude.com).
 2. Open a **new terminal** in the lab's `solution/` folder, or in `starter/` when you have finished. Activate the environment.
-3. Remove the two lab settings and sign in. You sign in only once:
+3. Create a key in the Console. Copy `.env.example` to `.env`, in the folder of this repository or in the folder that holds your labs, such as `~/course`. Put your key there. The programs find the file in their own folder or in any folder above it. Git ignores `.env` in this repository. Never commit it anywhere else.
+4. Remove the two lab settings, because a value in the terminal wins over the file:
 
 ```bash
 unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
 In Windows PowerShell:
 
 ```powershell
 Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 ```
 
 To go back to the mock, close this terminal, or set the two lab settings again.
 
-### Use OpenRouter in the place of the Claude API
-
-[`openrouter/openrouter.py`](openrouter/openrouter.py) is a small bridge. It runs where the mock would run, sends each request to [OpenRouter](https://openrouter.ai), and translates the names of the models. The code of the lessons does not change, so prices, limits and the gateway keep working.
-
-1. Create a key at OpenRouter and **give it a credit limit**.
-2. Open a terminal, activate the environment of any lab from F3 on, and start the bridge from the folder of this repository. It asks for your key and hides what you type:
-
-```bash
-python openrouter/openrouter.py
-```
-
-3. In the terminal of the lab, change only the address. The key stays the fake one, because the bridge has the real one:
-
-```bash
-export ANTHROPIC_BASE_URL=http://127.0.0.1:9006
-export ANTHROPIC_API_KEY=not-a-real-key
-python first_call.py --effort low
-```
-
-In Windows PowerShell:
-
-```powershell
-$env:ANTHROPIC_BASE_URL="http://127.0.0.1:9006"
-$env:ANTHROPIC_API_KEY="not-a-real-key"
-python first_call.py --effort low
-```
-
-- **The seven runs below work the same way,** with these two settings.
-- **The whole system (I6 and E6):** leave the bridge running and use `python run_all.py --openrouter`.
-- **To go back to the mock,** stop the bridge and set the address to `http://127.0.0.1:9002` again.
-- **No typing each time:** set `OPENROUTER_API_KEY` in the terminal of the bridge, or copy `openrouter/.env.example` to `openrouter/.env` and put the key there. Git ignores that file.
-
-These parts need the mock or the Claude API, because OpenRouter does not have the same feature:
-
-| Part | Why |
-|---|---|
-| F3 `budget.py`, I5 `context_budget.py` and `long_chat.py` | OpenRouter cannot count tokens before a request |
-| E5 `batch.py` | Its batches work in another way |
-| From E3 on, the shop `second_shop` | It demands the US as the place of processing. The bridge refuses, because it cannot promise that |
+Every lab from F3 on has an optional step with the commands for real Claude, except I6 and E6, which use `run_all.py --real`.
 
 ### The seven runs that are worth the money
 
@@ -278,10 +238,9 @@ In I6 and E6, one option starts everything with the real Claude. The company sys
 python run_all.py --real
 ```
 
-- **It checks your login first,** with a free request, and stops if that fails.
-- **Without `--real`, it always uses the mock,** even if your terminal has a real key.
+- **It checks your key first,** with a free request, and stops if that fails.
+- **Without `--real`, it always uses the mock,** even if a real key is in your terminal or in `.env`.
 - **Send single tickets** with `shop.py`. Never run `ramp.py` against it, because it sends many tickets at once.
-- **With OpenRouter,** use `--openrouter` in the place of `--real`.
 
 ### What stays on the mock
 
@@ -293,13 +252,12 @@ python run_all.py --real
 
 ## Keys and settings
 
-The programs read every key from **environment variables**. You type them in the terminal, and they are gone when you close it. Nearly all of them are invented for the labs, so there is nothing to buy.
+The programs read every key from **environment variables**. You type them in the terminal, and they are gone when you close it. Only the real Claude key comes from a file, `.env`. Nearly all of them are invented for the labs, so there is nothing to buy.
 
 | Service | Variables | Where the value comes from |
 |---|---|---|
 | Claude, on the mock | `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY` | `http://127.0.0.1:9002` and `not-a-real-key` |
-| Claude, real | None after `ant auth login`, or `ANTHROPIC_API_KEY` | [Your own login](#switch-to-real-claude) |
-| Claude, through OpenRouter | The same two, with `http://127.0.0.1:9006` and `not-a-real-key` | [The bridge](#use-openrouter-in-the-place-of-the-claude-api) asks for the real key |
+| Claude, real | `ANTHROPIC_API_KEY`, in the file `.env` | [Your own key](#switch-to-real-claude) |
 | Orders API (from F2) | `ORDERS_CLIENT_ID`, `ORDERS_CLIENT_SECRET` | `python orders_auth.py add ...` in the lab shows them once |
 | Your own app (from F5) | `RESOLVEDESK_KEY` | You choose it. The labs use `dev-key` |
 | Webhooks (from I4) | `WEBHOOK_SECRET`, `CALLBACK_SECRET` | Lab values from the lesson |
@@ -308,7 +266,6 @@ The programs read every key from **environment variables**. You type them in the
 
 - **Each terminal is separate.** Set the variables again in a new one.
 - **`run_all.py` in I6 and E6** sets the lab keys for its own programs. Your second terminal still needs the ones that it shows or that the lesson names.
-- **An OpenRouter key opens only OpenRouter.** It does not work for any other row.
 
 **A real company system** is optional, from I7 on, and nobody has tried it for this course. Leave `ENTERPRISE_URL` unset, because the mock wins when it is set. Then set three variables for one system:
 
@@ -643,12 +600,12 @@ README.md, README.html                         This guide
 Claude_API_Integration_Course_English.md/.html The syllabus: a short version of every module
 Claude_API_Course_Code.zip                     The starting state of your resolvedesk project
 modules/Level <N> - <Level>/<ID>- <Title>/      The 20 modules: HTML, Markdown and code
-openrouter/                                    Optional: a bridge to OpenRouter, with its tests
+.env.example                                   Copy it to .env for your own Claude API key
 modules/_build/                                Sources that generate the modules. Learners can ignore it
 Master_Prompt.md, .claude/, .agents/           Instructions used to write the course with an AI assistant
 ```
 
-`modules/Level 1 - Fundamental/F1- HTTP and REST Foundation/F1_code/` is an unpacked copy of the F1 ZIP. Work in your own copy, so that `git pull` stays clean.
+To keep the labs inside this repository, unzip them into a folder named `labs/`. Git ignores it, so `git pull` stays clean.
 
 ## Troubleshooting
 
@@ -665,7 +622,6 @@ Master_Prompt.md, .claude/, .agents/           Instructions used to write the co
 | 9003 | The ResolveDesk app |
 | 9004 | Mock shop |
 | 9005 | Mock of Ollama (E1) |
-| 9006 | Bridge to OpenRouter (optional) |
 
 - **Three Agent SDK tests in E5 stop with "no tools":** run them in a normal terminal, not in one that Claude Code has opened. The SDK agent picks up environment variables of the surrounding session.
 - **You want to start again:** unzip the module once more into a new folder. To reset only the data, stop the servers and delete the `*.db` files.
@@ -673,7 +629,7 @@ Master_Prompt.md, .claude/, .agents/           Instructions used to write the co
 ## What was tested, and what was not
 
 - **Tested:** the test suites of all 20 modules, against both `starter/` and `solution/`, on Linux with Python 3.13 in December 2026. The results match the numbers in each lab's `README.md`.
-- **Not tested:** the real Claude API, and real Salesforce, ServiceNow, Jira, SAP, SOAP or Ollama systems. The labs use mocks of them. `run_all.py --real` was tested with a local stand-in for the API, not with real answers.
-- **OpenRouter:** the bridge was tested with a local stand-in. The names, prices and missing features were compared with the public information of OpenRouter on 30 December 2026. No request was paid for.
+- **Tested once with the real Claude API:** the optional steps of F3, I4, I5, I7, I8, E1, E3 and E5. The other modules never were.
+- **Not tested:** real Salesforce, ServiceNow, Jira, SAP, SOAP or Ollama systems. The labs use mocks of them. `run_all.py --real` was tested with a local stand-in for the API, not with real answers.
 - **May change:** model names, prices and limits are from December 2026. Check the [official documentation](https://platform.claude.com/docs) before you rely on them.
 - **Do not reuse:** all keys in the labs are public examples. All people, shops and orders are invented.

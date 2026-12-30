@@ -7,7 +7,7 @@ Until now, ResolveDesk has worked for one shop. A second one existed only as a s
 | **You will be able to** | Take the tenant from the login and from nothing else. Keep caches, files, queues and costs apart. Explain row-level security and its traps. Rebuild the history of one refund from an audit log, and notice changes in it. Choose models by the rules for residency and retention. Answer "The data must stay in the country" without promising too much. |
 | **Before you start** | Modules F1 to F6, I1 to I8, E1 and E2. You need the webhook and the queue (I4), logins with scopes (F2), the gateway with its ledger (E1) and the approvals (E2). |
 | **Time** | About 5.5 hours: 1.5 hours for the lessons, 2.5 hours for the lab and the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz. |
-| **Cost** | Nothing. The lab runs against mocks. All shops, people and orders are invented. |
+| **Cost** | Nothing. The lab runs against mocks. One optional step calls the real API. All shops, people and orders are invented. |
 | **ResolveDesk milestone** | Two shops use one app and one worker. A test tries ten doors between them on every push. One command shows the full history of a refund, and one query the cost of each shop for a month. |
 
 Words used throughout:
@@ -782,6 +782,32 @@ jobs:
 ```
 
 It needs no key, because the test starts its own mocks. The file is for [GitHub Actions](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions). We have run `leaks.py`, but not the workflow on GitHub.
+
+### Step 7. Optional: the real API
+
+This step costs money. Each question cost $0.004 in our run. Set a spend limit in the [Claude Console](https://platform.claude.com) first. The Orders API must run, and this terminal needs the logins of both shops from step 3. The program reads your key from the file `.env`, as in F3.
+
+@@shell
+unset ANTHROPIC_BASE_URL ANTHROPIC_API_KEY
+python order_tools.py cust_001 "How much was ord_0001?"
+TENANT=second_shop python order_tools.py cust_001 "How much was ord_0001?"
+python spend.py
+@@windows
+Remove-Item Env:ANTHROPIC_BASE_URL, Env:ANTHROPIC_API_KEY -ErrorAction SilentlyContinue
+python order_tools.py cust_001 "How much was ord_0001?"
+$env:TENANT="second_shop"; python order_tools.py cust_001 "How much was ord_0001?"
+Remove-Item Env:TENANT
+python spend.py
+@@end
+
+```text title="From our run on 30 December 2026. Your answer will differ"
+Order ord_0001 was ₹510. It was ordered on 20 November 2026 (UTC), has been shipped, and nothing has been refunded on it.
+Order ord_0001 was ₹7,010. It has been delivered, and nothing has been refunded on it.
+demo_shop    claude-sonnet-5-6       2 calls  $0.003925
+second_shop  claude-sonnet-5-6       2 calls  $0.004145
+```
+
+The order ID is the same, but each shop sees its own order. We left out the lines of the tools. The second shop pays 10% more for each token, because its requests carry `inference_geo="us"`. Afterwards, set the two lab variables again.
 
 ## Break it on purpose {#break}
 
