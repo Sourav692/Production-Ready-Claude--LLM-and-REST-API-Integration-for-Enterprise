@@ -172,7 +172,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Before you start</strong></td>
-<td>Modules F1 to F6 and I1 to I7. You need retries (F2), tools (I1), the queue and the worker (I4), traces (I6) and adapters (I7).</td>
+<td>Modules F1 to F6 and I1 to I7. You need tools (I1), retries (I2), the queue and the worker (I4), traces (I6) and adapters (I7).</td>
 </tr>
 <tr>
 <td><strong>Time</strong></td>
@@ -317,7 +317,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 <label class="mark"><input type="checkbox" data-save="sec-lesson-1" data-section="lesson-1"> <span>I have finished this section</span></label></section>
 <section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. One status, two meanings</h2>
 <h3>The idea</h3>
-<p>In REST, <code>4xx</code> means "your question is wrong", and <code>5xx</code> means "we have a problem". Your retry code from F2 depends on this. SOAP 1.1 breaks the rule: the server <a href="https://www.w3.org/TR/2000/NOTE-SOAP-20000508/">must send every fault with status 500</a>. The difference is inside, in <code>faultcode</code>:</p>
+<p>In REST, <code>4xx</code> means "your question is wrong", and <code>5xx</code> means "we have a problem". Your retry code from I2 depends on this. SOAP 1.1 breaks the rule: the server <a href="https://www.w3.org/TR/2000/NOTE-SOAP-20000508/">must send every fault with status 500</a>. The difference is inside, in <code>faultcode</code>:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -351,7 +351,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 <ol>
 <li><strong>Read the body first,</strong> before anybody looks at the status.</li>
 <li><strong>Is there a <code>Fault</code>?</strong> If its code is not <code>Server</code>, stop and raise an error with the reason.</li>
-<li><strong>Everything else keeps the rules of F2.</strong> A <code>500</code> with a <code>Server</code> fault, a <code>502</code> with a web page and a timeout are repeated, at most three attempts.</li>
+<li><strong>Everything else keeps the rules of I2.</strong> A <code>500</code> with a <code>Server</code> fault, a <code>502</code> with a web page and a timeout are repeated, at most three attempts.</li>
 <li><strong>Repeat only calls that read.</strong> Each call in our code says so.</li>
 <li><strong>Translate for Claude.</strong> "There is no product SKU-9" is an answer for the customer. "I could not check it" is another one.</li>
 </ol>
@@ -676,7 +676,7 @@ ord_0021,cust_001,Asha Rao,710,returned</code></pre></figure>
             <span class="n">detail</span> <span class="o">=</span> <span class="n">answer</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"detail"</span><span class="p">)</span>
             <span class="k">raise</span> <span class="n">SoapFault</span><span class="p">(</span><span class="n">code</span> <span class="k">if</span> <span class="n">detail</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">detail</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">detail</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">tag</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"}"</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">r</span></code></pre></figure>
-<p><code>Warehouse</code> inherits from <code>CRMClient</code> of F2. Its <code>_request</code> calls <code>_attempt</code> for each attempt, and looks at the status afterwards. Our version looks into the letter first. A <code>SoapFault</code> is no HTTP error, so <code>_request</code> does not repeat it. Everything else goes back unchanged.</p>
+<p><code>Warehouse</code> inherits from <code>CRMClient</code> of I2. Its <code>_request</code> calls <code>_attempt</code> for each attempt, and looks at the status afterwards. Our version looks into the letter first. A <code>SoapFault</code> is no HTTP error, so <code>_request</code> does not repeat it. Everything else goes back unchanged.</p>
 <p><strong>What breaks if you change it:</strong> if you ask for <code>code == "Client"</code>, a fault with an unknown code would be repeated. We repeat only what we know to be temporary.</p>
 <h3>Calling an operation</h3>
 <figure class="code"><figcaption><span>solution/warehouse.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">call</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">operation</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">reading</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="o">**</span><span class="n">values</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Element</span><span class="p">:</span>

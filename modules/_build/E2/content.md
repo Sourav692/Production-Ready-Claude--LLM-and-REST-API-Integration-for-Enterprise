@@ -5,7 +5,7 @@ ResolveDesk reads text from strangers and can pay money. In this module, you att
 | | |
 |---|---|
 | **You will be able to** | Explain prompt injection, direct and hidden. Put limits into code that no text can change. Let a person approve large refunds, and pay exactly what was approved. Replace personal data with placeholders and measure what you miss. Change a secret without one failed request. Answer "Prove that your agent cannot be hacked" honestly. |
-| **Before you start** | Modules F1 to F6, I1 to I8 and E1. You need logins with scopes (F2), tools (F3), the agent loop (I1), idempotent refunds (I2), the queue (I4) and traces (I6). |
+| **Before you start** | Modules F1 to F6, I1 to I8 and E1. You need logins with scopes (F2), tools and the agent loop (I1), idempotent refunds (I2), the queue (I4) and traces (I6). |
 | **Time** | About 5.5 hours: 1.5 hours for the lessons, 2.5 hours for the lab and the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz. |
 | **Cost** | Nothing. The lab runs against mocks. All people, numbers and cards in it are invented or public test data. |
 | **ResolveDesk milestone** | Refunds up to INR 1,000 are paid by rules. Larger ones wait for a person. No test email, phone or card number reaches Claude, a log or a trace. |
@@ -260,7 +260,7 @@ A card needs more than a pattern. Card numbers have [a check sum](https://en.wik
 We wrote these messages ourselves, so 20 of 29 says nothing about your customers. Take a sample of real messages, with permission, and count again.
 
 - **For names and addresses, use a tool with a language model for this task,** such as [Presidio](https://presidio.dataprivacystack.org/). Its own documentation says that there is no guarantee to find everything, and that you need further protection.
-- **Images are not covered.** A receipt from I8 goes to Claude as a picture, with everything on it. Our redactor reads only text.
+- **Images are not covered.** A receipt from F6 goes to Claude as a picture, with everything on it. Our redactor reads only text.
 - **The database still holds the ticket.** `jobs.db` keeps the original for up to 30 days, because the worker needs it. Protect it like customer data, and do not treat it as a log.
 - **Redact eval sets as well.** They are copied often, and they live long.
 

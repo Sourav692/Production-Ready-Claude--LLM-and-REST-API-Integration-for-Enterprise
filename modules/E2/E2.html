@@ -172,7 +172,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Before you start</strong></td>
-<td>Modules F1 to F6, I1 to I8 and E1. You need logins with scopes (F2), tools (F3), the agent loop (I1), idempotent refunds (I2), the queue (I4) and traces (I6).</td>
+<td>Modules F1 to F6, I1 to I8 and E1. You need logins with scopes (F2), tools and the agent loop (I1), idempotent refunds (I2), the queue (I4) and traces (I6).</td>
 </tr>
 <tr>
 <td><strong>Time</strong></td>
@@ -484,7 +484,7 @@ to the user:  I am at asha@example.com, card [CARD_1] 12/28</code></pre></figure
 <p>We wrote these messages ourselves, so 20 of 29 says nothing about your customers. Take a sample of real messages, with permission, and count again.</p>
 <ul>
 <li><strong>For names and addresses, use a tool with a language model for this task,</strong> such as <a href="https://presidio.dataprivacystack.org/">Presidio</a>. Its own documentation says that there is no guarantee to find everything, and that you need further protection.</li>
-<li><strong>Images are not covered.</strong> A receipt from I8 goes to Claude as a picture, with everything on it. Our redactor reads only text.</li>
+<li><strong>Images are not covered.</strong> A receipt from F6 goes to Claude as a picture, with everything on it. Our redactor reads only text.</li>
 <li><strong>The database still holds the ticket.</strong> <code>jobs.db</code> keeps the original for up to 30 days, because the worker needs it. Protect it like customer data, and do not treat it as a log.</li>
 <li><strong>Redact eval sets as well.</strong> They are copied often, and they live long.</li>
 </ul>

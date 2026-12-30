@@ -1,4 +1,4 @@
-"""One command for all programs, and no way to a real service."""
+"""One command for all programs, and no way to a real service, unless you ask for the real Claude."""
 import sqlite3
 
 import pytest
@@ -17,6 +17,23 @@ def made(tmp_path, monkeypatch):
 
 def test_a_key_from_outside_never_gets_in(made):
     assert made.env["ANTHROPIC_API_KEY"] == "not-a-real-key" and made.env["ANTHROPIC_BASE_URL"].startswith("http://127.0.0.1:")
+
+
+def test_real_opens_the_way_to_claude_and_to_nothing_else(made, tmp_path, monkeypatch):
+    real = stack.Stack(tmp_path, claude="real")
+    assert real.env["ANTHROPIC_API_KEY"] == "a-key-from-outside" and "ANTHROPIC_BASE_URL" not in real.env
+    assert "mock_claude" not in real.ports and "mock_claude" in made.ports
+    assert "LEASE_SECONDS" not in real.env and real.env["RETRY_SECONDS"] == "7"  # the usual times, or yours
+    assert all(real.env[name] == value for name, value in stack.FIXED.items() if not name.startswith("ANTHROPIC_"))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", stack.FAKE_KEY)
+    assert "ANTHROPIC_API_KEY" not in stack.Stack(tmp_path, claude="real").env  # or it would hide your ant login
+
+
+def test_openrouter_gets_no_key_from_these_programs(made, tmp_path):
+    env = (through := stack.Stack(tmp_path, claude="openrouter")).env
+    assert env["ANTHROPIC_BASE_URL"] == stack.BRIDGE and env["ANTHROPIC_API_KEY"] == stack.FAKE_KEY
+    assert "mock_claude" not in through.ports and "LEASE_SECONDS" not in env
+    assert all(env[name] == value for name, value in stack.FIXED.items() if name != "ANTHROPIC_BASE_URL")
 
 
 def test_every_address_is_this_computer(made):

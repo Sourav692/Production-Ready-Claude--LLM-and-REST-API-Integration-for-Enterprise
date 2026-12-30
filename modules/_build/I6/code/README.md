@@ -42,6 +42,16 @@ Terminal 1 starts the Orders API (9001), the mock of Claude (9002), the API of R
 
     python run_all.py
 
+To use the real Claude, sign in once and add `--real`. The first request only checks your login and is free. After that,
+each ticket costs money, so set a spend limit in the Claude Console first:
+
+    ant auth login             # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+    python run_all.py --real   # no mock of Claude. The Orders API stays local
+
+With an OpenRouter key instead, start `openrouter.py` from the folder `openrouter` of the course in another terminal:
+
+    python run_all.py --openrouter   # each ticket costs money here too
+
 Terminal 2 sends a ticket and shows its trace:
 
     export RESOLVEDESK_KEY=dev-key
@@ -58,7 +68,7 @@ In Windows PowerShell, write each setting on its own line, for example `$env:RES
 | `TRACE_DIR` | none, `traces` in `run_all.py` | Folder for the spans. Without it, nothing is recorded |
 | `MOCK_PORT` | `9002` | Port of the mock of Claude, only for `run_all.py` |
 | `MOCK_DELAY` | `0` | Seconds before each answer of the mock of Claude |
-| `LEASE_SECONDS` | `120`, `20` in `run_all.py` | How long a worker may keep a job. The work stops after three quarters of it |
+| `LEASE_SECONDS` | `120`, `20` in `run_all.py` without `--real` | How long a worker may keep a job. The work stops after three quarters of it |
 | `RUN_LIVE` | none | `1` switches on `test_live.py` |
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 | `ORDERS_SANDBOX_URL`, `ORDERS_CLIENT_ID`, `ORDERS_CLIENT_SECRET` | none | For the live contract test of the Orders API |
