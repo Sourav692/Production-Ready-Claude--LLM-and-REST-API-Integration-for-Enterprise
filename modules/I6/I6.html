@@ -172,7 +172,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Before you start</strong></td>
-<td>Modules F1 to F6 and I1 to I5. You need the tool loop (I1), the Orders API and the Salesforce mock (F6), the rate limits (I3), and the queue with its worker (I4).</td>
+<td>Modules F1 to F6 and I1 to I5. You need the tool loop (I1), the Orders API (F1, F2), the Salesforce mock from the course starter, the rate limits (I3), and the queue with its worker (I4).</td>
 </tr>
 <tr>
 <td><strong>Time</strong></td>
@@ -573,7 +573,7 @@ MISSED  one turn too many</code></pre></figure>
 <li><strong>Only the export changes.</strong> In the lab, each program writes its spans into a file. In production, they go to a collector with a <a href="https://opentelemetry.io/docs/languages/python/exporters/">batch processor and an OTLP exporter</a>. In our code, that is one function.</li>
 <li><strong>Sampling.</strong> With many requests, you keep only a part of the traces. If the decision is made <a href="https://opentelemetry.io/docs/concepts/sampling/">at the start</a>, it is cheap, and it does not know yet whether the ticket will fail. If it is made at the end, you can keep all failures, and you need a system that holds the spans until then.</li>
 <li><strong>Batches.</strong> Our worker takes one job at a time, so the webhook can be the parent. If one worker span handles 50 messages from 50 traces, it has no single parent. OpenTelemetry uses <a href="https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/">links</a> for that.</li>
-<li><strong>Traces do not replace logs and numbers.</strong> A trace explains one ticket. For "how many tickets failed today?", you need metrics. You build them in E3.</li>
+<li><strong>Traces do not replace logs and numbers.</strong> A trace explains one ticket. For "how many tickets failed today?", you need metrics. You build them in E6.</li>
 </ul>
 <h3>Check yourself</h3>
 <details><summary>A trace ends with `POST /v1/webhooks/tickets status=202`, and nothing comes after it. Name two possible reasons.</summary><div><p>The job is still waiting or running, since a span is written when it ends. Or the address was not passed on, and the work is in another trace. Search for the event ID to find it.</p></div></details>
@@ -647,7 +647,7 @@ MISSED  one turn too many</code></pre></figure>
     <span class="s2">"if"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"done"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"const"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}}},</span>
     <span class="s2">"then"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"nextRecordsUrl"</span><span class="p">]},</span>
 <span class="p">}</span></code></pre></figure>
-<p>The last two lines describe a rule between two fields: if <code>done</code> is false, there must be a link to the next page. Without that link, our code from F6 would stop in the middle and report too few cases.</p>
+<p>The last two lines describe a rule between two fields: if <code>done</code> is false, there must be a link to the next page. Without that link, our code from the course starter would stop in the middle and report too few cases.</p>
 <h3>The same question for the mock and the sandbox</h3>
 <figure class="code"><figcaption><span>solution/test_contract.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ask_orders</span><span class="p">(</span><span class="n">http</span><span class="p">:</span> <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""http is logged in, and its address ends with /v1."""</span>

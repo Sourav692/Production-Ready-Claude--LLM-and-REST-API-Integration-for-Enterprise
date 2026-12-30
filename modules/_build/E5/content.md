@@ -5,7 +5,7 @@ So far, every request in ResolveDesk went the same way. Your own program called 
 | | |
 |---|---|
 | **You will be able to** | Send many requests through the Message Batches API and handle each kind of result. Find a batch again after a crash without paying twice. Turn a REST API into an MCP server that knows who is asking. Use this server from your own loop and from the Agent SDK. Lock an SDK agent, so that it cannot read files or run commands. Say in three lines why you chose one way. |
-| **Before you start** | Modules F1 to F6, I1 to I8 and E1 to E4. You need the agent loop and order tools (I1), the login of the Orders API (I4), the gateway (E1), redaction (E2), the shops (E3) and the prompt versions (E4). |
+| **Before you start** | Modules F1 to F6, I1 to I8 and E1 to E4. You need the agent loop and order tools (I1), the login of the Orders API (F2), the gateway (E1), redaction (E2), the shops (E3) and the prompt versions (E4). |
 | **Time** | About 6 hours: 1.5 hours for the lessons, 3 hours for the lab and the challenge, 45 minutes for the project, 45 minutes for the interview questions and quiz. |
 | **Cost** | Nothing. The lab runs against mocks. The Agent SDK is a download of about 100 MB and needs more than 300 MB on the disk, because it contains the Claude Code program. |
 | **ResolveDesk milestone** | Old tickets are labelled at night for half the price. The order tools are available to every agent of the company, and each customer sees only the own orders. |

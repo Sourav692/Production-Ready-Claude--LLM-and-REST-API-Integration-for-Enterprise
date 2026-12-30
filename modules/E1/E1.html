@@ -172,7 +172,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 <tr>
 <td><strong>Before you start</strong></td>
-<td>Modules F1 to F6 and I1 to I8. You need errors and retries (F2), structured output (F3), the agent loop (I1), the queue and the worker (I4) and traces (I6).</td>
+<td>Modules F1 to F6 and I1 to I8. You need structured output (F4), the agent loop (I1), errors and retries (I2), the queue and the worker (I4) and traces (I6).</td>
 </tr>
 <tr>
 <td><strong>Time</strong></td>
@@ -315,7 +315,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tbody>
 </table></div>
 <p>The codes are described in the <a href="https://platform.claude.com/docs/en/api/errors">error documentation</a>. <a href="https://platform.claude.com/docs/en/api/rate-limits">Rate limits</a> are counted per model, or per group of models. That is why another model can help after a <code>429</code>. The same page describes the monthly spend cap. When your organization reaches it, each request gets a <code>429</code> until the first day of the next month, 00:00 UTC. A limit that you have set yourself gives a <code>400</code>.</p>
-<p>For refusals, the API has <a href="https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback">its own fallback on the server</a>. It is meant for refusals and does not help in an outage. We leave refusals to F2: a person looks.</p>
+<p>For refusals, the API has <a href="https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback">its own fallback on the server</a>. It is meant for refusals and does not help in an outage. We leave refusals to F3: a person looks.</p>
 <h3>Worked example</h3>
 <p>The first model is asked, and its answer decides:</p>
 <figure class="code"><figcaption><span>Three failures, three results</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>529, 529        claude-opus-5-6 answers

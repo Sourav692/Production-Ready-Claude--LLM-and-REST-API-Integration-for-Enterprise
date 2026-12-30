@@ -5,7 +5,7 @@ Until now, ResolveDesk has asked one system: the Orders API, which our own compa
 | | |
 |---|---|
 | **You will be able to** | Write one adapter for each system and give all of them the same result. Keep values out of the query. Notice a filter that did not work. Read all pages from systems that count differently. Stay inside a quota that belongs to the whole company. Create an order in SAP without creating it twice. |
-| **Before you start** | Modules F1 to F6 and I1 to I6. You need retries and tokens (F2), tools and the agent loop (I1), idempotency (I2), and contracts and spans (I6). |
+| **Before you start** | Modules F1 to F6 and I1 to I6. You need tokens (F2), tools and the agent loop (I1), retries and idempotency (I2), and contracts and spans (I6). |
 | **Time** | About 5.5 hours: 1.5 hours for the lessons, 2.5 hours for the lab, 45 minutes for the challenge, 45 minutes for the interview questions and quiz. |
 | **Cost** | Nothing. The lab runs against mocks. You can connect one real test system if you like. |
 | **ResolveDesk milestone** | One tool, `find_cases(system)`, reads four systems for the customer who is logged in. A fifth system needs no change in the agent. |
@@ -303,7 +303,7 @@ What happens at the limit differs, too:
 | Salesforce, daily limit | `403` with `REQUEST_LIMIT_EXCEEDED` | No. It can take hours |
 | Jira | [`429`](https://developer.atlassian.com/cloud/jira/platform/rate-limiting/) with `Retry-After` and `RateLimit-Reason` | Yes, after the given time, if it is short |
 
-A `403` normally means "not allowed", and our client from F2 never repeats it. That is right here as well.
+A `403` normally means "not allowed", and our client from I2 never repeats it. That is right here as well.
 
 ### Worked example
 
@@ -429,7 +429,7 @@ SYSTEMS = {
 
 @@code solution/enterprise.py#vendor
 
-- `Vendor` inherits from `CRMClient` of F2. Timeouts, repeats, growing pauses and `Retry-After` are already there. A `POST` is still not repeated.
+- `Vendor` inherits from `CRMClient` of I2. Timeouts, repeats, growing pauses and `Retry-After` are already there. A `POST` is still not repeated.
 - `from None` cuts off the original exception. Otherwise, its message with the full address would stand in the log below ours.
 - `follow` ignores the host of the link. In the mock, SAP sends `http://sap-internal.example:8000`, a name that works only inside the company.
 

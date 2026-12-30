@@ -527,7 +527,7 @@ try { const t = localStorage.getItem("resolvedesk-theme"); if (t) document.docum
 </tr>
 </tbody>
 </table></div>
-<p>Caching helps twice. For the default limits, <a href="https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm">tokens read from the cache do not count</a> towards ITPM. Anthropic's example: with a limit of 2,000,000 and 80 percent read from the cache, 10,000,000 tokens per minute can go through. E1 builds this.</p>
+<p>Caching helps twice. For the default limits, <a href="https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm">tokens read from the cache do not count</a> towards ITPM. Anthropic's example: with a limit of 2,000,000 and 80 percent read from the cache, 10,000,000 tokens per minute can go through. I5 builds this.</p>
 <h3>Worked example</h3>
 <p>Three planned failures in the lab, and what the log says:</p>
 <figure class="code"><figcaption><span>The app terminal</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>claude failed error=RampLimitExceededError status=429 limit=ramp request_id=req_mock_0003 seconds=2.0
