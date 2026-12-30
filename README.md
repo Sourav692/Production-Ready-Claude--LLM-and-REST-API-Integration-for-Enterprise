@@ -129,7 +129,7 @@ py -3 -m zipfile -e Claude_API_Course_Code.zip $HOME\course
 
 ## How to work through a module
 
-Each folder in `modules/` holds the same lesson in two formats, plus the code:
+Each module folder, such as `modules/Level 1 - Fundamental/F1- HTTP and REST Foundation/`, holds the same lesson in two formats, plus the code:
 
 | File | Use it for |
 |---|---|
@@ -151,7 +151,7 @@ Set up every lab in the same way. Here is F1 as an example:
 
 ```bash
 cd ~/course
-python3 -m zipfile -e <path-to-repository>/modules/F1/F1_code.zip .
+python3 -m zipfile -e "<path-to-repository>/modules/Level 1 - Fundamental/F1- HTTP and REST Foundation/F1_code.zip" .
 cd F1_code
 python3 -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
@@ -319,7 +319,7 @@ The programs read every key from **environment variables**. You type them in the
 | Jira | `JIRA_URL`, `JIRA_USER`, `JIRA_SECRET` |
 | SAP | `SAP_URL`, `SAP_USER`, `SAP_SECRET`. The public sandbox also needs a small change in the code |
 
-[I7](modules/I7/I7.md) says which account each one needs, and shows how to type the secret at a hidden prompt.
+[I7](modules/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7.md) says which account each one needs, and shows how to type the secret at a hidden prompt.
 
 ---
 
@@ -338,7 +338,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### F1. HTTP and REST foundations
 
-[Read](modules/F1/F1.md) · [HTML](modules/F1/F1.html) · [Code](modules/F1/F1_code.zip) · 6 h
+[Read](modules/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1.md) · [HTML](modules/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1.html) · [Code](modules/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code.zip) · 6 h
 
 - **The failure it prevents:** a slow order system makes a program pay the same refund twice.
 - **You will learn:**
@@ -350,7 +350,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### F2. Authentication
 
-[Read](modules/F2/F2.md) · [HTML](modules/F2/F2.html) · [Code](modules/F2/F2_code.zip) · 6 h
+[Read](modules/Level%201%20-%20Fundamental/F2-%20Authentication/F2.md) · [HTML](modules/Level%201%20-%20Fundamental/F2-%20Authentication/F2.html) · [Code](modules/Level%201%20-%20Fundamental/F2-%20Authentication/F2_code.zip) · 6 h
 
 - **The failure it prevents:** 50 requests notice an expired token together and lock themselves out of the login server.
 - **You will learn:**
@@ -362,7 +362,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### F3. Your first Claude call
 
-[Read](modules/F3/F3.md) · [HTML](modules/F3/F3.html) · [Code](modules/F3/F3_code.zip) · 5 h
+[Read](modules/Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call/F3.md) · [HTML](modules/Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call/F3.html) · [Code](modules/Level%201%20-%20Fundamental/F3-%20Your%20First%20Claude%20Call/F3_code.zip) · 5 h
 
 - **The failure it prevents:** an answer cut off after "Refund the customer in full. Do not" is shown as if it were complete.
 - **You will learn:**
@@ -374,7 +374,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### F4. Structured output
 
-[Read](modules/F4/F4.md) · [HTML](modules/F4/F4.html) · [Code](modules/F4/F4_code.zip) · 5 h
+[Read](modules/Level%201%20-%20Fundamental/F4-%20Structured%20Output/F4.md) · [HTML](modules/Level%201%20-%20Fundamental/F4-%20Structured%20Output/F4.html) · [Code](modules/Level%201%20-%20Fundamental/F4-%20Structured%20Output/F4_code.zip) · 5 h
 
 - **The failure it prevents:** a report about a burning charger gets a low priority, in perfectly valid JSON.
 - **You will learn:**
@@ -386,7 +386,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### F5. FastAPI service and streaming
 
-[Read](modules/F5/F5.md) · [HTML](modules/F5/F5.html) · [Code](modules/F5/F5_code.zip) · 5 h
+[Read](modules/Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming/F5.md) · [HTML](modules/Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming/F5.html) · [Code](modules/Level%201%20-%20Fundamental/F5-%20FastAPI%20Service%20and%20Streaming/F5_code.zip) · 5 h
 
 - **The failure it prevents:** a stream breaks in the middle of a sentence, and the page shows a green tick.
 - **You will learn:**
@@ -398,7 +398,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### F6. Images and PDFs
 
-[Read](modules/F6/F6.md) · [HTML](modules/F6/F6.html) · [Code](modules/F6/F6_code.zip) · 7 h, including the end of the phase
+[Read](modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6.md) · [HTML](modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6.html) · [Code](modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6_code.zip) · 7 h, including the end of the phase
 
 - **The failure it prevents:** edited or blurred receipts lead to 212 refunds that are too high.
 - **You will learn:**
@@ -412,8 +412,8 @@ The programs read every key from **environment variables**. You type them in the
 
 - [ ] Project v1 runs: triage with repair, streamed replies, receipt reading and the Orders API
 - [ ] Your project README shows the path of one request, five kinds of error, and the average cost per ticket
-- [ ] You can answer the [checkpoint questions](modules/F6/F6.md#checkpoint-1-answers) without looking
-- [ ] You have done the [45-minute mock interview](modules/F6/F6.md#mock-interview-45-minutes) at the end of F6
+- [ ] You can answer the [checkpoint questions](modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6.md#checkpoint-1-answers) without looking
+- [ ] You have done the [45-minute mock interview](modules/Level%201%20-%20Fundamental/F6-%20Images%20and%20PDFs/F6.md#mock-interview-45-minutes) at the end of F6
 
 ---
 
@@ -434,7 +434,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### I1. The tool calling loop
 
-[Read](modules/I1/I1.md) · [HTML](modules/I1/I1.html) · [Code](modules/I1/I1_code.zip) · 6 h
+[Read](modules/Level%202%20-%20Intermediate/I1-%20The%20Tool%20Calling%20Loop/I1.md) · [HTML](modules/Level%202%20-%20Intermediate/I1-%20The%20Tool%20Calling%20Loop/I1.html) · [Code](modules/Level%202%20-%20Intermediate/I1-%20The%20Tool%20Calling%20Loop/I1_code.zip) · 6 h
 
 - **The failure it prevents:** an assistant repeats a failing lookup all night, and shows one customer another customer's order.
 - **You will learn:**
@@ -446,7 +446,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### I2. External REST APIs and idempotency
 
-[Read](modules/I2/I2.md) · [HTML](modules/I2/I2.html) · [Code](modules/I2/I2_code.zip) · 6 h
+[Read](modules/Level%202%20-%20Intermediate/I2-%20External%20REST%20APIs%20and%20Idempotency/I2.md) · [HTML](modules/Level%202%20-%20Intermediate/I2-%20External%20REST%20APIs%20and%20Idempotency/I2.html) · [Code](modules/Level%202%20-%20Intermediate/I2-%20External%20REST%20APIs%20and%20Idempotency/I2_code.zip) · 6 h
 
 - **The failure it prevents:** a timeout is treated as "failed", and the refund is paid again.
 - **You will learn:**
@@ -458,7 +458,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### I3. Reliability
 
-[Read](modules/I3/I3.md) · [HTML](modules/I3/I3.html) · [Code](modules/I3/I3_code.zip) · 6 h
+[Read](modules/Level%202%20-%20Intermediate/I3-%20Reliability/I3.md) · [HTML](modules/Level%202%20-%20Intermediate/I3-%20Reliability/I3.html) · [Code](modules/Level%202%20-%20Intermediate/I3-%20Reliability/I3_code.zip) · 6 h
 
 - **The failure it prevents:** retries in three layers send twelve requests for each question to a system that is already weak.
 - **You will learn:**
@@ -470,7 +470,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### I4. Webhooks and background jobs
 
-[Read](modules/I4/I4.md) · [HTML](modules/I4/I4.html) · [Code](modules/I4/I4_code.zip) · 6 h
+[Read](modules/Level%202%20-%20Intermediate/I4-%20Webhooks%20and%20Background%20Jobs/I4.md) · [HTML](modules/Level%202%20-%20Intermediate/I4-%20Webhooks%20and%20Background%20Jobs/I4.html) · [Code](modules/Level%202%20-%20Intermediate/I4-%20Webhooks%20and%20Background%20Jobs/I4_code.zip) · 6 h
 
 - **The failure it prevents:** a restart silently loses 40 tickets that were already accepted.
 - **You will learn:**
@@ -482,7 +482,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### I5. Context and prompt caching
 
-[Read](modules/I5/I5.md) · [HTML](modules/I5/I5.html) · [Code](modules/I5/I5_code.zip) · 5 h
+[Read](modules/Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching/I5.md) · [HTML](modules/Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching/I5.html) · [Code](modules/Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching/I5_code.zip) · 5 h
 
 - **The failure it prevents:** a clock at the top of the prompt makes caching 25 percent more expensive instead of cheaper.
 - **You will learn:**
@@ -494,7 +494,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### I6. Testing and tracing
 
-[Read](modules/I6/I6.md) · [HTML](modules/I6/I6.html) · [Code](modules/I6/I6_code.zip) · 5.5 h
+[Read](modules/Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing/I6.md) · [HTML](modules/Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing/I6.html) · [Code](modules/Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing/I6_code.zip) · 5.5 h
 
 - **The failure it prevents:** Salesforce renames a field, and all 600 tests stay green.
 - **You will learn:**
@@ -506,7 +506,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### I7. Enterprise systems: Salesforce, ServiceNow, Jira and SAP
 
-[Read](modules/I7/I7.md) · [HTML](modules/I7/I7.html) · [Code](modules/I7/I7_code.zip) · 5.5 h
+[Read](modules/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7.md) · [HTML](modules/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7.html) · [Code](modules/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7_code.zip) · 5.5 h
 
 - **The failure it prevents:** a misspelt ServiceNow filter is ignored, and a customer sees other people's incidents.
 - **You will learn:**
@@ -518,7 +518,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### I8. Legacy systems: SOAP and files
 
-[Read](modules/I8/I8.md) · [HTML](modules/I8/I8.html) · [Code](modules/I8/I8_code.zip) · 6 h, including the end of the phase
+[Read](modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8.md) · [HTML](modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8.html) · [Code](modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8_code.zip) · 6 h, including the end of the phase
 
 - **The failure it prevents:** a half-arrived bank file is imported as complete, and 340 customers hear that they have not paid.
 - **You will learn:**
@@ -532,8 +532,8 @@ The programs read every key from **environment variables**. You type them in the
 
 - [ ] Project v2 runs: a ticket enters by webhook, the worker answers from every source, and refunds are paid once
 - [ ] You have written one failure story: what broke, what the trace showed, what you changed, and the numbers before and after
-- [ ] You can answer the [checkpoint questions](modules/I8/I8.md#checkpoint-2-answers) without looking
-- [ ] You have done the [45-minute mock interview](modules/I8/I8.md#mock-interview-45-minutes) at the end of I8
+- [ ] You can answer the [checkpoint questions](modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8.md#checkpoint-2-answers) without looking
+- [ ] You have done the [45-minute mock interview](modules/Level%202%20-%20Intermediate/I8-%20Legacy%20Systems%20-%20SOAP%20and%20Files/I8.md#mock-interview-45-minutes) at the end of I8
 
 ---
 
@@ -552,7 +552,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### E1. LLM gateway and fallback
 
-[Read](modules/E1/E1.md) · [HTML](modules/E1/E1.html) · [Code](modules/E1/E1_code.zip) · 5.5 h
+[Read](modules/Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback/E1.md) · [HTML](modules/Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback/E1.html) · [Code](modules/Level%203%20-%20Expert/E1-%20LLM%20Gateway%20and%20Fallback/E1_code.zip) · 5.5 h
 
 - **The failure it prevents:** a silent fallback doubles the bill, and sends hospital tickets to a provider outside the contract.
 - **You will learn:**
@@ -564,7 +564,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### E2. Security
 
-[Read](modules/E2/E2.md) · [HTML](modules/E2/E2.html) · [Code](modules/E2/E2_code.zip) · 5.5 h
+[Read](modules/Level%203%20-%20Expert/E2-%20Security/E2.md) · [HTML](modules/Level%203%20-%20Expert/E2-%20Security/E2.html) · [Code](modules/Level%203%20-%20Expert/E2-%20Security/E2_code.zip) · 5.5 h
 
 - **The failure it prevents:** one friendly ticket gets 40 small refunds approved, INR 40,000 in one afternoon.
 - **You will learn:**
@@ -576,7 +576,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### E3. Multi-tenancy, audit and data residency
 
-[Read](modules/E3/E3.md) · [HTML](modules/E3/E3.html) · [Code](modules/E3/E3_code.zip) · 5.5 h
+[Read](modules/Level%203%20-%20Expert/E3-%20Multi-tenancy,%20Audit%20and%20Data%20Residency/E3.md) · [HTML](modules/Level%203%20-%20Expert/E3-%20Multi-tenancy,%20Audit%20and%20Data%20Residency/E3.html) · [Code](modules/Level%203%20-%20Expert/E3-%20Multi-tenancy,%20Audit%20and%20Data%20Residency/E3_code.zip) · 5.5 h
 
 - **The failure it prevents:** a toy shop's customer gets a pharmacy's order from a shared cache.
 - **You will learn:**
@@ -588,7 +588,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### E4. Evals and release
 
-[Read](modules/E4/E4.md) · [HTML](modules/E4/E4.html) · [Code](modules/E4/E4_code.zip) · 5.5 h
+[Read](modules/Level%203%20-%20Expert/E4-%20Evals%20and%20Release/E4.md) · [HTML](modules/Level%203%20-%20Expert/E4-%20Evals%20and%20Release/E4.html) · [Code](modules/Level%203%20-%20Expert/E4-%20Evals%20and%20Release/E4_code.zip) · 5.5 h
 
 - **The failure it prevents:** a shorter prompt works on five English tickets and breaks Bengali ones in every shop.
 - **You will learn:**
@@ -600,7 +600,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### E5. Batch, MCP and the Agent SDK
 
-[Read](modules/E5/E5.md) · [HTML](modules/E5/E5.html) · [Code](modules/E5/E5_code.zip) · 6 h
+[Read](modules/Level%203%20-%20Expert/E5-%20Batch,%20MCP%20and%20the%20Agent%20SDK/E5.md) · [HTML](modules/Level%203%20-%20Expert/E5-%20Batch,%20MCP%20and%20the%20Agent%20SDK/E5.html) · [Code](modules/Level%203%20-%20Expert/E5-%20Batch,%20MCP%20and%20the%20Agent%20SDK/E5_code.zip) · 6 h
 
 - **The failure it prevents:** an SDK agent reads a secret file, although everybody thought it had only one tool.
 - **You will learn:**
@@ -612,7 +612,7 @@ The programs read every key from **environment variables**. You type them in the
 
 ### E6. Load, failure and defending the design
 
-[Read](modules/E6/E6.md) · [HTML](modules/E6/E6.html) · [Code](modules/E6/E6_code.zip) · 7 h, plus a 45-minute mock interview
+[Read](modules/Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design/E6.md) · [HTML](modules/Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design/E6.html) · [Code](modules/Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design/E6_code.zip) · 7 h, plus a 45-minute mock interview
 
 - **The failure it prevents:** "Tested with 1,000 users" turns out to mean a fake model that answers at once.
 - **You will learn:**
@@ -630,7 +630,7 @@ The programs read every key from **environment variables**. You type them in the
 - [ ] One enterprise adapter and one legacy source work, with a note on what was a mock
 - [ ] All five drills have evidence: Claude down for 10 minutes, a slow Orders API, 100 copies of one webhook, a worker that dies during a refund, and a bad prompt version
 - [ ] A 5-minute demo is ready, with at least one minute about a failure
-- [ ] You have done the [final mock interview](modules/E6/E6.md#mock-interview-45-minutes)
+- [ ] You have done the [final mock interview](modules/Level%203%20-%20Expert/E6-%20Load,%20Failure%20and%20Defending%20the%20Design/E6.md#mock-interview-45-minutes)
 
 **In an interview, be honest about the project.** Say that it is a production-style project without a real customer, and say which parts were mocks. Then tell what broke and what you changed.
 
@@ -642,13 +642,13 @@ The programs read every key from **environment variables**. You type them in the
 README.md, README.html                         This guide
 Claude_API_Integration_Course_English.md/.html The syllabus: a short version of every module
 Claude_API_Course_Code.zip                     The starting state of your resolvedesk project
-modules/<ID>/                                  The 20 modules: HTML, Markdown and code
+modules/Level <N> - <Level>/<ID>- <Title>/      The 20 modules: HTML, Markdown and code
 openrouter/                                    Optional: a bridge to OpenRouter, with its tests
 modules/_build/                                Sources that generate the modules. Learners can ignore it
 Master_Prompt.md, .claude/, .agents/           Instructions used to write the course with an AI assistant
 ```
 
-`modules/F1/F1_code/` is an unpacked copy of the F1 ZIP. Work in your own copy, so that `git pull` stays clean.
+`modules/Level 1 - Fundamental/F1- HTTP and REST Foundation/F1_code/` is an unpacked copy of the F1 ZIP. Work in your own copy, so that `git pull` stays clean.
 
 ## Troubleshooting
 
