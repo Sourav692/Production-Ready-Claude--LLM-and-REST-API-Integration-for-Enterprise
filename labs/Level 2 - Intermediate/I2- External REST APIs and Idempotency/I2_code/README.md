@@ -103,3 +103,37 @@ The refund still goes to the mock Orders API on your computer.
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 
 This code was tested only against the mocks, never against the real API.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Idempotency retention: keep business-intent tombstones
+
+Complete start and run the expired-window scenario. Try a reused intent with a different amount and same intent under another owner. In the existing refund client, identify where business intent must be recorded before a call. Explain why the tombstone and vendor key retention are separate.
+
+
+
+```bash
+python starter/idempotency_retention_demo.py
+python -m pytest -q tests/test_production_ready.py -k idempotency_retention
+python solution/idempotency_retention_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k idempotency_retention
+```
+
+### Transactional outbox and duplicate-safe downstream consumers
+
+Complete both TODOs. Crash before the outbox insert and confirm neither row is committed. Lose acknowledgement after receiver commit, retry the event and verify one notification. Sketch an outbox for an approved refund status event, not the refund itself.
+
+
+
+```bash
+python starter/transactional_outbox_demo.py
+python -m pytest -q tests/test_production_ready.py -k transactional_outbox
+python solution/transactional_outbox_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k transactional_outbox
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production demos are local simulations; no real service or payment is called.

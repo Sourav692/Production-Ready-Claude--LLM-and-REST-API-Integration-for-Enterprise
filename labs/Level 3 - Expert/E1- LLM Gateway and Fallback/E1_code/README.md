@@ -68,3 +68,37 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 Step 8 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
 
 The fallback was tested only against the mocks, never with a real Ollama.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Provider bulkheads and protected fallback capacity
+
+Occupy primary capacity, attempt a second primary call and verify fallback capacity is independent. Raise an exception inside a slot, then acquire it again.
+
+
+
+```bash
+python starter/gateway_bulkhead_demo.py
+python -m pytest -q tests/test_production_ready.py -k bulkhead
+python solution/gateway_bulkhead_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k bulkhead
+```
+
+### Reconcile unknown provider spend without double charging
+
+Reserve 80 and attempt another 30; settle the first request for 50 and retry. Replay the statement with a modified amount and observe the rejection.
+
+
+
+```bash
+python starter/spend_reconciliation_demo.py
+python -m pytest -q tests/test_production_ready.py -k reconciliation
+python solution/spend_reconciliation_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k reconciliation
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production extensions are local simulations; no real service or payment is called.

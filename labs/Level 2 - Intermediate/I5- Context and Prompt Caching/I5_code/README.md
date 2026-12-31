@@ -81,3 +81,37 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 Step 7 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
 
 The other programs were tested only against the mocks.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Hard context packing with intact conversation groups
+
+Set the latest group to 60 tokens, then shrink it to 15; check the failure and successful packing.
+
+
+
+```bash
+python starter/context_budget_demo.py
+python -m pytest -q tests/test_production_ready.py -k context_pack
+python solution/context_budget_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k context_pack
+```
+
+### Cache rollout with cost and quality gates
+
+Run cheaper candidate with a failure; then restore quality and observe promotion.
+
+
+
+```bash
+python starter/cache_canary_demo.py
+python -m pytest -q tests/test_production_ready.py -k cache_gate
+python solution/cache_canary_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k cache_gate
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production demos are local simulations; no real service or payment is called.

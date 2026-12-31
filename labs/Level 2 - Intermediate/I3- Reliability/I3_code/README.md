@@ -109,3 +109,37 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 
 This code was tested only against the mocks, never against the real API.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Circuit breaker with a single half-open probe
+
+Inject two failures, reject calls during cooldown, then admit a single probe. Change probe success to failure and inspect the new cooldown.
+
+
+
+```bash
+python starter/circuit_breaker_demo.py
+python -m pytest -q tests/test_production_ready.py -k breaker
+python solution/circuit_breaker_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k breaker
+```
+
+### Atomic request and token quota admission
+
+Run the rejected oversized call between two valid calls; verify it did not consume quota. Try concurrent admissions.
+
+
+
+```bash
+python starter/quota_admission_demo.py
+python -m pytest -q tests/test_production_ready.py -k quota
+python solution/quota_admission_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k quota
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production demos are local simulations; no real service or payment is called.

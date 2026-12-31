@@ -71,3 +71,37 @@ Step 7 of the lab shows the costs and what to look at. This was run once on 30 D
 The other programs were tested only against the mock.
 
 All names, shops, orders and tickets are invented.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Durable batch result inbox and conflict quarantine
+
+Interrupt after one item, replay that item and attempt a conflicting payload. Complete with an expired result and verify no IDs are missing.
+
+
+
+```bash
+python starter/batch_result_inbox_demo.py
+python -m pytest -q tests/test_production_ready.py -k batch_inbox
+python solution/batch_result_inbox_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k batch_inbox
+```
+
+### MCP invocation fence after tool discovery
+
+Discover generation 1, run a read, deploy generation 2 and reuse the stale grant. Try a wrong audience and cross-tenant request.
+
+
+
+```bash
+python starter/mcp_invocation_demo.py
+python -m pytest -q tests/test_production_ready.py -k mcp_invocation
+python solution/mcp_invocation_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k mcp_invocation
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production extensions are local simulations; no real service or payment is called.

@@ -103,3 +103,37 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 Step 7 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
 
 Everything else was tested only against the mocks, never with a real sender of webhooks.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Worker lease heartbeat and fencing
+
+Simulate a stalled worker, take over after its heartbeat expires, then submit both results.
+
+
+
+```bash
+python starter/lease_fencing_demo.py
+python -m pytest -q tests/test_production_ready.py -k lease
+python solution/lease_fencing_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k lease
+```
+
+### Controlled dead-letter queue redrive
+
+Change approved or authorized to false, then set the reason to unknown. Verify no enqueue decision.
+
+
+
+```bash
+python starter/dlq_redrive_demo.py
+python -m pytest -q tests/test_production_ready.py -k redrive
+python solution/dlq_redrive_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k redrive
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production demos are local simulations; no real service or payment is called.

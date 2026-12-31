@@ -73,3 +73,37 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 Step 7 of the lab shows the costs and what to look at. This was not run for this course.
 
 This code was tested only against the mocks, never against the real Claude API.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Deny-by-default outbound tool destinations
+
+Attempt an unregistered service and invalid order ID, then feed a synthetic redirect response. No external request should occur.
+
+
+
+```bash
+python starter/egress_policy_demo.py
+python -m pytest -q tests/test_production_ready.py -k egress
+python solution/egress_policy_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k egress
+```
+
+### Revalidate authorization at queued execution
+
+Grant then revoke an actor before execution. Restore permission and compare duplicate execution and modified operation scope.
+
+
+
+```bash
+python starter/queued_authorization_demo.py
+python -m pytest -q tests/test_production_ready.py -k queued_authorization
+python solution/queued_authorization_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k queued_authorization
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production extensions are local simulations; no real service or payment is called.

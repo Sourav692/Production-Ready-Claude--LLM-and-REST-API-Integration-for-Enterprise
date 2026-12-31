@@ -56,3 +56,37 @@ Step 7 of the lab shows the costs and what to look at. This was not run for this
 `RUN_LIVE=1` makes `evals.py` and `judge.py` ask the real Claude, which costs money.
 
 All names, shops, orders and tickets are invented.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Grouped temporal evaluation split and lineage
+
+Create an incident crossing the time cutoff. Confirm it appears only in quarantine. Add duplicated row IDs and verify rejection.
+
+
+
+```bash
+python starter/eval_lineage_demo.py
+python -m pytest -q tests/test_production_ready.py -k eval_lineage
+python solution/eval_lineage_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k eval_lineage
+```
+
+### Critical safety veto and minimum evidence release gate
+
+Make aggregate quality perfect but add a critical outcome. Remove the critical case and check that sparse evidence still yields hold.
+
+
+
+```bash
+python starter/safety_gate_demo.py
+python -m pytest -q tests/test_production_ready.py -k safety_gate
+python solution/safety_gate_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k safety_gate
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production extensions are local simulations; no real service or payment is called.

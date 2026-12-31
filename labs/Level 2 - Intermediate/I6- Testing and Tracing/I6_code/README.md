@@ -73,3 +73,37 @@ In Windows PowerShell, write each setting on its own line, for example `$env:RES
 
 The secrets in `run_all.py` are for this lab. They stand in a public file and protect nothing.
 This code was tested only against the mocks, never against the real API or a real sandbox.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Semantic contract drift tests
+
+Mutate one dimension at a time and verify the exact typed error.
+
+
+
+```bash
+python starter/semantic_contract_demo.py
+python -m pytest -q tests/test_production_ready.py -k semantic_contract
+python solution/semantic_contract_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k semantic_contract
+```
+
+### Safe trace sampling and unsampled metrics
+
+Send success and failure with private fields; inspect metrics and traces. Fill buffer and check drops.
+
+
+
+```bash
+python starter/trace_sampling_demo.py
+python -m pytest -q tests/test_production_ready.py -k trace_sampling
+python solution/trace_sampling_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k trace_sampling
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production demos are local simulations; no real service or payment is called.

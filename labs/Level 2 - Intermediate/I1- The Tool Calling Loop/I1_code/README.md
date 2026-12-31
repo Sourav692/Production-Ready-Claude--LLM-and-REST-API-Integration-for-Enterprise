@@ -101,3 +101,37 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 
 This code was tested only against the mocks, never against the real API.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Tool-call batch integrity and result correlation
+
+Complete dispatch. Try duplicate IDs and an incomplete turn and confirm that the handler was never called. Then return one successful and one failed result and inspect their IDs. In agent.py locate the boundary between parsing the assistant message and executing tools. Do not change the existing tool loop until the tests pass.
+
+
+
+```bash
+python starter/tool_batch_demo.py
+python -m pytest -q tests/test_production_ready.py -k tool_batch
+python solution/tool_batch_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k tool_batch
+```
+
+### Detecting tool loops that make no meaningful progress
+
+Complete observe and run the test with reordered JSON fields and different tool-use IDs. Show that the same read stops after its allowed repetitions. Advance the trusted workflow version and verify it can run again. Explain how polling differs from a repeated no-progress call.
+
+
+
+```bash
+python starter/tool_progress_demo.py
+python -m pytest -q tests/test_production_ready.py -k tool_progress
+python solution/tool_progress_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k tool_progress
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production demos are local simulations; no real service or payment is called.

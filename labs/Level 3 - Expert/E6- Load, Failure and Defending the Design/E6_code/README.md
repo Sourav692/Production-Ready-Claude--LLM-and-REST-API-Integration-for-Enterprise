@@ -63,3 +63,37 @@ The keys here protect nothing, since they stand in a public file. Never use them
 Nothing was tried with the real Claude API for this course.
 
 All names, shops, orders and tickets are invented.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Multi-window SLO error-budget burn alerting
+
+Simulate a fresh outage, a recovered short window and insufficient events. Explain why an old incident does not keep paging after recovery.
+
+
+
+```bash
+python starter/slo_burn_demo.py
+python -m pytest -q tests/test_production_ready.py -k slo_burn
+python solution/slo_burn_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k slo_burn
+```
+
+### Backlog drain budget and controlled recovery ramp
+
+Increase live arrival rate and safety margin, then reduce capacity after a simulated error spike. Compare drain plans and explain why blindly replaying the queue is unsafe.
+
+
+
+```bash
+python starter/recovery_drain_demo.py
+python -m pytest -q tests/test_production_ready.py -k recovery_drain
+python solution/recovery_drain_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k recovery_drain
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production extensions are local simulations; no real service or payment is called.

@@ -78,3 +78,37 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 Step 7 of the lab shows the costs and what to look at. This was run once on 30 December 2026.
 
 The other programs were tested only against the mocks.
+
+
+## Production-ready extension
+
+For the original lab checkpoint, run python -m pytest -q tests --ignore=tests/test_production_ready.py. The production tests are expected to fail until the two new starter exercises are implemented.
+
+### Externally anchored audit checkpoints
+
+Anchor a three-entry synthetic audit chain; remove its last entry, alter an event, and append a new valid entry.
+
+
+
+```bash
+python starter/audit_checkpoint_demo.py
+python -m pytest -q tests/test_production_ready.py -k audit_checkpoint
+python solution/audit_checkpoint_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k audit_checkpoint
+```
+
+### Tenant deletion evidence and restore suppression
+
+Leave a sink pending, then record an authorized retention exception. Restore a backup containing two tenants; verify the offboarded tenant is not exposed.
+
+
+
+```bash
+python starter/tenant_deletion_demo.py
+python -m pytest -q tests/test_production_ready.py -k deletion_ledger
+python solution/tenant_deletion_demo.py
+python -m pytest -q tests/test_production_ready.py --target solution -k deletion_ledger
+```
+
+
+After both new exercises pass, run python -m pytest -q tests --target solution to verify the full reference suite, then python -m pytest -q tests for your completed starter. All production extensions are local simulations; no real service or payment is called.
