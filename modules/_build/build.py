@@ -1,6 +1,7 @@
 """Build modules/Level <N> - <Level>/<ID>- <Title>/ (HTML, Markdown, ZIP) from modules/_build/<ID>/.
 
 Run from anywhere: python modules/_build/build.py F1
+Build an alternate edition: python modules/_build/build.py F4 --beginner
 Needs: pip install markdown pygments"""
 import base64
 import html
@@ -197,14 +198,19 @@ def fonts() -> str:
         for name, weight, file in faces)
 
 
-def build() -> None:
-    text = (SRC / "content.md").read_text().strip("\n")
-    title = f"{MOD}. {data.TITLE}"
+def build(beginner: bool = False) -> None:
+    source_file = SRC / ("beginner.md" if beginner else "content.md")
+    text = source_file.read_text().strip("\n")
+    edition = f"{MOD}_beginner" if beginner else MOD
+    heading = f"{data.TITLE} (beginner edition)" if beginner else data.TITLE
+    lead = text.split("\n\n", 1)[0] if beginner else data.LEAD
+    title = f"{MOD}. {heading}"
     parts = re.split(r"^(?=## )", text, flags=re.M)[1:]
     heads = [re.match(r"## (.*?) \{#([\w-]+)\}", p).groups() for p in parts]
 
     toc = "\n".join(f"- [{h}](#{i})" for h, i in heads)
-    (OUT / f"{MOD}.md").write_text(f"# {title}\n\n{data.LEAD}\n\n## Contents\n\n{toc}\n\n" + to_md(parse(text.split("\n"))) + "\n")
+    lesson = "\n".join(parts) if beginner else text
+    (OUT / f"{edition}.md").write_text(f"# {title}\n\n{lead}\n\n## Contents\n\n{toc}\n\n" + to_md(parse(lesson.split("\n"))) + "\n")
 
     sections = []
     for part, (head, sid) in zip(parts, heads):
@@ -213,12 +219,15 @@ def build() -> None:
                         f'<label class="mark"><input type="checkbox" data-save="sec-{sid}" data-section="{sid}"> <span>I have finished this section</span></label></section>')
     nav = "".join(f'<li><a href="#{i}">{esc(h)}</a></li>' for h, i in heads)
     page = (HERE / "page.html").read_text()
-    for key, value in {"CSS": (HERE / "page.css").read_text() + (HERE / "diagram.css").read_text(), "FONTS": fonts(), "TITLE": esc(title), "H1": esc(data.TITLE),
-                       "LEAD": esc(data.LEAD), "NAV": nav, "MAIN": "\n".join(sections),
+    for key, value in {"CSS": (HERE / "page.css").read_text() + (HERE / "diagram.css").read_text(), "FONTS": fonts(), "TITLE": esc(title), "H1": esc(heading),
+                       "LEAD": esc(lead), "NAV": nav, "MAIN": "\n".join(sections),
                        "JS": (HERE / "page.js").read_text() + (SRC / "diagrams.js").read_text(),
-                       "MOD": MOD}.items():
+                       "MOD": edition}.items():
         page = page.replace(f"[[{key}]]", value)
-    (OUT / f"{MOD}.html").write_text(page)
+    (OUT / f"{edition}.html").write_text(page)
+
+    if beginner:
+        return  # The alternate lesson links to the same code archive.
 
     with zipfile.ZipFile(OUT / f"{MOD}_code.zip", "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted((SRC / "code").rglob("*")):
@@ -229,4 +238,4 @@ def build() -> None:
 
 
 if __name__ == "__main__":  # site/build.py imports this file for its parser
-    build()
+    build(beginner="--beginner" in sys.argv[2:])

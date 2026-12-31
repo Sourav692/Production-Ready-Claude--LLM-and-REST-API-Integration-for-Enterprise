@@ -27,8 +27,8 @@ without touching it.
 
 ## Test
 
-    python -m pytest -q tests                      # your code. At the start: 33 failed, 35 passed, 8 skipped
-    python -m pytest -q tests --target solution    # the solution: 76 passed
+    python -m pytest -q tests --ignore=tests/test_production_ready.py                      # your code. At the start: 33 failed, 35 passed, 8 skipped
+    python -m pytest -q tests --ignore=tests/test_production_ready.py --target solution    # the solution: 76 passed
 
 ## Run
 
@@ -54,3 +54,35 @@ then start the server in one terminal and a client in another:
 
 Traffic is plain HTTP. Keep the server on 127.0.0.1, which is uvicorn's default.
 `user_login.py` accepts any customer without a password and is for this lab only.
+
+
+## Production-ready extension
+
+The two additional lessons are now part of this lab. All work is local/mock-only; no paid Claude calls or real financial writes. Finish the original lab before doing the extension.
+
+### Step 9: Jwks Rotation
+
+- Complete `starter/jwks_rotation_demo.py` (numbered TODOs).
+- Reference implementation: `solution/jwks_rotation_demo.py`.
+- Run from the F2_code root in your activated virtual environment:
+
+    python starter/jwks_rotation_demo.py
+    python solution/jwks_rotation_demo.py
+
+### Step 10: Token Cache
+
+- Complete `starter/token_cache_demo.py` (numbered TODOs).
+- Reference implementation: `solution/token_cache_demo.py`.
+- Run from the F2_code root in your activated virtual environment:
+
+    python starter/token_cache_demo.py
+    python solution/token_cache_demo.py
+
+### Verify
+
+    python -m pytest -q tests/test_production_ready.py                    # check your new starter code
+    python -m pytest -q tests/test_production_ready.py --target solution  # 4 production tests pass
+    python -m pytest -q tests                                           # all exercises after completion
+    python -m pytest -q tests --target solution                          # 80 tests pass
+
+The new starter tests deliberately fail before the TODOs are filled. To check just the original exercises while working through earlier steps, add --ignore=tests/test_production_ready.py to the pytest command. The new scripts are standalone teaching simulations, not a change to the main ResolveDesk application.

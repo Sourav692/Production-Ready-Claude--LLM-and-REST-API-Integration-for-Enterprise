@@ -24,8 +24,8 @@ Windows PowerShell:
 
 ## Test
 
-    python -m pytest -q tests                      # your code. At the start: 70 failed, 36 passed, 1 skipped
-    python -m pytest -q tests --target solution    # the solution: 113 passed
+    python -m pytest -q tests --ignore=tests/test_production_ready.py                      # your code. At the start: 70 failed, 36 passed, 1 skipped
+    python -m pytest -q tests --ignore=tests/test_production_ready.py --target solution    # the solution: 113 passed
 
 The tests start the mock of Claude, the mock Orders API and the app on free ports and set fake keys.
 They cannot reach the real API.
@@ -101,3 +101,32 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 
 This code was tested only against the mocks, never against the real API.
+
+
+## Production-ready extension
+
+Finish the original lab first. The two new exercises use local simulations only, no paid calls or real customer data. Both are included in starter/, solution/ and tests/.
+
+### Step 9. Tenant-safe attachment quarantine, integrity and expiry
+
+Complete `starter/attachment_lifecycle_demo.py` (numbered TODOs). From the F6_code root:
+
+    python starter/attachment_lifecycle_demo.py
+    python -m pytest -q tests/test_production_ready.py -k attachment_lifecycle
+    python solution/attachment_lifecycle_demo.py
+
+### Step 10. Document version lineage and page-grounded evidence
+
+Complete `starter/document_evidence_demo.py` (numbered TODOs). From the F6_code root:
+
+    python starter/document_evidence_demo.py
+    python -m pytest -q tests/test_production_ready.py -k document_evidence
+    python solution/document_evidence_demo.py
+
+### Verify all exercises
+
+    python -m pytest -q tests/test_production_ready.py --target solution  # 15 passed
+    python -m pytest -q tests                        # your code after all TODOs
+    python -m pytest -q tests --target solution      # 128 passed
+
+While following the original lab, exclude tests/test_production_ready.py to reproduce the original counts. New starter tests intentionally fail until the TODOs are complete. These teaching simulations do not change the main ResolveDesk application.

@@ -24,8 +24,8 @@ Windows PowerShell:
 
 ## Test
 
-    python -m pytest -q tests                      # your code. At the start: 49 failed, 7 passed, 1 skipped
-    python -m pytest -q tests --target solution    # the solution: 62 passed
+    python -m pytest -q tests --ignore=tests/test_production_ready.py                      # your code. At the start: 49 failed, 7 passed, 1 skipped
+    python -m pytest -q tests --ignore=tests/test_production_ready.py --target solution    # the solution: 62 passed
 
 The tests start the mock and the app on free ports and set fake keys. They cannot reach the real API.
 
@@ -90,3 +90,32 @@ Put `ANTHROPIC_API_KEY=<your key>` into a file `.env`, in this folder or in one 
 | `CLAUDE_MODEL` | `claude-sonnet-5-6` | The model |
 
 This code was tested only against the mock, never against the real API.
+
+
+## Production-ready extension
+
+Finish the original lab first. The two new exercises use local simulations only, no paid calls or real customer data. Both are included in starter/, solution/ and tests/.
+
+### Step 9. Reconnectable streams: sequence IDs, replay and terminal state
+
+Complete `starter/stream_replay_demo.py` (numbered TODOs). From the F5_code root:
+
+    python starter/stream_replay_demo.py
+    python -m pytest -q tests/test_production_ready.py -k stream_replay
+    python solution/stream_replay_demo.py
+
+### Step 10. Graceful draining, readiness and cancellation-safe deployment
+
+Complete `starter/graceful_drain_demo.py` (numbered TODOs). From the F5_code root:
+
+    python starter/graceful_drain_demo.py
+    python -m pytest -q tests/test_production_ready.py -k graceful_drain
+    python solution/graceful_drain_demo.py
+
+### Verify all exercises
+
+    python -m pytest -q tests/test_production_ready.py --target solution  # 7 passed
+    python -m pytest -q tests                        # your code after all TODOs
+    python -m pytest -q tests --target solution      # 69 passed
+
+While following the original lab, exclude tests/test_production_ready.py to reproduce the original counts. New starter tests intentionally fail until the TODOs are complete. These teaching simulations do not change the main ResolveDesk application.
