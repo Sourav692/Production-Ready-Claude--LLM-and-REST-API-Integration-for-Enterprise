@@ -21,8 +21,11 @@
 <div class="intro container"><div><h1>I6. Testing and tracing</h1><p class="lead">Give each risk its own kind of test, and follow one ticket through every program that works on it.</p></div>
 <p class="without">Without it, Salesforce renames a field and all 600 tests stay green.</p></div>
 <div class="container"><figure class="map" data-map="level-2" data-step="5"><figcaption>I6 in level 2, intermediate</figcaption></figure></div>
-<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. Four kinds of tests, four questions</a></li><li><a href="#lesson-2">Lesson 2. A fake Claude for the loop</a></li><li><a href="#lesson-3">Lesson 3. A contract for each API that we do not own</a></li><li><a href="#lesson-4">Lesson 4. A span for each piece of work</a></li><li><a href="#lesson-5">Lesson 5. One ticket, one trace</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
-<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a class="part" href="#part-1">Part 1 — Understanding the fundamental problem</a><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li></ol></li><li><a class="part" href="#part-2">Part 2 — Testing deterministic and model-driven behavior</a><ol><li><a href="#lesson-1">Lesson 1. Four kinds of tests, four questions</a></li><li><a href="#lesson-2">Lesson 2. A fake Claude for the loop</a></li><li><a href="#lesson-3">Lesson 3. A contract for each API that we do not own</a></li></ol></li><li><a class="part" href="#part-3">Part 3 — Tracing and production diagnosis</a><ol><li><a href="#lesson-4">Lesson 4. A span for each piece of work</a></li><li><a href="#lesson-5">Lesson 5. One ticket, one trace</a></li></ol></li><li><a class="part" href="#part-4">Part 4 — Production engineering: beyond the lab</a><ol><li><a href="#semantic-contract">Semantic contract drift tests</a></li><li><a href="#safe-trace-sampling">Safe trace sampling and unsampled metrics</a></li></ol></li><li><a class="part" href="#part-5">Part 5 — Implementation: code walkthrough</a><ol><li><a href="#code">Code walkthrough</a></li></ol></li><li><a class="part" href="#part-6">Part 6 — Hands-on lab and deliberate failure testing</a></li><li><a class="part" href="#part-7">Part 7 — Common production mistakes</a><ol><li><a href="#mistakes">Common mistakes</a></li></ol></li><li><a class="part" href="#part-8">Part 8 — Interview preparation and knowledge checks</a><ol><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li></ol></li><li><a class="part" href="#part-9">Part 9 — Revision and ResolveDesk project milestone</a><ol><li><a href="#summary">One-page summary</a></li></ol></li><li><a class="part" href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><h2 class="part-heading" id="part-1">Part 1 — Understanding the fundamental problem</h2>
+
+<section id="overview" aria-labelledby="overview-h"><h3 class="section-heading" id="overview-h">Overview</h3>
+
 <p>ResolveDesk now has a queue, a worker, two APIs, an agent with tools, and more than 600 tests. Two questions are still hard to answer: "Does it still work with the real systems?" and "What happened to this ticket?" In this module, you build tests in layers, so that each layer finds another kind of error. Then you record a trace for each ticket. It shows every call in every program, with its time, its cost and its prompt.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <tbody>
@@ -56,8 +59,10 @@
 <li><strong>Span:</strong> a record of one piece of work: name, start, end, parent, and some facts.</li>
 <li><strong>Trace:</strong> all spans that belong together. Here, that is everything done for one ticket.</li>
 <li><strong>OpenTelemetry:</strong> an open standard with libraries for traces. Many monitoring products can read it.</li>
-</ul></section>
-<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+</ul>
+</section>
+<section id="problem" aria-labelledby="problem-h"><h3 class="section-heading" id="problem-h">The problem</h3>
+
 <p>This is an invented incident. You will reproduce its parts in the lab.</p>
 <p>On Friday, a Salesforce administrator cleans up some fields. ResolveDesk reads the status of a case, and this field now has another name. All 600 tests are green. They ask a mock that our own team has written, and nobody has told the mock about Friday.</p>
 <p>On Monday, a customer complains: "I asked for a refund. After 50 seconds, you told me to try again." The team looks for the ticket. The API has one log, the worker has another, and the Orders API has a third. Each has its own IDs. After three hours, they know that Claude was called 15 times for this ticket. They do not know why.</p>
@@ -98,13 +103,17 @@
 <td>5</td>
 </tr>
 </tbody>
-</table></div></section>
-<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. Four kinds of tests, four questions</h2>
-<h3>The idea</h3>
+</table></div>
+</section>
+<h2 class="part-heading" id="part-2">Part 2 — Testing deterministic and model-driven behavior</h2>
+
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h3 class="section-heading" id="lesson-1-h">Lesson 1. Four kinds of tests, four questions</h3>
+
+<h4>The idea</h4>
 <p>A test answers one question. "Do we stop after three turns?" is a question about our code. "Does Salesforce still call this field <code>Status</code>?" is a question about somebody else's system. "Is this summary good?" is a question about a model that gives a slightly different answer each time.</p>
 <p>No single test can answer all three. If you try, you get a test that is slow, costs money, fails by chance, and does not tell you what is broken.</p>
 <p><strong>Think of a new car.</strong> The brakes are tested on a bench, a hundred times, before there is a car. A gauge checks whether the wheel from the supplier has the agreed size. Then somebody drives once around the block. And test drivers give marks for comfort. Nobody drives around the block to measure a wheel.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -144,7 +153,7 @@
 <p>This gives the main rule for a system with a language model: <strong>split it into two parts.</strong> The code around the model is deterministic. The same answer from Claude must always lead to the same action, and normal tests with exact results can check that. The answers of the model are not deterministic. You check them with a score over many examples.</p>
 <p>Between the two parts, there is a small area that you can check exactly even with the real model. A category from a fixed list, an order ID that was copied from the ticket, and a tool that was called are either right or wrong. Anthropic recommends <a href="https://platform.claude.com/docs/en/test-and-evaluate/develop-tests">automated checks with a clear result</a> wherever the task allows it.</p>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">A commit</div><p></p></li><li class="do"><div class="box">Unit tests, and contracts against the mock</div><p></p></li><li class="ask"><div class="box">Has the prompt or the model changed?</div><ul><li><b>no</b><i>go to “At night: contracts against the sandbox, integration tests”</i></li></ul><p>yes</p></li><li class="do"><div class="box">Eval: many examples on the real model</div><p></p></li><li class="do"><div class="box">At night: contracts against the sandbox, integration tests</div><p></p></li><li class="do"><div class="box">Before a release: integration tests once more</div></li></ol></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>Here are five possible bugs. Which kind of test finds them first?</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -182,22 +191,24 @@
 </tr>
 </tbody>
 </table></div>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Speed decides which tests are run.</strong> Our unit tests for the loop need less than a second. A test that takes ten minutes is run by nobody before a commit.</li>
 <li><strong>Integration tests need a switch.</strong> Ours is <code>RUN_LIVE=1</code>. Without it, a developer would pay for each run, and the build would fail when the vendor has a bad day.</li>
 <li><strong>With the switch on, a missing setting must be a failure.</strong> A nightly job that skips its tests is green too. After three months, somebody notices that it has never tested anything.</li>
 <li><strong>Keep the live tests few and cheap.</strong> Two calls show that key, model, network and schemas work. A third adds nothing to that.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>A colleague adds `assert answer == &quot;Your order has been shipped.&quot;` to a live test. What will happen?</summary><div><p>It works today. Tomorrow Claude writes "Your order is on its way", and the build is red although nothing is broken. Check what must be exact, such as the called tool, and leave the wording to an eval.</p></div></details>
-<details><summary>All unit tests are green with a wrong API key. Is that a bug in the tests?</summary><div><p>No. They answer another question. The key is checked by the integration tests, and that is one of the reasons to have them.</p></div></details></section>
-<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. A fake Claude for the loop</h2>
-<h3>The idea</h3>
+<details><summary>All unit tests are green with a wrong API key. Is that a bug in the tests?</summary><div><p>No. They answer another question. The key is checked by the integration tests, and that is one of the reasons to have them.</p></div></details>
+</section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h3 class="section-heading" id="lesson-2-h">Lesson 2. A fake Claude for the loop</h3>
+
+<h4>The idea</h4>
 <p>The tool loop from I1 has many rules: stop after some turns, run tools at the same time, never run a tool from a cut-off answer. To test them, you need Claude to behave in a certain way. You cannot order the real model to ask for tools five times in a row. A fake can do it.</p>
 <p><strong>Think of a flight simulator.</strong> Nobody waits for a real engine fire to find out whether the pilot knows the procedure. The instructor presses a button. The simulator does not have to fly. It has to show the pilot the right picture at the right moment.</p>
 <p>Our <code>FakeClaude</code> gets a list of answers and gives them one after another. It also remembers each request. A test can then check both sides: what our code did with the answer, and what it sent next.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <ol>
 <li><strong>Write the script.</strong> <code>wants(("get_order", {"order_id": "ord_0001"}))</code> is an answer in which Claude asks for a tool. <code>says("Done.")</code> is a normal answer.</li>
 <li><strong>Run the loop</strong> with the fake as its client. The loop calls <code>client.messages.create()</code> and does not notice the difference.</li>
@@ -206,7 +217,7 @@
 <figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Test</div><div class="life" style="grid-area: 2 / 2 / 12" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Our loop</div><div class="life" style="grid-area: 2 / 4 / 12" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Fake Claude</div><div class="life" style="grid-area: 2 / 6 / 12" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 6"><span class="for-readers">Test to Fake Claude: </span><span>script: wants get_order, then says Done.</span></li><li class="on" style="grid-row: 3; grid-column: 2 / 4"><span class="for-readers">Test to Our loop: </span><span>run the loop with the fake</span></li><li class="on" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Our loop to Fake Claude: </span><span>messages.create</span></li><li class="back answer" style="grid-row: 5; grid-column: 4 / 6"><span class="for-readers">Fake Claude to Our loop: </span><span>tool_use get_order</span></li><li class="own" style="grid-row: 6; grid-column: 3 / 5"><span class="for-readers">Our loop: </span><span>run the tool</span></li><li class="on" style="grid-row: 7; grid-column: 4 / 6"><span class="for-readers">Our loop to Fake Claude: </span><span>messages.create with the tool_result</span></li><li class="back answer" style="grid-row: 8; grid-column: 4 / 6"><span class="for-readers">Fake Claude to Our loop: </span><span>Done.</span></li><li class="back answer" style="grid-row: 9; grid-column: 2 / 4"><span class="for-readers">Our loop to Test: </span><span>the result</span></li><li class="own" style="grid-row: 10; grid-column: 1 / 3"><span class="for-readers">Test: </span><span>check requests, tools, results and the reason for stopping</span></li></ol></div></div></figure>
 <p>The fake returns real <code>Message</code> objects of the SDK. If you use simple dictionaries or your own class, the test passes with a shape that the SDK never gives you.</p>
 <p>A common trap: the Python SDK uses a library called <code>httpx2</code> for its requests. Test tools for <code>httpx</code> replace another library and do not catch these calls. With a fake client, you do not need to know that.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>Claude asks for an order in every turn, and never stops. The limit is three turns.</p>
 <figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">claude</span> <span class="o">=</span> <span class="n">FakeClaude</span><span class="p">(</span><span class="o">*</span><span class="p">[</span><span class="n">wants</span><span class="p">((</span><span class="s2">"get_order"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"order_id"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"ord_000</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span><span class="p">}))</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">)])</span>
 <span class="n">go</span><span class="p">(</span><span class="n">claude</span><span class="p">,</span> <span class="n">limits</span><span class="o">=</span><span class="n">Limits</span><span class="p">(</span><span class="n">turns</span><span class="o">=</span><span class="mi">3</span><span class="p">))</span></code></pre></figure>
@@ -214,29 +225,31 @@
 requests to Claude: 3
 tool calls that ran: 2</code></pre></figure>
 <p>Why 2 and not 3? After the third answer, there is no further turn. Nobody would read the result of the third tool. The loop does not run it, and this matters if the tool writes something.</p>
-<h3>Do the tests notice anything?</h3>
+<h4>Do the tests notice anything?</h4>
 <p>A test can run through all lines and check nothing. The way to find out is to <strong>break the code and look at the tests</strong>. This is called mutation testing. <code>break_it.py</code> does it for seven bugs. It copies your files, changes one line in the copy, and runs your tests on it:</p>
 <figure class="code"><figcaption><span>With the one test that you get</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>caught  Claude hears the internal error         test_a_broken_tool_is_reported_without_the_cause
 caught  a failed tool looks like a success      test_a_broken_tool_is_reported_without_the_cause
 MISSED  no limit for turns
 MISSED  one turn too many</code></pre></figure>
 <p>"MISSED" means that somebody could make this mistake tomorrow, and all tests would stay green.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>A fake believes everything.</strong> It accepts a request that the real API refuses with a <code class="k-warn">400</code>. That is why we also have the mock server, which knows the rules of the API, and the live tests.</li>
 <li><strong>Test at the edges.</strong> "One turn too many" is found only if the test checks the exact number of requests.</li>
 <li><strong>Time is hard to test.</strong> "Both lookups took less than 0.2 seconds" fails on a slow computer. Our test lets each lookup wait for the other one. If they run one after the other, they never meet.</li>
 <li><strong>You do not need a mutation for every line.</strong> Use the method for rules that cost money or protect a customer.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>The fake returns `stop_reason: &quot;max_tokens&quot;` together with a complete tool call. Can that happen with the real API?</summary><div><p>Yes, the answer can be cut off after the tool call, or in the middle of it. You cannot see from outside whether something is missing. The loop must not run the tool.</p></div></details>
-<details><summary>`break_it.py` reports that all seven bugs are caught. Is the loop correct?</summary><div><p>No. It means that these seven mistakes would be noticed. The tests show errors that somebody has thought of.</p></div></details></section>
-<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. A contract for each API that we do not own</h2>
-<h3>The idea</h3>
+<details><summary>`break_it.py` reports that all seven bugs are caught. Is the loop correct?</summary><div><p>No. It means that these seven mistakes would be noticed. The tests show errors that somebody has thought of.</p></div></details>
+</section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h3 class="section-heading" id="lesson-3-h">Lesson 3. A contract for each API that we do not own</h3>
+
+<h4>The idea</h4>
 <p>Our mock of Salesforce says <code>Status</code>, because we wrote <code>Status</code>. Our code reads <code>Status</code>, because we wrote that too. A test with both proves only that we agree with ourselves.</p>
 <p>What we need is one description of the answer that is held against <strong>both</strong> systems: against the mock with every commit, and against the real sandbox every night. If the mock is right and the sandbox is not, Salesforce has changed. If the sandbox is right and the mock is not, our tests have been checking a world that does not exist.</p>
 <p><strong>Think of a socket and a plug.</strong> The standard says how far the holes are apart. It says nothing about the colour of the wall. The power company can paint the wall as it likes. If it moves the holes, your lamp stops working.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>A contract is a <a href="https://json-schema.org/understanding-json-schema/reference/object">JSON Schema</a> with three decisions:</p>
 <ol>
 <li><strong>Only the fields that our code reads.</strong> A Salesforce case has dozens of fields. We read three. If the others change, nothing happens to us.</li>
@@ -245,28 +258,32 @@ MISSED  one turn too many</code></pre></figure>
 </ol>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">Get an answer from the API</div><p></p></li><li class="ask"><div class="box">At least one record?</div><ul><li><b>no</b><span class="box">Red. An empty page proves nothing</span></li></ul><p>yes</p></li><li class="ask"><div class="box">All fields that we read are there?</div><ul><li><b>no</b><span class="box">Red, with the place: $.records[0]</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Do they have the right type?</div><ul><li><b>no</b><span class="box">Red, with the place</span></li></ul><p>yes</p></li><li class="do"><div class="box">Green, even with new extra fields</div></li></ol></figure>
 <p>There is one more trap. An empty list has no wrong items, so every contract is fulfilled by a page without records. Ours asks for at least one with <code>minItems: 1</code>.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>The mock sends a case with a renamed field:</p>
 <figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"done"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"records"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">"Id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"500A"</span><span class="p">,</span><span class="w"> </span><span class="nt">"Subject"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Login"</span><span class="p">,</span><span class="w"> </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"New"</span><span class="p">,</span><span class="w"> </span><span class="nt">"Priority"</span><span class="p">:</span><span class="w"> </span><span class="s2">"High"</span><span class="p">}]}</span></code></pre></figure>
 <figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>$.records[0]: 'Status' is a required property</code></pre></figure>
 <p><code>Priority</code> is new, and nobody cares. The missing <code>Status</code> is reported with its place.</p>
 <p>The errors must not quote the answer. A copy of the production system is a common source for a sandbox, and then real names are in there. The library writes messages such as <code>'asha@example.com' is not of type 'integer'</code>. Our function writes <code>$.amount: type must be 'integer'</code>.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Same contract, same function, other address.</strong> <code>ask_salesforce(http)</code> does not know whom it asks. One test gives it a client for the mock, another one a client for the sandbox.</li>
 <li><strong>Keep the two as separate tests.</strong> A single test that chooses its target from an environment variable tests the mock if somebody forgets the variable. It is green, and you believe that it was the sandbox.</li>
 <li><strong>A failed contract is no reason to repair the mock at once.</strong> First find out who has changed. If you change the mock and the contract together, the alarm is off and the problem is still there.</li>
 <li><strong>A contract does not check the meaning.</strong> If the vendor sends amounts in cents and not in rupees, an integer is still an integer.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>The vendor adds a field `status_v2`. Should the contract test fail?</summary><div><p>No. We do not read the field, and <code>Status</code> is still there. A test that fails with every addition will be ignored after a few weeks.</p></div></details>
-<details><summary>The nightly test on the sandbox is red, and the test on the mock is green. What do you do first?</summary><div><p>Read which field is named, and check with the vendor whether this is planned and when it reaches production. Then change our code so that it works with both versions, and after that the contract and the mock.</p></div></details></section>
-<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. A span for each piece of work</h2>
-<h3>The idea</h3>
+<details><summary>The nightly test on the sandbox is red, and the test on the mock is green. What do you do first?</summary><div><p>Read which field is named, and check with the vendor whether this is planned and when it reaches production. Then change our code so that it works with both versions, and after that the contract and the mock.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-3">Part 3 — Tracing and production diagnosis</h2>
+
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h3 class="section-heading" id="lesson-4-h">Lesson 4. A span for each piece of work</h3>
+
+<h4>The idea</h4>
 <p>A log line says that something happened. It does not say what it belonged to. With ten tickets at the same time, the lines are mixed.</p>
 <p>A <strong>span</strong> is a record with a start, an end, and a <strong>parent</strong>. The parent makes the difference. From it, a program can build a tree: this request was sent by this call, which belonged to this turn of the agent, which belonged to this ticket. All spans with the same trace ID are one <a href="https://opentelemetry.io/docs/concepts/signals/traces/">trace</a>.</p>
 <p><strong>Think of the bill of a large repair shop.</strong> It does not say "4 hours of work". It says: engine, 3 hours. Of these, 2 hours for removal, half an hour for waiting for a part, half an hour for the test. You see at once where the time went. The bill also has the number of the part, and it does not have your private phone calls.</p>
-<h3>Use what is there</h3>
+<h4>Use what is there</h4>
 <p>You do not have to write most of the spans. Libraries make them when a program has registered a <strong>tracer provider</strong>. Two that we use do this already:</p>
 <ul>
 <li><strong>The Anthropic SDK</strong> makes <a href="https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk">one span for each call</a>, named <code>anthropic.messages.create</code>. It has the model, the tokens, the stop reason, the request ID and the error type.</li>
@@ -311,7 +328,7 @@ MISSED  one turn too many</code></pre></figure>
 </table></div>
 <p>This is less code, and it stays correct when the SDK changes. It also avoids a mistake: if you make your own span with tokens around the span of the SDK, a dashboard that adds up all spans shows twice the tokens.</p>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">The webhook request. Span from FastAPI</div><p>is the parent of</p></li><li class="do"><div class="box">process ticket. Our span</div><ul><li><b>and of</b><span class="box">invoke_agent refunds, with its own calls and tools</span></li></ul><p>is the parent of</p></li><li class="do"><div class="box">ask triage. Our span, with prompt version and cost</div><p>is the parent of</p></li><li class="do"><div class="box">anthropic.messages.create. Span from the SDK, with model and tokens</div><p>is the parent of</p></li><li class="do"><div class="box"><span class="k-verb">POST</span> /v1/messages. Our span, one for each attempt</div></li></ol></figure>
-<h3>IDs yes, text no</h3>
+<h4>IDs yes, text no</h4>
 <p>A trace is copied to a monitoring system. Many people can open it, and it stays there for weeks. So a rule decides what may go in: <strong>IDs, numbers, and names that we have chosen. Never text from a person or from the model.</strong></p>
 <p>The SDK follows this by default. Its spans have <a href="https://platform.claude.com/docs/en/manage-claude/opentelemetry/sdk">no prompts and no answers</a>. The setting <code>ANTHROPIC_OPEN_TELEMETRY_TRACES_CONTENT_MODE=content</code> changes that, and you will see the effect in the lab.</p>
 <p>There are two less obvious leaks:</p>
@@ -320,14 +337,14 @@ MISSED  one turn too many</code></pre></figure>
 <li><strong>Names from the model.</strong> Claude can ask for a tool that does not exist. The name is then text from the model, and we write <code>unknown</code>.</li>
 </ul>
 <p>How can you find out what Claude was told, if the prompt is not there? By its <strong>version</strong>. We calculate a short hash of the system prompt, the tool definitions and the output schema. The text is stored once in a file with this name. Each span only holds the 12 characters. Changing one word in a tool description gives another version, and that is right: Claude reads it too.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>One call for the triage of a ticket. This is what three spans know together:</p>
 <figure class="code"><figcaption><span>Three spans, from our own run against the mock</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>  start seconds
    0.30    1.02        ask triage  [worker] prompt=e03005f1c798 cost=$0.002056
    0.30    1.02          anthropic.messages.create  [worker] status=200 stop=end_turn in=393 out=127 request=req_mock_0001
    0.30    1.01            POST /v1/messages  [worker] status=200 request=req_mock_0001</code></pre></figure>
 <p>The outer span is ours and has prompt and price. The middle one comes from the SDK. The inner one is ours again and stands for one attempt. If Claude is overloaded, there are three of them, with pauses between.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>A name must be a kind of work, not a single case.</strong> <code class="k-verb">GET /orders/{order_id}</code> is a good name. With the real ID in the name, you have a million names, and no monitoring tool can group them. The ID goes into an attribute.</li>
 <li><strong>Use standard names for facts.</strong> OpenTelemetry has <a href="https://github.com/open-telemetry/semantic-conventions-genai">conventions for calls to language models</a>, such as <code>gen_ai.usage.input_tokens</code>. Their status is still "Development", and names can change. There is no name for the cost, so ours is <code>resolvedesk.cost_usd</code>.</li>
@@ -335,17 +352,19 @@ MISSED  one turn too many</code></pre></figure>
 <li><strong>Register the provider first.</strong> Calls made before that have no span.</li>
 <li><strong>Personal data in the ticket itself</strong> is a topic of its own. If you must keep a ticket in a log, remove the personal data first. You build this in E2.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Why does a changed tool description give a new prompt version, although the system prompt is the same?</summary><div><p>Claude reads the tool descriptions and decides with their help. If answers get worse on Monday, you want to see that something changed on Monday.</p></div></details>
-<details><summary>An SDK span says `input_tokens: 5000`, and our span around it says the same. The dashboard shows 10,000. What is the correction?</summary><div><p>Remove the tokens from our span. Each number belongs in exactly one place. Our span holds only what the SDK does not know.</p></div></details></section>
-<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. One ticket, one trace</h2>
-<h3>The idea</h3>
+<details><summary>An SDK span says `input_tokens: 5000`, and our span around it says the same. The dashboard shows 10,000. What is the correction?</summary><div><p>Remove the tokens from our span. Each number belongs in exactly one place. Our span holds only what the SDK does not know.</p></div></details>
+</section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h3 class="section-heading" id="lesson-5-h">Lesson 5. One ticket, one trace</h3>
+
+<h4>The idea</h4>
 <p>Inside one program, the parent of a new span is found automatically. Between programs, nothing is automatic. The worker takes a job from a database. It cannot know that a webhook put it there a moment ago in another process.</p>
 <p>The solution is to <strong>send the address of the current span along with the work</strong>. The address has a standard format, the header <a href="https://www.w3.org/TR/trace-context/"><code>traceparent</code></a>:</p>
 <figure class="code"><figcaption><span>A traceparent</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>00-6344a2743d74dea7f64ad50ea2770c70-8e75cc27291a45d7-03</code></pre></figure>
 <p>The parts are the version, the ID of the trace, the ID of the span, and flags. The receiver makes its own span with this trace ID and this parent.</p>
 <p><strong>Think of a parcel that changes trucks.</strong> Each driver writes down their own times. That helps only because the same tracking number is on the parcel. If one driver sticks on a new number, you have two parcels: one that never arrived, and one that came from nowhere.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>A ticket crosses four borders:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -404,7 +423,7 @@ MISSED  one turn too many</code></pre></figure>
   <p>Each line is a span, below its parent. The bar shows when it ran. The times are examples, and the trace is shortened.</p>
 </div>
 
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>The ticket "Please refund INR 100 for ord_0021" on our mocks. Claude needs one second for each answer:</p>
 <figure class="code"><figcaption><span>Shortened: without the inner spans of the calls to Claude</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>trace 6344a2743d74dea7f64ad50ea2770c70: 4.4 s, 23 spans, 4 calls to Claude, $0.008747, 0 failed
   start seconds
@@ -422,19 +441,108 @@ MISSED  one turn too many</code></pre></figure>
    3.42    1.00          ask refunds  [worker] prompt=b128d898adbf cost=$0.001554</code></pre></figure>
 <p>Read it from top to bottom. The webhook answered at once. The job waited 0.3 seconds in the queue. Four calls to Claude took almost all of the rest, and the two systems of our own less than 0.1 seconds.</p>
 <p>The pair <code class="k-verb">GET /orders/{order_id}</code> and <code class="k-verb">GET /v1/orders/{order_id}</code> is one request, seen from both ends. The worker measured 0.08 seconds and the Orders API 0.07. If the first number is large and the second is small, the time was lost on the way.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Only the export changes.</strong> In the lab, each program writes its spans into a file. In production, they go to a collector with a <a href="https://opentelemetry.io/docs/languages/python/exporters/">batch processor and an OTLP exporter</a>. In our code, that is one function.</li>
 <li><strong>Sampling.</strong> With many requests, you keep only a part of the traces. If the decision is made <a href="https://opentelemetry.io/docs/concepts/sampling/">at the start</a>, it is cheap, and it does not know yet whether the ticket will fail. If it is made at the end, you can keep all failures, and you need a system that holds the spans until then.</li>
 <li><strong>Batches.</strong> Our worker takes one job at a time, so the webhook can be the parent. If one worker span handles 50 messages from 50 traces, it has no single parent. OpenTelemetry uses <a href="https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/">links</a> for that.</li>
 <li><strong>Traces do not replace logs and numbers.</strong> A trace explains one ticket. For "how many tickets failed today?", you need metrics. You build them in E6.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>A trace ends with `POST /v1/webhooks/tickets status=202`, and nothing comes after it. Name two possible reasons.</summary><div><p>The job is still waiting or running, since a span is written when it ends. Or the address was not passed on, and the work is in another trace. Search for the event ID to find it.</p></div></details>
-<details><summary>Why does the job keep the address in a column, and not only the event ID?</summary><div><p>You could search for the event ID in both traces. But only the parent makes one tree with one timeline. Then you also see how long the job waited in the queue.</p></div></details></section>
-<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<details><summary>Why does the job keep the address in a column, and not only the event ID?</summary><div><p>You could search for the event ID in both traces. But only the parent makes one tree with one timeline. Then you also see how long the job waited in the queue.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-4">Part 4 — Production engineering: beyond the lab</h2>
+
+<section id="semantic-contract" aria-labelledby="semantic-contract-h"><h3 class="section-heading" id="semantic-contract-h">Semantic contract drift tests</h3>
+<p>Schema validation checks shape; semantic contracts check meaning. A provider may change an amount from minor units to major units without changing its numeric JSON type. A refund service must not interpret 125 rupees as 125 paise, accept another customer's order or assume a new contract version is compatible.</p>
+<p>Make units, currency, ownership and supported version explicit. Test a known-good fixture and adversarial fixtures with valid-looking shape. Keep fixtures synthetic; record contract versions and break glass only through a reviewed migration. A successful contract test is not authorization to execute a refund: live approval and preconditions still apply.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Drift</th>
+<th>Example</th>
+<th>Expected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit</td>
+<td>major instead of minor</td>
+<td>Reject</td>
+</tr>
+<tr>
+<td>Type</td>
+<td>true instead of integer</td>
+<td>Reject</td>
+</tr>
+<tr>
+<td>Owner</td>
+<td>mismatched customer</td>
+<td>Reject</td>
+</tr>
+<tr>
+<td>Version</td>
+<td>unknown</td>
+<td>Reject</td>
+</tr>
+</tbody>
+</table></div><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Parse response</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Validate semantic version, units, type and owner</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Reject mismatch before business calculation</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Record typed contract error</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>def validate_order(payload, expected_owner, expected_currency=&quot;INR&quot;):
+    if payload.get(&quot;version&quot;) != &quot;1&quot;:
+        raise ValueError(&quot;version&quot;)
+    if payload.get(&quot;unit&quot;) != &quot;minor&quot; or payload.get(&quot;currency&quot;) != expected_currency:
+        raise ValueError(&quot;units&quot;)
+    if payload.get(&quot;owner&quot;) != expected_owner:
+        raise ValueError(&quot;owner&quot;)
+    amount = payload.get(&quot;amount&quot;)
+    if type(amount) is not int or amount &lt; 0:
+        raise ValueError(&quot;amount&quot;)
+    return amount
+
+if __name__ == &quot;__main__&quot;:
+    p = {&quot;version&quot;:&quot;1&quot;,&quot;unit&quot;:&quot;minor&quot;,&quot;currency&quot;:&quot;INR&quot;,&quot;owner&quot;:&quot;c1&quot;,&quot;amount&quot;:12500}
+    print(validate_order(p, &quot;c1&quot;))
+    try:
+        validate_order({**p,&quot;unit&quot;:&quot;major&quot;}, &quot;c1&quot;)
+    except ValueError as e:
+        print(&quot;rejected:&quot;, e)</code></pre></figure><h4>Expected output</h4><pre><code>12500
+rejected: units</code></pre><h4>Check your understanding</h4><p>Why is JSON Schema alone insufficient here?</p><details><summary>Show answer</summary><p>It can validate a numeric field without knowing that a changed amount unit or owner violates the business contract.</p></details></section>
+<section id="safe-trace-sampling" aria-labelledby="safe-trace-sampling-h"><h3 class="section-heading" id="safe-trace-sampling-h">Safe trace sampling and unsampled metrics</h3>
+<p>Tracing every prompt and response is costly and can expose customer information. Sample safe summaries instead of raw payloads. Keep counters for every completed request, independent of tracing: otherwise sampled traces distort error rate.</p>
+<p>This demo retains all failed summary traces until a bounded buffer is full and deterministically samples successes by a hash of the trace ID. Only allowlisted fields reach the trace buffer. Track drops separately. Do not put user identifiers, raw prompt text, credentials or tool payloads into metric labels. A hash of an identifier alone is not anonymization.</p>
+<p>In production use a telemetry collector with retention and access controls, explicit PII policy, aggregation, independent metric export, and sampling strategy. This local buffer is not a durable observability platform.</p><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Record counters for every outcome</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Build safe summary via allowlist</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Sample failures and a fraction of successes</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Bound storage and count dropped traces</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>from hashlib import sha256
+from collections import Counter
+
+class Telemetry:
+    def __init__(self, percent=10, capacity=10):
+        self.percent, self.capacity = percent, capacity
+        self.metrics, self.traces = Counter(), []
+
+    def record(self, trace_id, ok, duration_ms, **private):
+        status = &quot;ok&quot; if ok else &quot;error&quot;
+        self.metrics[status] += 1
+        bucket = int(sha256(trace_id.encode()).hexdigest(), 16) % 100
+        if ok and bucket &gt;= self.percent:
+            return
+        if len(self.traces) &gt;= self.capacity:
+            self.metrics[&quot;trace_dropped&quot;] += 1
+            return
+        self.traces.append({&quot;status&quot;: status, &quot;duration_ms&quot;: duration_ms})
+
+if __name__ == &quot;__main__&quot;:
+    t = Telemetry(percent=0, capacity=1)
+    t.record(&quot;a&quot;, True, 10, prompt=&quot;private&quot;)
+    t.record(&quot;b&quot;, False, 20, token=&quot;secret&quot;)
+    t.record(&quot;c&quot;, False, 30)
+    print(dict(t.metrics))
+    print(t.traces)</code></pre></figure><h4>Expected output</h4><pre><code>{&#x27;ok&#x27;: 1, &#x27;error&#x27;: 2, &#x27;trace_dropped&#x27;: 1}
+[{&#x27;status&#x27;: &#x27;error&#x27;, &#x27;duration_ms&#x27;: 20}]</code></pre><h4>Check your understanding</h4><p>Why not calculate error rate from these traces?</p><details><summary>Show answer</summary><p>Failures are oversampled relative to successes; independent unsampled counters are required.</p></details></section>
+<h2 class="part-heading" id="part-5">Part 5 — Implementation: code walkthrough</h2>
+
+<section id="code" aria-labelledby="code-h"><h3 class="section-heading" id="code-h">Code walkthrough</h3>
+
 <p>The tests are in <code>test_agent.py</code>, <code>contracts.py</code>, <code>test_contract.py</code> and <code>test_live.py</code>. All tools for traces are in <code>tracing.py</code>, which has 90 lines. The other files only got a few lines each.</p>
-<h3>Three tests for the loop</h3>
+<h4>Three tests for the loop</h4>
 <figure class="code"><figcaption><span>solution/test_agent.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">test_stops_at_max_turns</span><span class="p">():</span>
     <span class="n">claude</span> <span class="o">=</span> <span class="n">FakeClaude</span><span class="p">(</span><span class="o">*</span><span class="p">[</span><span class="n">wants</span><span class="p">((</span><span class="s2">"get_order"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"order_id"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"ord_000</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">"</span><span class="p">}))</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">)])</span>
     <span class="k">with</span> <span class="n">pytest</span><span class="o">.</span><span class="n">raises</span><span class="p">(</span><span class="n">AgentStopped</span><span class="p">)</span> <span class="k">as</span> <span class="n">stopped</span><span class="p">:</span>
@@ -477,7 +585,7 @@ MISSED  one turn too many</code></pre></figure>
 <li>The results must come back in the order of the calls, with the right IDs. If one is missing, the real API answers with a <code class="k-warn">400</code>.</li>
 </ul>
 <p><strong>What breaks if you change it:</strong> without <code>done == []</code> in the last test, a loop that runs the tool and then stops would pass. For <code>refund_order</code>, this would be real money.</p>
-<h3>Check an answer against a contract</h3>
+<h4>Check an answer against a contract</h4>
 <figure class="code"><figcaption><span>solution/contracts.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">problems</span><span class="p">(</span><span class="n">contract</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">answer</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Where the answer breaks the contract. Empty: it does not. Never a value: a sandbox holds copies of real people."""</span>
     <span class="n">found</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">Draft202012Validator</span><span class="p">(</span><span class="n">contract</span><span class="p">)</span><span class="o">.</span><span class="n">iter_errors</span><span class="p">(</span><span class="n">answer</span><span class="p">),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="o">.</span><span class="n">json_path</span><span class="p">)</span>
@@ -501,7 +609,7 @@ MISSED  one turn too many</code></pre></figure>
     <span class="s2">"then"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"nextRecordsUrl"</span><span class="p">]},</span>
 <span class="p">}</span></code></pre></figure>
 <p>The last two lines describe a rule between two fields: if <code>done</code> is false, there must be a link to the next page. Without that link, our code from the course starter would stop in the middle and report too few cases.</p>
-<h3>The same question for the mock and the sandbox</h3>
+<h4>The same question for the mock and the sandbox</h4>
 <figure class="code"><figcaption><span>solution/test_contract.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">ask_orders</span><span class="p">(</span><span class="n">http</span><span class="p">:</span> <span class="n">httpx</span><span class="o">.</span><span class="n">AsyncClient</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""http is logged in, and its address ends with /v1."""</span>
     <span class="n">page</span> <span class="o">=</span> <span class="p">(</span><span class="k">await</span> <span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/orders"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"limit"</span><span class="p">:</span> <span class="mi">2</span><span class="p">}))</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
@@ -531,7 +639,7 @@ MISSED  one turn too many</code></pre></figure>
             <span class="k">return</span> <span class="k">await</span> <span class="n">ask_salesforce</span><span class="p">(</span><span class="n">http</span><span class="p">)</span>
     <span class="k">assert</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">go</span><span class="p">())</span> <span class="o">==</span> <span class="p">[]</span></code></pre></figure>
 <p><strong>What breaks if you change it:</strong> if you replace <code>setting("SF_URL")</code> with <code>os.getenv("SF_URL", "http://127.0.0.1:9004")</code>, a nightly job without settings tests the mock and is green.</p>
-<h3>Start tracing</h3>
+<h4>Start tracing</h4>
 <figure class="code"><figcaption><span>solution/tracing.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">start_tracing</span><span class="p">(</span><span class="n">service</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Call it once, when the program starts. In production, this is the only function that changes."""</span>
     <span class="n">folder</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"TRACE_DIR"</span><span class="p">)</span>
@@ -550,7 +658,7 @@ MISSED  one turn too many</code></pre></figure>
 
 <span class="n">provider</span><span class="o">.</span><span class="n">add_span_processor</span><span class="p">(</span><span class="n">BatchSpanProcessor</span><span class="p">(</span><span class="n">OTLPSpanExporter</span><span class="p">()))</span>  <span class="c1"># address: OTEL_EXPORTER_OTLP_ENDPOINT</span></code></pre></figure>
 <p>The batch processor sends many spans together in the background. The simple one in the lab writes each span at once. That is slow, and you lose less when a program is killed.</p>
-<h3>One span</h3>
+<h4>One span</h4>
 <figure class="code"><figcaption><span>solution/tracing.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">note</span><span class="p">(</span><span class="n">facts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Add facts to the current span: IDs, numbers and names that we chose. Never text from a person or a model."""</span>
     <span class="n">trace</span><span class="o">.</span><span class="n">get_current_span</span><span class="p">()</span><span class="o">.</span><span class="n">set_attributes</span><span class="p">({</span><span class="n">name</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">})</span>
@@ -581,7 +689,7 @@ MISSED  one turn too many</code></pre></figure>
 <li><code>raise</code> stands at the end. A span only watches. It must never swallow an error.</li>
 </ul>
 <p><strong>What breaks if you change it:</strong> without the two settings that are <code>False</code>, the message of each exception is in the trace.</p>
-<h3>Prompt version</h3>
+<h4>Prompt version</h4>
 <figure class="code"><figcaption><span>solution/tracing.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">prompt_version</span><span class="p">(</span><span class="n">system</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">tools</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">output</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A name that changes with every change of the prompt. Tool descriptions and output schema are part of it.</span>
 <span class="sd">    The text is kept once, in TRACE_DIR/prompts, and each span only holds the name."""</span>
@@ -594,7 +702,7 @@ MISSED  one turn too many</code></pre></figure>
             <span class="n">path</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">version</span></code></pre></figure>
 <p>The file is written only if it does not exist. After a year with 20 changes, you have 20 files and not a copy of the prompt in each of a million spans.</p>
-<h3>Our span around the call</h3>
+<h4>Our span around the call</h4>
 <figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">watched</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""The SDK makes a span for its call, with the tokens and the stop reason. This one around it holds</span>
@@ -621,7 +729,7 @@ MISSED  one turn too many</code></pre></figure>
         <span class="n">record</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">seconds</span><span class="p">())</span>
     <span class="k">return</span> <span class="n">finished</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span></code></pre></figure>
 <p><code>record</code> notes the cost in our span, and it comes before <code>finished</code>. A cut-off answer raises an error there, and it has cost money too.</p>
-<h3>One span for each attempt</h3>
+<h4>One span for each attempt</h4>
 <figure class="code"><figcaption><span>solution/reliability.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">MOST_WAIT</span> <span class="o">=</span> <span class="mi">10</span>  <span class="c1"># seconds. A longer pause would only block a place at the gate</span>
 
 
@@ -643,7 +751,7 @@ MISSED  one turn too many</code></pre></figure>
         <span class="n">response</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"x-should-retry"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"false"</span>  <span class="c1"># the SDK obeys this header, and raises the error now</span>
     <span class="k">return</span> <span class="n">response</span></code></pre></figure>
 <p>This is the middleware from I3. The SDK runs it for every attempt, so it is the right place. The new part is the <code>with</code> block. The SDK's own span shows the number of repeats. This one shows when they were, and what came back.</p>
-<h3>One span for each tool</h3>
+<h4>One span for each tool</h4>
 <figure class="code"><figcaption><span>solution/agent.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">run_tool</span><span class="p">(</span><span class="n">tools</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Tool</span><span class="p">],</span> <span class="n">block</span><span class="p">:</span> <span class="n">ToolUseBlock</span><span class="p">,</span> <span class="n">run</span><span class="p">:</span> <span class="n">Run</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The span shows which tool ran and whether it worked. What it was asked is for the tool to note."""</span>
     <span class="n">name</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">name</span> <span class="k">if</span> <span class="n">block</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">tools</span> <span class="k">else</span> <span class="s2">"unknown"</span>  <span class="c1"># an invented name is text from the model</span>
@@ -676,7 +784,7 @@ MISSED  one turn too many</code></pre></figure>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"tool_result"</span><span class="p">,</span> <span class="s2">"tool_use_id"</span><span class="p">:</span> <span class="n">block</span><span class="o">.</span><span class="n">id</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">content</span><span class="p">,</span> <span class="s2">"is_error"</span><span class="p">:</span> <span class="n">call</span><span class="o">.</span><span class="n">error</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span></code></pre></figure>
 <p><code>answer_call</code> catches all errors, because Claude must get a result for each call. So no exception reaches the span. That is why <code>failed(...)</code> is called inside, with the class name.</p>
 <p><strong>What breaks if you change it:</strong> with <code>block.name</code> and not <code>name</code>, a text that a customer has put into Claude's mouth can become the name of a span.</p>
-<h3>Give the address to the next program</h3>
+<h4>Give the address to the next program</h4>
 <figure class="code"><figcaption><span>solution/tracing.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">traceparent</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The address of the current span, for another program. None if nothing is recorded."""</span>
     <span class="n">carrier</span> <span class="o">=</span> <span class="p">{}</span>
@@ -694,7 +802,7 @@ MISSED  one turn too many</code></pre></figure>
             <span class="n">failed</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">status_code</span><span class="p">))</span>
         <span class="k">return</span> <span class="n">r</span></code></pre></figure>
 <p>The header is made <strong>inside</strong> the span. Outside, it would hold the address of the parent, and the span of the Orders API would hang one level too high. The header is added to the others: <code>Idempotency-Key</code> from I2 must stay, or a repeated refund would be paid twice.</p>
-<h3>Take the address from the job</h3>
+<h4>Take the address from the job</h4>
 <figure class="code"><figcaption><span>solution/worker.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">WORK</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ticket"</span><span class="p">:</span> <span class="n">work_on_ticket</span><span class="p">,</span> <span class="s2">"callback"</span><span class="p">:</span> <span class="n">send_callback</span><span class="p">}</span>
 
 
@@ -731,7 +839,7 @@ MISSED  one turn too many</code></pre></figure>
     <span class="n">log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"job id=</span><span class="si">%s</span><span class="s2"> kind=</span><span class="si">%s</span><span class="s2"> attempt=</span><span class="si">%d</span><span class="s2"> status=</span><span class="si">%s</span><span class="s2"> calls=</span><span class="si">%d%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">event_id</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">attempts</span><span class="p">,</span> <span class="n">status</span><span class="p">,</span>
              <span class="n">mine</span><span class="o">.</span><span class="n">used</span><span class="p">,</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">kept</span> <span class="k">else</span> <span class="s2">" LEASE LOST, nothing saved"</span><span class="p">)</span></code></pre></figure>
 <p><code>parent=job.trace</code> is the whole connection between two programs. The column was filled when the webhook stored the job. The old jobs in your database have no address. For them, the worker starts a new trace.</p>
-<h3>Do not take it from strangers</h3>
+<h4>Do not take it from strangers</h4>
 <figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">PublicAPI</span><span class="p">(</span><span class="n">FastAPI</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""FastAPI goes on with any trace that a caller names. Strangers may call us, so every trace starts here."""</span>
 
@@ -751,48 +859,60 @@ MISSED  one turn too many</code></pre></figure>
                 <span class="n">exception_handlers</span><span class="o">=</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">FAILURES</span><span class="p">,</span> <span class="n">answer_failure</span><span class="p">),</span>
                 <span class="n">responses</span><span class="o">=</span><span class="p">{</span><span class="n">status</span><span class="p">:</span> <span class="p">{</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">Problem</span><span class="p">}</span> <span class="k">for</span> <span class="n">status</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">400</span><span class="p">,</span> <span class="mi">413</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">502</span><span class="p">,</span> <span class="mi">503</span><span class="p">,</span> <span class="mi">504</span><span class="p">)},</span>
                 <span class="n">telemetry</span><span class="o">=</span><span class="p">{</span><span class="s2">"operation_spans"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"exclude"</span><span class="p">:</span> <span class="n">is_poll</span><span class="p">})</span></code></pre></figure>
-<p><code>is_poll</code> leaves out the requests that ask for the state of a job. A shop asks every second, and these spans would bury the interesting ones.</p></section>
-<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
-<h3>The exact words of an answer</h3>
+<p><code>is_poll</code> leaves out the requests that ask for the state of a job. A shop asks every second, and these spans would bury the interesting ones.</p>
+</section>
+<h2 class="part-heading" id="part-6">Part 6 — Hands-on lab and deliberate failure testing</h2>
+<p>This part is practice, so it is on GitHub: 8 steps, 3 failures to cause on purpose and a challenge. <a href="#lab">See what the I6 lab contains</a>.</p>
+<h2 class="part-heading" id="part-7">Part 7 — Common production mistakes</h2>
+
+<section id="mistakes" aria-labelledby="mistakes-h"><h3 class="section-heading" id="mistakes-h">Common mistakes</h3>
+
+<h4>The exact words of an answer</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">assert</span> <span class="n">run</span><span class="o">.</span><span class="n">text</span> <span class="o">==</span> <span class="s2">"Your order ord_0042 has been shipped."</span></code></pre></figure>
 <p>The model may say the same thing in other words. The test fails without a bug, and after the third time nobody looks at it anymore.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">assert</span> <span class="p">(</span><span class="s2">"get_order"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"order_id"</span><span class="p">:</span> <span class="s2">"ord_0042"</span><span class="p">})</span> <span class="ow">in</span> <span class="p">[(</span><span class="n">call</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">call</span><span class="o">.</span><span class="n">input</span><span class="p">)</span> <span class="k">for</span> <span class="n">call</span> <span class="ow">in</span> <span class="n">run</span><span class="o">.</span><span class="n">calls</span><span class="p">]</span></code></pre></figure>
 <p>Check what must be exact. For the quality of the text, use an eval.</p>
-<h3>Live tests that skip silently</h3>
+<h4>Live tests that skip silently</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@pytest</span><span class="o">.</span><span class="n">mark</span><span class="o">.</span><span class="n">skipif</span><span class="p">(</span><span class="ow">not</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"SF_URL"</span><span class="p">),</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"no sandbox"</span><span class="p">)</span></code></pre></figure>
 <p>If the secret is missing in the nightly job, the job is green and has tested nothing.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">pytestmark</span> <span class="o">=</span> <span class="n">pytest</span><span class="o">.</span><span class="n">mark</span><span class="o">.</span><span class="n">skipif</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"RUN_LIVE"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"1"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"set RUN_LIVE=1"</span><span class="p">)</span>
 <span class="k">assert</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"SF_URL"</span><span class="p">),</span> <span class="s2">"RUN_LIVE=1, but SF_URL is not set"</span></code></pre></figure>
 <p>One switch decides whether the tests run. After that, everything that is missing is a failure.</p>
-<h3>A contract that forbids new fields</h3>
+<h4>A contract that forbids new fields</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span><span class="o">...</span><span class="p">},</span> <span class="s2">"additionalProperties"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span></code></pre></figure>
 <p>The vendor adds a field, and your build is red. For the input of our own API, this rule can be right. For the answers of others, it is not.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"Id"</span><span class="p">,</span> <span class="s2">"Subject"</span><span class="p">,</span> <span class="s2">"Status"</span><span class="p">],</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span><span class="o">...</span><span class="p">}}</span></code></pre></figure>
-<h3>The error message in the span</h3>
+<h4>The error message in the span</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">tracer</span><span class="o">.</span><span class="n">start_as_current_span</span><span class="p">(</span><span class="s2">"refund"</span><span class="p">):</span>
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot refund for </span><span class="si">{</span><span class="n">email</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></code></pre></figure>
 <p>By default, the message and the stack trace go into the span.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">tracer</span><span class="o">.</span><span class="n">start_as_current_span</span><span class="p">(</span><span class="s2">"refund"</span><span class="p">,</span> <span class="n">record_exception</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">set_status_on_exception</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
     <span class="o">...</span>  <span class="c1"># and note only type(e).__name__</span></code></pre></figure>
-<h3>The ID in the name</h3>
+<h4>The ID in the name</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">span</span><span class="p">(</span><span class="sa">f</span><span class="s2">"GET /orders/</span><span class="si">{</span><span class="n">order_id</span><span class="si">}</span><span class="s2">"</span><span class="p">):</span></code></pre></figure>
 <p>Every order gets a kind of work of its own. No tool can tell you the average time.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">span</span><span class="p">(</span><span class="s2">"GET /orders/</span><span class="si">{order_id}</span><span class="s2">"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"resolvedesk.order_id"</span><span class="p">:</span> <span class="n">order_id</span><span class="p">}):</span></code></pre></figure>
-<h3>A second span with the same tokens</h3>
+<h4>A second span with the same tokens</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">span</span><span class="p">(</span><span class="s2">"chat"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"gen_ai.usage.input_tokens"</span><span class="p">:</span> <span class="n">usage</span><span class="o">.</span><span class="n">input_tokens</span><span class="p">}):</span>  <span class="c1"># around a call that the SDK records already</span></code></pre></figure>
 <p>The sum over all spans is twice the truth. We made this mistake while writing this module: the trace showed 8 calls, and there were 4.</p>
-<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">span</span><span class="p">(</span><span class="s2">"ask triage"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"gen_ai.prompt.version"</span><span class="p">:</span> <span class="n">version</span><span class="p">}):</span>  <span class="c1"># only what the SDK does not know</span></code></pre></figure></section>
-<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">span</span><span class="p">(</span><span class="s2">"ask triage"</span><span class="p">,</span> <span class="p">{</span><span class="s2">"gen_ai.prompt.version"</span><span class="p">:</span> <span class="n">version</span><span class="p">}):</span>  <span class="c1"># only what the SDK does not know</span></code></pre></figure>
+</section>
+<h2 class="part-heading" id="part-8">Part 8 — Interview preparation and knowledge checks</h2>
+
+<section id="interview" aria-labelledby="interview-h"><h3 class="section-heading" id="interview-h">Interview questions</h3>
+
 <p>Answer aloud first, in about 60 seconds. Then compare.</p>
-<div class="qa"><h3>1. How do you test a system whose core is not deterministic?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I split it into two parts. The code around the model is deterministic: the tool loop, the retries, the limits, the checks of the output. For this part, I use normal unit tests with a fake client that plays a script of answers. The same answer must always lead to the same action, and I check that exactly. The second part is the quality of the answers. There, a single run proves nothing, so I use an eval: a set of examples, a score, and a comparison between the old and the new prompt. Between the two, I have contract tests for the external APIs and a few live calls that show that the key, the model ID and the schemas work.</p><h4>Likely follow-up</h4><p><strong>What can you check exactly, even with the real model?</strong> Everything with a clear right answer: the category from a fixed list, an order ID that was copied from the ticket, the tool that was called, and that the output fits its schema.</p><h4>A weak answer</h4><p>&quot;We set the temperature to zero and compare the text.&quot;</p><p>Current Claude models such as Sonnet 5.6 refuse a changed temperature. Even where it is allowed, the wording can change with a new model version, and the test fails without a bug.</p></div></details></div>
-<div class="qa"><h3>2. What is a contract test, and what does it not find?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It checks that an external API still gives answers in the shape that my code needs. I describe only the fields that I read, with their types, for example as a JSON Schema. Additional fields are allowed, because vendors add them all the time. A missing or renamed field is an error, and the message names its place. I hold the same contract against my mock with every commit and against the vendor&#x27;s sandbox every night. The first keeps my mock honest within our code, and the second shows a change at the vendor. It does not find a change of meaning. If an amount is suddenly in cents, it is still an integer.</p><h4>Likely follow-up</h4><p><strong>Why is the test on the mock not enough?</strong> I wrote the mock and the code with the same idea of the API. If the idea is wrong or out of date, both agree, and the test is green.</p><h4>A weak answer</h4><p>&quot;It is a test that calls the real API.&quot;</p><p>This is an integration test. A contract test is about the shape, and it can run against a mock as well.</p></div></details></div>
-<div class="qa"><h3>3. What are a trace and a span?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A span is a record of one piece of work: a name, a start, an end, a parent and some facts, such as a status code. A trace is the tree of all spans that belong to one request, even if several programs worked on it. The parent is the difference from a log line. It shows that this HTTP request was sent by this tool call, in this turn of the agent, for this ticket. In my project, a refund ticket gives 23 spans in three programs. I can see that it took 4.4 seconds, that four calls to Claude needed four of them, and what they cost.</p><h4>Likely follow-up</h4><p><strong>How does the trace get from one program to the next?</strong> The caller sends the address of its current span, usually in the HTTP header traceparent. For a queue, I store the address with the job.</p><h4>A weak answer</h4><p>&quot;A trace is a log with more details.&quot;</p><p>More details do not help if you cannot tell which lines belong together. The structure is the point.</p></div></details></div>
-<div class="qa"><h3>4. Which facts do you record for a call to Claude?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Model, input and output tokens, stop reason, request ID, duration, status and error type. The Anthropic SDK writes these into a span of its own as soon as a tracer provider is registered, so I do not write them again. I add what the SDK cannot know: the name and version of my prompt, the cost, and a span for each attempt, because the SDK has only one for the whole call. Around it, I have spans for the agent, for each tool with the order ID, and for the job with its attempt number. The version of the prompt is a hash of system prompt, tool descriptions and output schema. With it, I can get from a wrong answer to the exact text that Claude was given.</p><h4>Likely follow-up</h4><p><strong>And the prompt and the answer themselves?</strong> Not by default. They contain customer data, and a tracing system has many readers. If a team needs them, I want a decision about access, deletion and redaction first.</p><h4>A weak answer</h4><p>&quot;We log the whole request and the whole response, then we have everything.&quot;</p><p>You then have a second copy of all customer data in a system that was not built for it.</p></div></details></div>
-<div class="qa"><h3>5. How do you know that your tests are any good?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I break the code and see whether a test fails. In my project, a small script makes copies of the tool loop with one bug each: no limit for turns, one turn too many, lookups one after the other, a lost tool result. Then it runs the tests on each copy. At first, five of seven bugs were not noticed, although all tests were green. This shows more than code coverage, because a test can run a line and check nothing. I do it for rules that cost money or protect customers, not for each line.</p><h4>Likely follow-up</h4><p><strong>A bug is not caught. What do you do?</strong> I first ask whether the changed behavior matters. If yes, I write a test that fails with the bug and passes without it. If no, the line may be unnecessary, and I delete it.</p><h4>A weak answer</h4><p>&quot;We have 95 percent coverage.&quot;</p><p>Coverage counts the lines that ran. It does not count what was checked.</p></div></details></div>
-<div class="qa"><h3>6. How do you trace work that goes through a queue?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>There is no request between the two programs, so nothing passes the context on by itself. When the API stores the job, I save the address of the current span in the same row. The worker reads it and starts its span with this parent. If a job is repeated, the second attempt gets the same parent, and I see both attempts and the pause between them in one trace. Jobs from before the change have no address, and for them the worker starts a new trace. This works because my worker handles one job at a time. A worker that takes 50 messages at once has 50 origins, and then I would use span links.</p><h4>Likely follow-up</h4><p><strong>The API is public. Do you accept a traceparent from the caller?</strong> No. A stranger could choose my trace IDs, mix requests into one trace, or make me record everything. I remove the header at the public door and accept it only between my own services.</p><h4>A weak answer</h4><p>&quot;I search for the ticket ID in both logs.&quot;</p><p>This works for one ticket and two logs. It does not show the order of events, the waiting time or which attempt a line belongs to.</p></div></details></div>
-<div class="qa"><h3>7. A customer reports that a ticket failed after 50 seconds. How do you find the cause?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I look for the ticket ID in the traces and read the first line: duration, number of calls, cost, failures. Then I look at the attempts. In a case from my project, there were five attempts, and each ended after exactly 7.5 seconds. Outside systems do not fail with such regularity, so I looked for a limit of our own. The worker stops after three quarters of its lease, and the lease was 10 seconds. The work needed four calls of 3 seconds, so no attempt could ever finish. Each one started from the beginning and paid again: 15 calls for nothing. The correction was a longer lease. More attempts would only have made it more expensive.</p><h4>Likely follow-up</h4><p><strong>What would you add so that you hear about it before the customer does?</strong> An alarm on jobs that end as dead, and one on the cost per ticket. Traces explain a single case, and metrics show that there is one.</p><h4>A weak answer</h4><p>&quot;I increase the number of retries.&quot;</p><p>The sixth attempt has the same limit as the first five. You pay more and answer later.</p></div></details></div>
-<div class="qa"><h3>8. All your tests are green, and production fails after a change at Salesforce. What do you change in your test strategy?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>First I repair the damage: my code should fail clearly when a field is missing, and not write empty values. Then I look at why nobody noticed. My tests asked a mock that we wrote ourselves. It knows only what we told it. So I add a contract with the fields that we read, and run it every night against the Salesforce sandbox, with the same function that checks the mock. With the live switch on, a missing URL or token is a failure, because a skipped test looks like a passed one. The result must reach a person who can act, and it must name the field. I would also ask which other systems have only a mock.</p><h4>Likely follow-up</h4><p><strong>The sandbox test is red this morning. Do you change the mock?</strong> Not yet. I ask whether the change is planned and when it reaches production. Then I make the code work with both versions, and change the contract and the mock last.</p><h4>A weak answer</h4><p>&quot;I update the mock, so that the tests match again.&quot;</p><p>The tests are green then, and you still do not know what the real system will do tomorrow.</p></div></details></div></section>
-<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<div class="qa"><h4>1. How do you test a system whose core is not deterministic?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I split it into two parts. The code around the model is deterministic: the tool loop, the retries, the limits, the checks of the output. For this part, I use normal unit tests with a fake client that plays a script of answers. The same answer must always lead to the same action, and I check that exactly. The second part is the quality of the answers. There, a single run proves nothing, so I use an eval: a set of examples, a score, and a comparison between the old and the new prompt. Between the two, I have contract tests for the external APIs and a few live calls that show that the key, the model ID and the schemas work.</p><h5>Likely follow-up</h5><p><strong>What can you check exactly, even with the real model?</strong> Everything with a clear right answer: the category from a fixed list, an order ID that was copied from the ticket, the tool that was called, and that the output fits its schema.</p><h5>A weak answer</h5><p>&quot;We set the temperature to zero and compare the text.&quot;</p><p>Current Claude models such as Sonnet 5.6 refuse a changed temperature. Even where it is allowed, the wording can change with a new model version, and the test fails without a bug.</p></div></details></div>
+<div class="qa"><h4>2. What is a contract test, and what does it not find?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It checks that an external API still gives answers in the shape that my code needs. I describe only the fields that I read, with their types, for example as a JSON Schema. Additional fields are allowed, because vendors add them all the time. A missing or renamed field is an error, and the message names its place. I hold the same contract against my mock with every commit and against the vendor&#x27;s sandbox every night. The first keeps my mock honest within our code, and the second shows a change at the vendor. It does not find a change of meaning. If an amount is suddenly in cents, it is still an integer.</p><h5>Likely follow-up</h5><p><strong>Why is the test on the mock not enough?</strong> I wrote the mock and the code with the same idea of the API. If the idea is wrong or out of date, both agree, and the test is green.</p><h5>A weak answer</h5><p>&quot;It is a test that calls the real API.&quot;</p><p>This is an integration test. A contract test is about the shape, and it can run against a mock as well.</p></div></details></div>
+<div class="qa"><h4>3. What are a trace and a span?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>A span is a record of one piece of work: a name, a start, an end, a parent and some facts, such as a status code. A trace is the tree of all spans that belong to one request, even if several programs worked on it. The parent is the difference from a log line. It shows that this HTTP request was sent by this tool call, in this turn of the agent, for this ticket. In my project, a refund ticket gives 23 spans in three programs. I can see that it took 4.4 seconds, that four calls to Claude needed four of them, and what they cost.</p><h5>Likely follow-up</h5><p><strong>How does the trace get from one program to the next?</strong> The caller sends the address of its current span, usually in the HTTP header traceparent. For a queue, I store the address with the job.</p><h5>A weak answer</h5><p>&quot;A trace is a log with more details.&quot;</p><p>More details do not help if you cannot tell which lines belong together. The structure is the point.</p></div></details></div>
+<div class="qa"><h4>4. Which facts do you record for a call to Claude?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Model, input and output tokens, stop reason, request ID, duration, status and error type. The Anthropic SDK writes these into a span of its own as soon as a tracer provider is registered, so I do not write them again. I add what the SDK cannot know: the name and version of my prompt, the cost, and a span for each attempt, because the SDK has only one for the whole call. Around it, I have spans for the agent, for each tool with the order ID, and for the job with its attempt number. The version of the prompt is a hash of system prompt, tool descriptions and output schema. With it, I can get from a wrong answer to the exact text that Claude was given.</p><h5>Likely follow-up</h5><p><strong>And the prompt and the answer themselves?</strong> Not by default. They contain customer data, and a tracing system has many readers. If a team needs them, I want a decision about access, deletion and redaction first.</p><h5>A weak answer</h5><p>&quot;We log the whole request and the whole response, then we have everything.&quot;</p><p>You then have a second copy of all customer data in a system that was not built for it.</p></div></details></div>
+<div class="qa"><h4>5. How do you know that your tests are any good?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I break the code and see whether a test fails. In my project, a small script makes copies of the tool loop with one bug each: no limit for turns, one turn too many, lookups one after the other, a lost tool result. Then it runs the tests on each copy. At first, five of seven bugs were not noticed, although all tests were green. This shows more than code coverage, because a test can run a line and check nothing. I do it for rules that cost money or protect customers, not for each line.</p><h5>Likely follow-up</h5><p><strong>A bug is not caught. What do you do?</strong> I first ask whether the changed behavior matters. If yes, I write a test that fails with the bug and passes without it. If no, the line may be unnecessary, and I delete it.</p><h5>A weak answer</h5><p>&quot;We have 95 percent coverage.&quot;</p><p>Coverage counts the lines that ran. It does not count what was checked.</p></div></details></div>
+<div class="qa"><h4>6. How do you trace work that goes through a queue?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>There is no request between the two programs, so nothing passes the context on by itself. When the API stores the job, I save the address of the current span in the same row. The worker reads it and starts its span with this parent. If a job is repeated, the second attempt gets the same parent, and I see both attempts and the pause between them in one trace. Jobs from before the change have no address, and for them the worker starts a new trace. This works because my worker handles one job at a time. A worker that takes 50 messages at once has 50 origins, and then I would use span links.</p><h5>Likely follow-up</h5><p><strong>The API is public. Do you accept a traceparent from the caller?</strong> No. A stranger could choose my trace IDs, mix requests into one trace, or make me record everything. I remove the header at the public door and accept it only between my own services.</p><h5>A weak answer</h5><p>&quot;I search for the ticket ID in both logs.&quot;</p><p>This works for one ticket and two logs. It does not show the order of events, the waiting time or which attempt a line belongs to.</p></div></details></div>
+<div class="qa"><h4>7. A customer reports that a ticket failed after 50 seconds. How do you find the cause?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I look for the ticket ID in the traces and read the first line: duration, number of calls, cost, failures. Then I look at the attempts. In a case from my project, there were five attempts, and each ended after exactly 7.5 seconds. Outside systems do not fail with such regularity, so I looked for a limit of our own. The worker stops after three quarters of its lease, and the lease was 10 seconds. The work needed four calls of 3 seconds, so no attempt could ever finish. Each one started from the beginning and paid again: 15 calls for nothing. The correction was a longer lease. More attempts would only have made it more expensive.</p><h5>Likely follow-up</h5><p><strong>What would you add so that you hear about it before the customer does?</strong> An alarm on jobs that end as dead, and one on the cost per ticket. Traces explain a single case, and metrics show that there is one.</p><h5>A weak answer</h5><p>&quot;I increase the number of retries.&quot;</p><p>The sixth attempt has the same limit as the first five. You pay more and answer later.</p></div></details></div>
+<div class="qa"><h4>8. All your tests are green, and production fails after a change at Salesforce. What do you change in your test strategy?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>First I repair the damage: my code should fail clearly when a field is missing, and not write empty values. Then I look at why nobody noticed. My tests asked a mock that we wrote ourselves. It knows only what we told it. So I add a contract with the fields that we read, and run it every night against the Salesforce sandbox, with the same function that checks the mock. With the live switch on, a missing URL or token is a failure, because a skipped test looks like a passed one. The result must reach a person who can act, and it must name the field. I would also ask which other systems have only a mock.</p><h5>Likely follow-up</h5><p><strong>The sandbox test is red this morning. Do you change the mock?</strong> Not yet. I ask whether the change is planned and when it reaches production. Then I make the code work with both versions, and change the contract and the mock last.</p><h5>A weak answer</h5><p>&quot;I update the mock, so that the tests match again.&quot;</p><p>The tests are green then, and you still do not know what the real system will do tomorrow.</p></div></details></div>
+<div class="qa"><h4>9. Why is JSON Schema alone insufficient here?</h4><p class="level">Production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It can validate a numeric field without knowing that a changed amount unit or owner violates the business contract.</p></div></details></div><div class="qa"><h4>10. Why not calculate error rate from these traces?</h4><p class="level">Production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Failures are oversampled relative to successes; independent unsampled counters are required.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h3 class="section-heading" id="quiz-h">Quiz</h3>
+
 <fieldset class="q" data-right="2"><legend>1. Which test finds a typing error in the model ID first?</legend><label><input type="radio" name="q1" value="0"> <span>A unit test with a fake client</span></label><label><input type="radio" name="q1" value="1"> <span>A contract test on the Salesforce mock</span></label><label><input type="radio" name="q1" value="2"> <span>A live test with a real call</span></label><label><input type="radio" name="q1" value="3"> <span>An eval with 200 examples</span></label><p class="why" hidden aria-live="polite"><strong></strong> A fake does not know which models exist. An eval would find it too, but a single live call is enough and much cheaper.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>2. The loop has a limit of three turns, and Claude asks for a tool in every turn. How many tool calls run?</legend><label><input type="radio" name="q2" value="0"> <span>2</span></label><label><input type="radio" name="q2" value="1"> <span>3</span></label><label><input type="radio" name="q2" value="2"> <span>4</span></label><label><input type="radio" name="q2" value="3"> <span>None</span></label><p class="why" hidden aria-live="polite"><strong></strong> After the third answer there is no further turn, and nobody would read the result. So the third call does not run.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>3. <code>break_it.py</code> reports <code>MISSED  one turn too many</code>. What does it mean?</legend><label><input type="radio" name="q3" value="0"> <span>The loop has a bug</span></label><label><input type="radio" name="q3" value="1"> <span>The loop takes too long</span></label><label><input type="radio" name="q3" value="2"> <span>A test has crashed</span></label><label><input type="radio" name="q3" value="3"> <span>Your tests would stay green if somebody made this mistake</span></label><p class="why" hidden aria-live="polite"><strong></strong> The script builds the bug into a copy. Your code is fine. Your tests do not protect it against this change.</p></fieldset>
@@ -803,9 +923,13 @@ MISSED  one turn too many</code></pre></figure>
 <fieldset class="q" data-right="1"><legend>8. The worker takes a job from the database. How does it find the right trace?</legend><label><input type="radio" name="q8" value="0"> <span>By the time of the job</span></label><label><input type="radio" name="q8" value="1"> <span>By a traceparent that was stored with the job</span></label><label><input type="radio" name="q8" value="2"> <span>OpenTelemetry does it automatically</span></label><label><input type="radio" name="q8" value="3"> <span>By the process ID</span></label><p class="why" hidden aria-live="polite"><strong></strong> Between two programs, somebody has to pass the address on. Without a request, it goes into the job.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>9. Each of five attempts ends after exactly 7.50 seconds. The most likely cause is</legend><label><input type="radio" name="q9" value="0"> <span>a limit in our own system</span></label><label><input type="radio" name="q9" value="1"> <span>an overloaded API</span></label><label><input type="radio" name="q9" value="2"> <span>a slow network</span></label><label><input type="radio" name="q9" value="3"> <span>chance</span></label><p class="why" hidden aria-live="polite"><strong></strong> Overload and networks give different times. A repeated, exact number points to a timeout that somebody has set.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>10. A span has a parent that is not in the trace. What has probably happened?</legend><label><input type="radio" name="q10" value="0"> <span>The clocks are different</span></label><label><input type="radio" name="q10" value="1"> <span>The ticket was sent twice</span></label><label><input type="radio" name="q10" value="2"> <span>The program was killed before the parent span ended</span></label><label><input type="radio" name="q10" value="3"> <span>The prompt was too long</span></label><p class="why" hidden aria-live="polite"><strong></strong> A span is written when it ends. If the program dies, its children may be stored already, and the parent never is.</p></fieldset>
-<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
-<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
-<h3>Key rules</h3>
+<fieldset class="q" data-right="2"><legend>11. Which change may preserve JSON shape but break a refund?</legend><label><input type="radio" name="q11" value="0"> <span>Whitespace</span></label><label><input type="radio" name="q11" value="1"> <span>Field ordering</span></label><label><input type="radio" name="q11" value="2"> <span>Minor units changed to major units</span></label><label><input type="radio" name="q11" value="3"> <span>Pretty printing</span></label><p class="why" hidden aria-live="polite"><strong></strong> Semantic meaning must be explicitly tested.</p></fieldset><fieldset class="q" data-right="2"><legend>12. Which source is appropriate for overall error rate?</legend><label><input type="radio" name="q12" value="0"> <span>Sampled trace count</span></label><label><input type="radio" name="q12" value="1"> <span>Raw prompts</span></label><label><input type="radio" name="q12" value="2"> <span>Unsampled outcome counters</span></label><label><input type="radio" name="q12" value="3"> <span>Only failed traces</span></label><p class="why" hidden aria-live="polite"><strong></strong> Every outcome must contribute to the denominator.</p></fieldset><p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button>
+</section>
+<h2 class="part-heading" id="part-9">Part 9 — Revision and ResolveDesk project milestone</h2>
+
+<section id="summary" aria-labelledby="summary-h"><h3 class="section-heading" id="summary-h">One-page summary</h3>
+
+<h4>Key rules</h4>
 <ol>
 <li>Split the system: exact tests for our code, scores over many examples for the model.</li>
 <li>Unit tests use a fake client and no network. They run with every commit.</li>
@@ -820,7 +944,7 @@ MISSED  one turn too many</code></pre></figure>
 <li>A public door does not accept trace addresses from strangers.</li>
 <li>A span is written when it ends. A missing parent means that a program has died.</li>
 </ol>
-<h3>Decision table</h3>
+<h4>Decision table</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -886,12 +1010,13 @@ MISSED  one turn too many</code></pre></figure>
 <td>Sampling. Keep the failed ones if your collector can decide at the end</td>
 </tr>
 </tbody>
-</table></div></section></article></div>
+</table></div>
+</section></article></div>
 <section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
 <div><h2 id="lab-h">The I6 lab is on GitHub</h2>
 <p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing/I6_code">Open the I6 lab</a></p>
 <p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%202%20-%20Intermediate/I6-%20Testing%20and%20Tracing/I6_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 2 - Intermediate/I6- Testing and Tracing/I6_code</a></p></div>
-<div><h3>You build it in 6 steps</h3><ol><li>Set up and measure</li><li>Three tests for the loop</li><li>Two contracts</li><li>Spans in one program</li><li>One trace for all programs</li><li>Solve a case, and ask the real system once</li></ol></div>
+<div><h3>You build it in 8 steps</h3><ol><li>Set up and measure</li><li>Three tests for the loop</li><li>Two contracts</li><li>Spans in one program</li><li>One trace for all programs</li><li>Solve a case, and ask the real system once</li><li>Semantic contract drift tests</li><li>Safe trace sampling and unsampled metrics</li></ol></div>
 <div><h3>Then you break it</h3><ul><li>The customer in the trace</li><li>Repair the mock, and silence the alarm</li><li>A worker dies</li></ul><h3>And solve a challenge</h3><p>A trace with 71 spans is long. The first question is usually simple: which kind of work took the time? You cannot just add up the seconds. <code>process ticket</code> contains everything below it, and the sum would be several times too large.</p></div>
 </div></section>
 <nav class="near container" aria-label="Other modules"><a href="i5.html"><span>Previous</span><b>I5. Context and prompt caching</b></a><a href="i7.html"><span>Next</span><b>I7. Enterprise systems: Salesforce, ServiceNow, Jira and SAP</b></a></nav>

@@ -21,8 +21,11 @@
 <div class="intro container"><div><h1>I5. Context and prompt caching</h1><p class="lead">Pay once for the part of a request that repeats, keep the part that grows below a limit, and see in the log whether it works.</p></div>
 <p class="without">Without it, a clock at the top of the prompt makes caching cost 25% more.</p></div>
 <div class="container"><figure class="map" data-map="level-2" data-step="4"><figcaption>I5 in level 2, intermediate</figcaption></figure></div>
-<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. Every request carries everything</a></li><li><a href="#lesson-2">Lesson 2. The cache keeps the beginning</a></li><li><a href="#lesson-3">Lesson 3. One changed character, and everything after it is new</a></li><li><a href="#lesson-4">Lesson 4. A conversation only grows at its end</a></li><li><a href="#lesson-5">Lesson 5. A budget for a long conversation</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
-<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a class="part" href="#part-1">Part 1 — Understanding the fundamental problem</a><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li></ol></li><li><a class="part" href="#part-2">Part 2 — Context design and token economics</a><ol><li><a href="#lesson-1">Lesson 1. Every request carries everything</a></li><li><a href="#lesson-2">Lesson 2. The cache keeps the beginning</a></li><li><a href="#lesson-3">Lesson 3. One changed character, and everything after it is new</a></li></ol></li><li><a class="part" href="#part-3">Part 3 — Caching and context management</a><ol><li><a href="#lesson-4">Lesson 4. A conversation only grows at its end</a></li><li><a href="#lesson-5">Lesson 5. A budget for a long conversation</a></li></ol></li><li><a class="part" href="#part-4">Part 4 — Production engineering: beyond the lab</a><ol><li><a href="#context-budget">Hard context packing with intact conversation groups</a></li><li><a href="#cache-canary">Cache rollout with cost and quality gates</a></li></ol></li><li><a class="part" href="#part-5">Part 5 — Implementation: code walkthrough</a><ol><li><a href="#code">Code walkthrough</a></li></ol></li><li><a class="part" href="#part-6">Part 6 — Hands-on lab and deliberate failure testing</a></li><li><a class="part" href="#part-7">Part 7 — Common production mistakes</a><ol><li><a href="#mistakes">Common mistakes</a></li></ol></li><li><a class="part" href="#part-8">Part 8 — Interview preparation and knowledge checks</a><ol><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li></ol></li><li><a class="part" href="#part-9">Part 9 — Revision and ResolveDesk project milestone</a><ol><li><a href="#summary">One-page summary</a></li></ol></li><li><a class="part" href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><h2 class="part-heading" id="part-1">Part 1 — Understanding the fundamental problem</h2>
+
+<section id="overview" aria-labelledby="overview-h"><h3 class="section-heading" id="overview-h">Overview</h3>
+
 <p>Claude remembers nothing between two requests. Your code sends the instructions, the tools and the whole conversation again each time, and you pay for them again. In this module, you make the repeated part cheap with the prompt cache, and you keep the growing part below a limit that you choose. You also learn to read three numbers in every answer that tell you whether it works.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <tbody>
@@ -55,8 +58,10 @@
 <li><strong>Write and read:</strong> a write puts a prefix into the cache. A read finds it there.</li>
 <li><strong>TTL (time to live):</strong> how long an entry stays without being used.</li>
 <li><strong>Compaction:</strong> a short summary takes the place of an old conversation.</li>
-</ul></section>
-<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+</ul>
+</section>
+<section id="problem" aria-labelledby="problem-h"><h3 class="section-heading" id="problem-h">The problem</h3>
+
 <p>This is an invented incident. You will reproduce its parts in the lab.</p>
 <p>A support team gets an assistant for its refund policy. The policy has about 3,000 tokens and goes into the system prompt. A question has 20. The first bill is a surprise: more than 99 percent of the input is the same policy, paid again for each question.</p>
 <p>A developer reads about prompt caching and switches it on. The next bill is <strong>25 percent higher</strong>. The system prompt begins with "Current time: 14:03:27", because somebody wanted Claude to know the date. Every request is now written to the cache, and none is ever read. There is no error and no warning.</p>
@@ -97,15 +102,19 @@
 <td>5</td>
 </tr>
 </tbody>
-</table></div></section>
-<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. Every request carries everything</h2>
-<h3>The idea</h3>
+</table></div>
+</section>
+<h2 class="part-heading" id="part-2">Part 2 — Context design and token economics</h2>
+
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h3 class="section-heading" id="lesson-1-h">Lesson 1. Every request carries everything</h3>
+
+<h4>The idea</h4>
 <p>The Messages API keeps no state for you. The second question of a chat contains the first question, the first answer and the second question. The tenth contains all nine before it.</p>
 <p>If each turn adds 200 tokens, turn 10 sends 2,000 tokens and turn 100 sends 20,000. All turns together send about 200 × 100² / 2 = 1 million tokens. Twice as many turns cost four times as much. In front of all this, every request has the system prompt and the tools.</p>
 <p>A tool loop works in the same way. Each turn of the agent from I1 is a full request, with all definitions and all earlier results.</p>
 <p><strong>Think of a doctor who forgets everything between two visits.</strong> You bring the complete file each time, and the doctor reads it from page one before looking at today's problem. The file grows with each visit. You cannot change the doctor's memory. You can only change how fast the old pages are read, and how thick the file is.</p>
 <p>These are the two tools of this module. The cache makes old pages cheap to read. A budget keeps the file thin.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>An answer tells you in <code>usage</code> how large the prompt was. With caching, the number is split into three:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -132,7 +141,7 @@
 <p>The size of the prompt is the sum of all three. This is easy to get wrong: with a good cache, <code>input_tokens</code> is a very small number, and a dashboard that shows only this field tells you that the prompts have become tiny.</p>
 <p>Before you send something, you can ask for its size. <a href="https://platform.claude.com/docs/en/build-with-claude/token-counting">Token counting</a> costs nothing and has rate limits of its own. The result is an estimate. It counts tools, system prompt, messages and files, and it does not know about the cache.</p>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">One part of the prompt</div><p></p></li><li class="ask"><div class="box">Was it found in the cache?</div><ul><li><b>yes</b><span class="box">cache_read_input_tokens</span><i>go to “Size of the prompt: the sum of all three”</i></li></ul><p>no</p></li><li class="ask"><div class="box">Was it written to the cache?</div><ul><li><b>yes</b><span class="box">cache_creation_input_tokens</span><i>go to “Size of the prompt: the sum of all three”</i></li></ul><p>no, it is after the last mark</p></li><li class="do"><div class="box">input_tokens</div><p></p></li><li class="do"><div class="box">Size of the prompt: the sum of all three</div></li></ol></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>A chat about the refund policy with 30 short questions, measured on our mock:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -165,22 +174,24 @@
 </tbody>
 </table></div>
 <p>The last request has 6,285 tokens, and we have paid for 137,853. Without a cache, this chat costs $0.3086. With one, the same requests cost $0.0618. Nobody has shortened anything for that.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>The window is rarely the problem.</strong> 1 million tokens is a lot. The bill and the quality come first. Anthropic writes that <a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">accuracy goes down as the context grows</a>, and calls this context rot.</li>
 <li><strong>Send less in the first place.</strong> The tool from I1 returns five fields of an order and not fifty. This helps more than any later cleaning, because every tool result is sent again in every following turn.</li>
 <li><strong>Cached tokens are cheaper, not smaller.</strong> They still take up space in the window, and Claude still reads them.</li>
 <li><strong>Log all three numbers.</strong> Our log line shows <code>in=</code> for the whole prompt, <code>cached=</code> for the part that was read, and <code>written=</code>.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>An answer says `input_tokens: 21`, `cache_read_input_tokens: 2857`, `cache_creation_input_tokens: 0`. How large was the prompt?</summary><div><p>2,878 tokens. <code>input_tokens</code> is only the part after the last mark.</p></div></details>
-<details><summary>A tool returns 4,000 tokens in the second turn of a loop with ten turns. How often do you send them?</summary><div><p>Eight times: in turns 3 to 10. The result is part of the history from then on. A tool that returns 400 tokens saves more than 28,000 input tokens here.</p></div></details></section>
-<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. The cache keeps the beginning</h2>
-<h3>The idea</h3>
+<details><summary>A tool returns 4,000 tokens in the second turn of a loop with ten turns. How often do you send them?</summary><div><p>Eight times: in turns 3 to 10. The result is part of the history from then on. A tool that returns 400 tokens saves more than 28,000 input tokens here.</p></div></details>
+</section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h3 class="section-heading" id="lesson-2-h">Lesson 2. The cache keeps the beginning</h3>
+
+<h4>The idea</h4>
 <p>Before Claude writes the first word, it has to work through the whole prompt. If the next prompt starts with exactly the same text, this work gives exactly the same result. The <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">prompt cache</a> keeps that result, and the next request continues from there.</p>
 <p>Two things follow from this. It only works for the <strong>beginning</strong> of a request, since each part of the work depends on everything before it. And it is <strong>not a cache of answers</strong>. Claude still reads your question and writes a new answer, and the output costs what it always costs. The cache <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing">has no effect on the answer</a>.</p>
 <p><strong>Think of a cook who prepares dough in the morning.</strong> Each guest gets a different pizza, but nobody makes the dough again. You prepare it a little more carefully than for one pizza, and this only pays if a second guest comes. And the dough does not keep for ever.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <ol>
 <li>You put a mark at the end of the part that stays the same: <code>"cache_control": {"type": "ephemeral"}</code>.</li>
 <li>The API looks for an entry that is equal to your request up to the mark. The first time, there is none. It does the work and <strong>writes</strong> the entry.</li>
@@ -221,7 +232,7 @@
 </tbody>
 </table></div>
 <p>A read is 20 times cheaper than normal input. A write is a quarter more expensive. <strong>A cache that is only written costs more than no cache.</strong></p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>A prefix of 3,000 tokens and a question of 500, never more than 5 minutes apart. Input cost only:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -256,7 +267,7 @@
 <p>For 20 calls: one write (3,000 × 1.25), 19 reads (3,000 × 0.05 each) and 20 questions (500 each) are 16,600 tokens at the full price. At $2 per million, that is $0.0332.</p>
 <p>When does it pay? With 5 minutes, from the second call on: 1.25 + 0.05 is less than 2. With 1 hour, from the third: 2 + 0.05 is still more than 2, and 2 + 0.05 + 0.05 is less than 3.</p>
 <p>If your calls come irregularly, count how many of them find the entry. The 5-minute cache pays when it is more than about one call in five, and the 1-hour cache when it is more than about half.</p>
-<h3>Three ways to set the mark</h3>
+<h4>Three ways to set the mark</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -284,7 +295,7 @@
 </tbody>
 </table></div>
 <p>You can have up to four marks. In our code, the option is called <code>cache</code>. <code>"system"</code> is the first row, and <code>"conversation"</code> is the last.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Short prompts are not cached.</strong> For Sonnet 5.6, Opus 5.6 and Haiku 5.5, the prefix needs <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations">at least 512 tokens</a>. Below that, you get no error. Both cache fields are 0. The triage prompt from F4 is too short, and a mark there does nothing.</li>
 <li><strong>Reads do not count against the input limit.</strong> For the tokens per minute from I3, <a href="https://platform.claude.com/docs/en/api/rate-limits#cache-aware-itpm">cached reads are free</a>. Writes count.</li>
@@ -292,16 +303,18 @@
 <li><strong>The first answer starts faster too,</strong> because the prefix is not processed again. For a long document, this can matter more than the price.</li>
 <li><strong>Read the prices again before you plan a budget.</strong> They live in one place in our code, with a date.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>The same customer asks exactly the same question twice within a minute. Does the second one cost nothing?</summary><div><p>No. The prompt is read from the cache, and Claude writes a new answer. You pay a little for the input and the full price for the output. A store for finished answers would be something that you build yourself.</p></div></details>
-<details><summary>A report runs every 20 minutes with the same 10,000 tokens. Which TTL?</summary><div><p>One hour. With 5 minutes, every run writes and pays 25 percent extra. With one hour, the first run pays double, and each read costs 5 percent and starts the hour again. From the third run on, it is cheaper than no cache.</p></div></details></section>
-<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. One changed character, and everything after it is new</h2>
-<h3>The idea</h3>
+<details><summary>A report runs every 20 minutes with the same 10,000 tokens. Which TTL?</summary><div><p>One hour. With 5 minutes, every run writes and pays 25 percent extra. With one hour, the first run pays double, and each read costs 5 percent and starts the hour again. From the third run on, it is cheaper than no cache.</p></div></details>
+</section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h3 class="section-heading" id="lesson-3-h">Lesson 3. One changed character, and everything after it is new</h3>
+
+<h4>The idea</h4>
 <p>The API compares prefixes exactly. It puts your request into a fixed order, whatever the order in your code is:</p>
 <figure class="code"><figcaption><span>The order that counts</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>model  &gt;  tools  &gt;  system prompt  &gt;  settings  &gt;  messages</code></pre></figure>
 <p>A change makes everything <strong>after</strong> it new, and leaves everything before it alone. So sort by how often something changes: what never changes comes first, and what is different in each request comes last.</p>
 <p><strong>Think of a tower of blocks.</strong> You can exchange the block at the top at any time. If you exchange one at the bottom, you have to build everything above it again, even though those blocks are the same as before.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching#what-invalidates-the-cache">What a change invalidates</a>:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -365,11 +378,11 @@
     <label>Where is the mark (cache_control)? <select data-k="mark"><option value="none">Nowhere</option><option value="system" selected>End of the system prompt</option><option value="last">Only the last message</option><option value="both">System prompt and last message</option></select></label>
   </div>
   <p class="said" aria-live="polite"></p>
-  <div class="readers"><div><h4>First request</h4><ul class="rows" data-v="first"></ul></div><div><h4>Second request</h4><ul class="rows" data-v="second"></ul></div></div>
+  <div class="readers"><div><h5>First request</h5><ul class="rows" data-v="first"></ul></div><div><h5>Second request</h5><ul class="rows" data-v="second"></ul></div></div>
   <p>Another effort: on some models, tools and system prompt are written again too.</p>
 </div>
 
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>20 questions about the refund policy, three ways, measured on the mock:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -402,7 +415,7 @@
 </tbody>
 </table></div>
 <p>The third row has a perfect prompt. An entry <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching#when-a-cache-entry-is-available">can be read only after the first answer has begun</a>. Twenty requests that start together do not find anything. Send one, wait for it, and then send the others.</p>
-<h3>Where to put what changes</h3>
+<h4>Where to put what changes</h4>
 <ul>
 <li><strong>The date</strong> goes into the user message: <code>Today is 2026-12-28.</code>, and then the question. Even a date without a time would change the system prompt once a day, for every user at the same moment.</li>
 <li><strong>The name or ID of the user</strong> goes into the user message too, or into a tool that knows the user (I1).</li>
@@ -410,22 +423,26 @@
 <li><strong>Tools:</strong> always send the same list in the same order. To forbid them for one request, use <code>tool_choice: {"type": "none"}</code>.</li>
 <li><strong>JSON that you build yourself:</strong> <code>json.dumps</code> keeps the order of the dictionary. If that order comes from a database or a <code>set</code>, sort it.</li>
 </ul>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Watch the share of cached input.</strong> It is one number for each kind of request. <code>cost_report.py</code> prints it from the log. A sudden drop to zero after a deployment is a changed prefix.</li>
 <li><strong>Test it.</strong> One test sends two different questions and expects a read. It fails on the day when somebody adds a clock.</li>
 <li><strong>Prepare the cache</strong> before a wave of requests. A request with <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching#pre-warming-the-cache"><code>max_tokens: 0</code></a> writes the entry and gives no answer.</li>
 <li><strong>The API can explain a miss.</strong> With <a href="https://platform.claude.com/docs/en/build-with-claude/cache-diagnostics">cache diagnostics</a>, you name an earlier answer, and the response says which part has changed. In the challenge, you build a small version for your own log.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Which is worse for the cache: a new sentence at the end of the system prompt, or a new tool?</summary><div><p>The tool. It stands at the very beginning, and a change makes everything after it new. For our single mark at the end of the system prompt, both have the same effect: the entry ends there, and either change makes it useless.</p></div></details>
-<details><summary>The share of cached input is 95 percent during the day and 10 percent at night. Is something broken?</summary><div><p>Probably not. At night, there is often more than 5 minutes between two calls, and the entry has ended. Look at the gaps. You could use one hour, or switch the cache off when there is little traffic. Below about one read in five calls, it costs more than it saves.</p></div></details></section>
-<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. A conversation only grows at its end</h2>
-<h3>The idea</h3>
+<details><summary>The share of cached input is 95 percent during the day and 10 percent at night. Is something broken?</summary><div><p>Probably not. At night, there is often more than 5 minutes between two calls, and the entry has ended. Look at the gaps. You could use one hour, or switch the cache off when there is little traffic. Below about one read in five calls, it costs more than it saves.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-3">Part 3 — Caching and context management</h2>
+
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h3 class="section-heading" id="lesson-4-h">Lesson 4. A conversation only grows at its end</h3>
+
+<h4>The idea</h4>
 <p>A chat is the best case for a cache, as long as you do one thing: only add. The request of turn 5 begins with the complete request of turn 4. If turn 4 has a mark on its last block, turn 5 finds the entry there, reads everything old and writes only what is new.</p>
 <p>The same is true for the tool loop. In I1, the loop appended the answer and the tool results to the list and sent it again. This was right from the start. Now we only switch the cache on.</p>
 <p><strong>Think of a paper logbook on a ship.</strong> Nobody tears out pages or corrects old lines. You write below the last line. Whoever read up to yesterday continues from there. If somebody rewrote page 3, every reader would have to begin again.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>With <code>cache="conversation"</code>, our requests have two marks:</p>
 <ol>
 <li><strong>End of the system prompt.</strong> All customers share this entry. The first question of a new customer finds tools and rules in the cache.</li>
@@ -439,7 +456,7 @@
 <li><strong>You change the system prompt in the middle of a chat.</strong></li>
 </ul>
 <p>With current models, there is a second reason not to do this. The answers contain thinking blocks, and you send them back unchanged (F3). They are tied to the conversation in which they were written. If you <a href="https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/change-tools-or-instructions">change what stands before them</a>, the API can refuse the request with a <code class="k-warn">400</code>. Our mock does the same.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>The agent from I1 answers "Which was more expensive, ord_0001 or ord_0021?". Then another customer asks something else. This is the log of the mock run, shortened:</p>
 <figure class="code"><figcaption><span>Two customers, two turns each</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>stop=tool_use in=774  cached=0   written=774 out=110 cost=$0.003035
 stop=end_turn in=1027 cached=774 written=253 out=120 cost=$0.001910
@@ -452,7 +469,7 @@ stop=end_turn in=1344 cached=768 written=576 out=122 cost=$0.002737</code></pre>
 <li>The second customer starts with 762 cached tokens. These are the tools and the rules.</li>
 <li>The last write of each run is never read, because no further turn comes. It costs a quarter more than normal input. For the first customer, the run costs $0.0049 with the cache and $0.0059 without.</li>
 </ul>
-<h3>What about old tool results?</h3>
+<h4>What about old tool results?</h4>
 <p>They are the largest part of a long run, and Claude often needs them only once. Here is the rule for ResolveDesk:</p>
 <ol>
 <li><strong>Shorten a result before you send it for the first time.</strong> After that, never touch it.</li>
@@ -460,23 +477,25 @@ stop=end_turn in=1344 cached=768 written=576 out=122 cost=$0.002737</code></pre>
 <li><strong>For very long tool loops, let the API clear them.</strong> <a href="https://platform.claude.com/docs/en/build-with-claude/context-editing">Context editing</a> (beta) removes old tool results on the server and keeps the thinking blocks valid. It also breaks the cached prefix at that point. Clear a lot, rarely.</li>
 </ol>
 <p>We do not use the third one, because our loops end after 8 turns at the latest.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Store the content of an answer as you got it,</strong> with all blocks and the same order of the keys. If your database sorts the keys of a tool input, the prefix changes.</li>
 <li><strong>Short loops gain little.</strong> The write of the last turn costs extra. The shared mark behind tools and rules is what saves the most with many users.</li>
 <li><strong>More than 20 new blocks in one turn</strong> can hide the old entry, because the search goes back 20 blocks. Many parallel tool calls count as one, and so do their results.</li>
 <li><strong>New instructions in the middle of a chat</strong> go into the next user message, not into the system prompt.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Why does a conversation have two marks and not only the one at the end?</summary><div><p>For a new conversation. Its messages are new, and the entry at the end of another customer's chat does not help. The entry at the end of the system prompt does. It also helps after a summary, when the messages start from zero.</p></div></details>
-<details><summary>A colleague deletes tool results older than five turns before every request, &quot;to save tokens&quot;. What do you say?</summary><div><p>Each deletion changes the prefix. Everything behind it is written again at 1.25 instead of read at 0.05, and the API may refuse the request because of the thinking blocks. The saving is smaller than the damage. Shorten results before the first sending.</p></div></details></section>
-<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. A budget for a long conversation</h2>
-<h3>The idea</h3>
+<details><summary>A colleague deletes tool results older than five turns before every request, &quot;to save tokens&quot;. What do you say?</summary><div><p>Each deletion changes the prefix. Everything behind it is written again at 1.25 instead of read at 0.05, and the API may refuse the request because of the thinking blocks. The saving is smaller than the damage. Shorten results before the first sending.</p></div></details>
+</section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h3 class="section-heading" id="lesson-5-h">Lesson 5. A budget for a long conversation</h3>
+
+<h4>The idea</h4>
 <p>At some point, a conversation is too long, even with a cache. Not because of the window, but because Claude has to find three important facts in 40 pages, and because an entry that has ended is expensive to write again. You need a limit, and something that happens when it is reached.</p>
 <p>What can happen is <strong>compaction</strong>: Claude summarises the conversation, and a new one starts with the summary. This loses information. The question is which.</p>
 <p><strong>Think of a shift change in a hospital.</strong> The night shift does not repeat every word of the day. It gets a handover: who, what was done, what is open. The name and the dose are not told from memory. They are on the chart, copied exactly. A good handover has both.</p>
 <p>That is our design. Claude writes the summary, and <strong>our code copies the order IDs</strong>. A summary is generated text. It is good at "the customer is angry about a double payment" and not guaranteed to keep <code>ord_0001</code> letter by letter.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p><code>fit_context</code> runs before each request of a chat:</p>
 <ol>
 <li><strong>Is a tool call open?</strong> Then stop with an error. A tool result must follow its call, and a new conversation would separate them. Compact only between two questions of the user.</li>
@@ -497,7 +516,7 @@ Orders that the customer has named, copied by our software: ord_0001
 
 May I approve INR 900 myself?</code></pre></figure>
 <p>The summary stands in a <strong>user message</strong> and not in the system prompt. It was written from the text of a customer, and such text is data (F4).</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>The chat with 30 questions, three limits, on the mock:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -535,7 +554,7 @@ May I approve INR 900 myself?</code></pre></figure>
 </table></div>
 <p>Look at the last row. The tightest limit sends the fewest tokens <strong>and costs the most</strong>. The old messages were nearly free, because they came from the cache. Each summary costs an extra call with output at the full price, and then the new conversation has to be written to the cache.</p>
 <p>So in a chat with a working cache, you do not compact to save money. You do it to keep the context clear and to stay away from the window. Choose a generous limit. The 5,000 in the lab is so small only to let you see it happen.</p>
-<h3>The API can do it too</h3>
+<h4>The API can do it too</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -563,19 +582,99 @@ May I approve INR 900 myself?</code></pre></figure>
 </tbody>
 </table></div>
 <p>The documentation recommends the version in the API as the normal strategy. We build our own here to show what has to be decided, and because an order ID must survive for certain. You can combine them: let the API summarise, and add your own list of facts. <strong>The version in the API was not tried in this course.</strong></p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Keep the full conversation</strong> in your database. The shortened list is only what Claude sees.</li>
 <li><strong>A failed summary must not stop the chat.</strong> Our limit is about cost and quality, not about safety. <code>LongChat</code> notes the failure and goes on with the full history.</li>
 <li><strong>Test with facts.</strong> Put an ID, an amount and a promise into turn 1, and ask for them after the compaction. "The summary looks good" is not a test.</li>
 <li><strong>Decide what must survive.</strong> For ResolveDesk, it is the order IDs. In another product, it could be an allergy or a contract number. Copy these with code.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Why is the history sent unchanged when we ask for the summary?</summary><div><p>It is the prefix that is already in the cache. We add one message at the end and pay about 5 percent of the input price for the rest. A new prompt such as "Summarise this text: ..." would be shorter to write, and would pay the full price for every token.</p></div></details>
-<details><summary>Our code copies IDs only from the messages of the customer. Why not from Claude&#x27;s answers too?</summary><div><p>Claude can name an order that is only an example or a mistake. After the compaction, our list would present it as a fact that the customer has given. The code copies what a person has written.</p></div></details></section>
-<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<details><summary>Our code copies IDs only from the messages of the customer. Why not from Claude&#x27;s answers too?</summary><div><p>Claude can name an order that is only an example or a mistake. After the compaction, our list would present it as a fact that the customer has given. The code copies what a person has written.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-4">Part 4 — Production engineering: beyond the lab</h2>
+
+<section id="context-budget" aria-labelledby="context-budget-h"><h3 class="section-heading" id="context-budget-h">Hard context packing with intact conversation groups</h3>
+<p>A context window is not a target to fill. Reserve output tokens and a safety margin. Pin immutable policy and verified facts; never evict them to make a request fit. Treat an assistant tool call and its results as one atomic group. Removing just its result can make a transcript invalid or misleading.</p>
+<p>Pack a contiguous recent suffix rather than selecting arbitrary messages. If the newest group cannot fit, stop and ask for a bounded summary or smaller task; never silently drop the newest user request. A summary must preserve source references and not be promoted to system instructions.</p>
+<p>The demo takes precomputed synthetic token counts. Actual serialized request counts must include tools, schemas, attachments and provider-specific overhead. Verify before sending and use a fallback when the hard budget cannot be met.</p><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Reserve output and safety margin</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Pin policy and verified facts</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Pack atomic newest groups in order</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Send only if hard budget fits</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>def pack(limit, output, margin, pinned, groups):
+    costs = [limit, output, margin] + [n for _, n in pinned + groups]
+    if any(type(n) is not int or n &lt; 0 for n in costs):
+        raise ValueError(&quot;nonnegative integer counts required&quot;)
+    remaining = limit - output - margin - sum(n for _, n in pinned)
+    if remaining &lt; 0:
+        raise ValueError(&quot;pinned context exceeds budget&quot;)
+    kept = []
+    for item in reversed(groups):
+        if item[1] &gt; remaining:
+            if not kept:
+                raise ValueError(&quot;latest group exceeds budget&quot;)
+            break
+        kept.append(item)
+        remaining -= item[1]
+    return pinned + list(reversed(kept))
+
+if __name__ == &quot;__main__&quot;:
+    print(pack(100, 20, 10, [(&quot;policy&quot;, 20)],
+               [(&quot;older&quot;, 25), (&quot;tool_pair&quot;, 30), (&quot;latest&quot;, 15)]))</code></pre></figure><h4>Expected output</h4><pre><code>[(&#x27;policy&#x27;, 20), (&#x27;tool_pair&#x27;, 30), (&#x27;latest&#x27;, 15)]</code></pre><h4>Check your understanding</h4><p>Why must a tool-use result pair be indivisible?</p><details><summary>Show answer</summary><p>The assistant call and its result are semantically and structurally linked; truncating one breaks the contract.</p></details></section>
+<section id="cache-canary" aria-labelledby="cache-canary-h"><h3 class="section-heading" id="cache-canary-h">Cache rollout with cost and quality gates</h3>
+<p>A cache hit rate can improve while task quality declines. Compare variants on the same representative task IDs and workload. Measure cost per successfully completed task, not only cost per API call. Failures, retries and cache creation charges belong in total cost. Use task-level outcomes from deterministic checks or calibrated evaluations.</p>
+<p>Use a canary with predetermined quality tolerance, minimum sample size and cost improvement threshold. Guard against duplicate IDs, changed cohorts and zero successes. Include latency and failure rate monitoring in an actual rollout. The demo uses integer synthetic units rather than current provider prices.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Baseline</th>
+<th>Candidate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Task IDs</td>
+<td>Same cohort</td>
+<td>Same cohort</td>
+</tr>
+<tr>
+<td>Success quality</td>
+<td>Reference</td>
+<td>Must meet lower bound</td>
+</tr>
+<tr>
+<td>Cost per successful task</td>
+<td>Total / successful</td>
+<td>Should improve</td>
+</tr>
+</tbody>
+</table></div>
+<p>A successful toy gate is not evidence of statistical significance. Evaluate uncertainty, segment-specific regressions and rollback behavior before a large release.</p><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Run same task cohort</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Aggregate cost including failed attempts</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Compare quality and cost per success</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Promote or hold</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>def gate(baseline, candidate, minimum=3, tolerance=0.0):
+    def index(rows):
+        result = {}
+        for task, ok, cost in rows:
+            if task in result or type(ok) is not bool or cost &lt; 0:
+                raise ValueError(&quot;invalid task outcome&quot;)
+            result[task] = (ok, cost)
+        return result
+    a, b = index(baseline), index(candidate)
+    if a.keys() != b.keys() or len(a) &lt; minimum:
+        return &quot;hold: cohort&quot;
+    sa, sb = sum(x[0] for x in a.values()), sum(x[0] for x in b.values())
+    if not sa or not sb or sb / len(b) &lt; sa / len(a) - tolerance:
+        return &quot;hold: quality&quot;
+    ca, cb = sum(x[1] for x in a.values()), sum(x[1] for x in b.values())
+    return &quot;promote&quot; if cb * sa &lt; ca * sb else &quot;hold: cost&quot;
+
+if __name__ == &quot;__main__&quot;:
+    a = [(str(i), True, 10) for i in range(3)]
+    print(gate(a, [(str(i), True, 6) for i in range(3)]))
+    print(gate(a, [(&quot;0&quot;, True, 1), (&quot;1&quot;, False, 1), (&quot;2&quot;, True, 1)]))</code></pre></figure><h4>Expected output</h4><pre><code>promote
+hold: quality</code></pre><h4>Check your understanding</h4><p>Why use all costs divided by successful tasks?</p><details><summary>Show answer</summary><p>It captures retries and failures instead of rewarding cheap unsuccessful runs.</p></details></section>
+<h2 class="part-heading" id="part-5">Part 5 — Implementation: code walkthrough</h2>
+
+<section id="code" aria-labelledby="code-h"><h3 class="section-heading" id="code-h">Code walkthrough</h3>
+
 <p>Four files carry the module. <code>first_call.py</code> asks for the cache, knows its prices and logs it. <code>policy.py</code> has a prompt that is built for the cache. <code>agent.py</code> has one new argument. <code>context_budget.py</code> keeps a conversation short.</p>
-<h3>Prices</h3>
+<h4>Prices</h4>
 <figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="c1"># Dollars per million tokens (input, output), checked on 28 December 2026.</span>
 <span class="c1"># The third number: a token read from the cache costs this share of the input price.</span>
 <span class="n">PRICES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"claude-sonnet-5-6"</span><span class="p">:</span> <span class="p">(</span><span class="mf">2.00</span><span class="p">,</span> <span class="mf">10.00</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">),</span>
@@ -613,7 +712,7 @@ May I approve INR 900 myself?</code></pre></figure>
 <li>Until I4, <code>cost()</code> returned <code>None</code> for cached tokens. "Unknown" was the honest answer as long as we had no price.</li>
 <li><strong>What breaks if you change it:</strong> calculate with <code>input_tokens</code> only, and the report shows costs near zero. Everybody is happy until the invoice arrives.</li>
 </ul>
-<h3>Ask for the cache</h3>
+<h4>Ask for the cache</h4>
 <figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">request</span><span class="p">(</span><span class="n">messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MessageParam</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">system</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">SYSTEM</span><span class="p">,</span> <span class="n">max_tokens</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_TOKENS</span><span class="p">,</span>
             <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"medium"</span><span class="p">,</span> <span class="n">output_format</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
             <span class="n">tools</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">tool_choice</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
@@ -642,7 +741,7 @@ May I approve INR 900 myself?</code></pre></figure>
 <li>A typing error such as <code>cache="sytem"</code> raises an exception. Otherwise it would only show on the bill.</li>
 <li><strong>What breaks if you change it:</strong> remove the mark on the system prompt and keep only the top level. Then a growing chat still works, but each new customer pays for tools and rules again.</li>
 </ul>
-<h3>See it in the log</h3>
+<h4>See it in the log</h4>
 <figure class="code"><figcaption><span>solution/first_call.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span><span class="n">msg</span><span class="p">:</span> <span class="n">Message</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
     <span class="n">usage</span><span class="p">,</span> <span class="n">dollars</span> <span class="o">=</span> <span class="n">msg</span><span class="o">.</span><span class="n">usage</span><span class="p">,</span> <span class="n">cost</span><span class="p">(</span><span class="n">MODEL</span><span class="p">,</span> <span class="n">msg</span><span class="o">.</span><span class="n">usage</span><span class="p">)</span>
     <span class="n">details</span> <span class="o">=</span> <span class="n">usage</span><span class="o">.</span><span class="n">output_tokens_details</span>
@@ -651,7 +750,7 @@ May I approve INR 900 myself?</code></pre></figure>
              <span class="n">usage</span><span class="o">.</span><span class="n">cache_creation_input_tokens</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">,</span> <span class="n">usage</span><span class="o">.</span><span class="n">output_tokens</span><span class="p">,</span> <span class="n">details</span><span class="o">.</span><span class="n">thinking_tokens</span> <span class="k">if</span> <span class="n">details</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
              <span class="s2">"unknown"</span> <span class="k">if</span> <span class="n">dollars</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"$</span><span class="si">{</span><span class="n">dollars</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">seconds</span><span class="p">)</span></code></pre></figure>
 <p><code>in=</code> was <code>usage.input_tokens</code> before. It now shows the size of the whole prompt, as the reader of a log expects.</p>
-<h3>A prompt for the cache</h3>
+<h4>A prompt for the cache</h4>
 <figure class="code"><figcaption><span>solution/policy.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">POLICY</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="s2">"refund_policy.md"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
 
 <span class="c1"># The same bytes for every question, every colleague and every day. Whatever changes goes into question().</span>
@@ -676,7 +775,7 @@ May I approve INR 900 myself?</code></pre></figure>
 <figure class="code"><figcaption><span>solution/policy.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">advise</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">AsyncAnthropic</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">today</span><span class="p">:</span> <span class="n">date</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Message</span><span class="p">:</span>
     <span class="k">return</span> <span class="k">await</span> <span class="n">call_claude_async</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">question</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">today</span><span class="p">),</span> <span class="n">system</span><span class="o">=</span><span class="n">SYSTEM</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="s2">"system"</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span></code></pre></figure>
 <p><code>cache="system"</code> and not <code>"conversation"</code>: each question is asked once. A mark behind it would write 25 tokens for nobody.</p>
-<h3>The first one alone</h3>
+<h4>The first one alone</h4>
 <figure class="code"><figcaption><span>solution/policy.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">first_alone</span><span class="p">(</span><span class="n">calls</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="n">Awaitable</span><span class="p">[</span><span class="n">T</span><span class="p">]]],</span> <span class="n">at_once</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">T</span> <span class="o">|</span> <span class="ne">BaseException</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""One call writes the cache, then the others read it. A failed call gives its exception, in its place."""</span>
     <span class="n">places</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">Semaphore</span><span class="p">(</span><span class="n">at_once</span><span class="p">)</span>
@@ -693,9 +792,9 @@ May I approve INR 900 myself?</code></pre></figure>
 <li>We wait for the complete first answer. The entry is ready as soon as the answer begins, and with streaming you could start the others a little earlier.</li>
 <li><strong>What breaks if you change it:</strong> start all at once, and the bill is higher than without a cache.</li>
 </ul>
-<h3>The tool loop</h3>
+<h4>The tool loop</h4>
 <p>In <code>loop</code> in <code>agent.py</code>, the call has one new argument, <code>cache="conversation"</code>. Everything else was already right, because the loop only appends.</p>
-<h3>Count and find</h3>
+<h4>Count and find</h4>
 <figure class="code"><figcaption><span>solution/context_budget.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">size</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">AsyncAnthropic</span><span class="p">,</span> <span class="n">system</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MessageParam</span><span class="p">],</span>
                <span class="n">tools</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Input tokens of the next request. The API counts them for free, and does not call the model."""</span>
@@ -715,7 +814,7 @@ May I approve INR 900 myself?</code></pre></figure>
 <li><code>dict.fromkeys</code> removes duplicates and keeps the order. A <code>set</code> would give another order each time, and that would be another prefix.</li>
 <li>After the second compaction, the first message contains the older list, and the same function finds it there.</li>
 </ul>
-<h3>Fit</h3>
+<h4>Fit</h4>
 <figure class="code"><figcaption><span>solution/context_budget.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">fit_context</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">AsyncAnthropic</span><span class="p">,</span> <span class="n">system</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">messages</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MessageParam</span><span class="p">],</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
                       <span class="n">tools</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">MessageParam</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""The same messages, or a new and shorter conversation. Only between two questions of the customer."""</span>
@@ -750,7 +849,7 @@ May I approve INR 900 myself?</code></pre></figure>
 <li>We never say <code>except: return messages</code> in here. This function reports, and its caller decides.</li>
 <li><strong>What breaks if you change it:</strong> leave out the second <code>size</code>, and a very long question costs you a summary that nobody can use, for each attempt.</li>
 </ul>
-<h3>The chat</h3>
+<h4>The chat</h4>
 <figure class="code"><figcaption><span>solution/context_budget.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">LongChat</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The Chat from F3 with a budget. The history only grows at its end, until a summary replaces all of it."""</span>
 
@@ -771,47 +870,59 @@ May I approve INR 900 myself?</code></pre></figure>
 <li><code>self.messages</code> changes only at the end, after a complete answer. After a failure, the chat is as it was, and the user can ask again.</li>
 <li><code>TooLong</code> is not caught. The user has to hear that the message is too long.</li>
 <li>A failed summary is a warning in the log. If you see many of them, your chats grow without a limit.</li>
-</ul></section>
-<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
-<h3>Something that changes, at the start</h3>
+</ul>
+</section>
+<h2 class="part-heading" id="part-6">Part 6 — Hands-on lab and deliberate failure testing</h2>
+<p>This part is practice, so it is on GitHub: 9 steps, 3 failures to cause on purpose and a challenge. <a href="#lab">See what the I5 lab contains</a>.</p>
+<h2 class="part-heading" id="part-7">Part 7 — Common production mistakes</h2>
+
+<section id="mistakes" aria-labelledby="mistakes-h"><h3 class="section-heading" id="mistakes-h">Common mistakes</h3>
+
+<h4>Something that changes, at the start</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">system</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Current time: </span><span class="si">{</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">POLICY</span><span class="si">}</span><span class="s2">"</span></code></pre></figure>
 <p>Every request has another prefix. Each one pays for a write, and nobody reads.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">system</span> <span class="o">=</span> <span class="n">POLICY</span>  <span class="c1"># with the mark</span>
 <span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Today is </span><span class="si">{</span><span class="n">date</span><span class="o">.</span><span class="n">today</span><span class="p">()</span><span class="si">}</span><span class="s2">.</span><span class="se">\n</span><span class="si">{</span><span class="n">question</span><span class="si">}</span><span class="s2">"</span><span class="p">}]</span></code></pre></figure>
-<h3>Another tool list for each request</h3>
+<h4>Another tool list for each request</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">tools</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">ALL_TOOLS</span> <span class="k">if</span> <span class="n">is_useful</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="n">question</span><span class="p">)]</span></code></pre></figure>
 <p>The tools stand at the very beginning. Another list means that everything is new, the system prompt included.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">tools</span> <span class="o">=</span> <span class="n">ALL_TOOLS</span>  <span class="c1"># always the same, in the same order</span>
 <span class="n">tool_choice</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"none"</span><span class="p">}</span>  <span class="c1"># only if this request must not use any</span></code></pre></figure>
 <p>If you have different kinds of users with different rights, that is a good reason for two lists. Each list then has a cache entry of its own.</p>
-<h3>The mark on the block that changes</h3>
+<h4>The mark on the block that changes</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">content</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">POLICY</span> <span class="o">+</span> <span class="n">question</span><span class="p">,</span> <span class="s2">"cache_control"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"ephemeral"</span><span class="p">}}]</span></code></pre></figure>
 <p>The entry ends with the question. The next question is another text.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">system</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"text"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="n">POLICY</span><span class="p">,</span> <span class="s2">"cache_control"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"ephemeral"</span><span class="p">}}]</span>
 <span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"role"</span><span class="p">:</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"content"</span><span class="p">:</span> <span class="n">question</span><span class="p">}]</span></code></pre></figure>
-<h3>Everything at once, with an empty cache</h3>
+<h4>Everything at once, with an empty cache</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">answers</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">advise</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">today</span><span class="p">)</span> <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="n">questions</span><span class="p">))</span></code></pre></figure>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">answers</span> <span class="o">=</span> <span class="k">await</span> <span class="n">first_alone</span><span class="p">([</span><span class="k">lambda</span> <span class="n">q</span><span class="o">=</span><span class="n">q</span><span class="p">:</span> <span class="n">advise</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">today</span><span class="p">)</span> <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="n">questions</span><span class="p">])</span></code></pre></figure>
 <p>Note <code>q=q</code>. Without it, all functions would use the last question.</p>
-<h3>Cost from input_tokens alone</h3>
+<h4>Cost from input_tokens alone</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">dollars</span> <span class="o">=</span> <span class="n">usage</span><span class="o">.</span><span class="n">input_tokens</span> <span class="o">*</span> <span class="mf">2.00</span> <span class="o">/</span> <span class="mi">1_000_000</span></code></pre></figure>
 <p>With a good cache, this field is almost zero. Reads and writes are missing in your report and not on the invoice.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">dollars</span> <span class="o">=</span> <span class="n">cost</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">usage</span><span class="p">)</span>  <span class="c1"># all three fields, each with its own price</span></code></pre></figure>
-<h3>Cut the old messages</h3>
+<h4>Cut the old messages</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">messages</span> <span class="o">=</span> <span class="n">messages</span><span class="p">[</span><span class="o">-</span><span class="mi">10</span><span class="p">:]</span></code></pre></figure>
 <p>This loses facts, separates tool calls from their results, invalidates thinking blocks and breaks the cache. It does all of this in every turn from then on.</p>
-<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">messages</span> <span class="o">=</span> <span class="k">await</span> <span class="n">fit_context</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">system</span><span class="p">,</span> <span class="n">messages</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">50_000</span><span class="p">)</span>  <span class="c1"># rarely, with a summary and the IDs</span></code></pre></figure></section>
-<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">messages</span> <span class="o">=</span> <span class="k">await</span> <span class="n">fit_context</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">system</span><span class="p">,</span> <span class="n">messages</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">50_000</span><span class="p">)</span>  <span class="c1"># rarely, with a summary and the IDs</span></code></pre></figure>
+</section>
+<h2 class="part-heading" id="part-8">Part 8 — Interview preparation and knowledge checks</h2>
+
+<section id="interview" aria-labelledby="interview-h"><h3 class="section-heading" id="interview-h">Interview questions</h3>
+
 <p>Answer aloud first, in about 60 seconds. Then compare.</p>
-<div class="qa"><h3>1. What does prompt caching do, and what does it not do?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It keeps the work that the model has done for the beginning of a prompt. If the next request starts with exactly the same tools, system prompt and messages, up to a point that I mark, this part is read from the cache and not processed again. For Claude Sonnet 5.6, a read costs 5 percent of the normal input price, and the answer starts sooner. Writing the entry costs 25 percent extra for a lifetime of 5 minutes. It is not a cache of answers. The model still reads my question, writes a new answer, and I pay the full price for the output. It also does not make the context smaller. The cached tokens still take up space in the window.</p><h4>Likely follow-up</h4><p><strong>When would you not use it?</strong> For a prompt that is used once, for calls that are usually more than the lifetime apart, and for a prefix below the minimum, which is 512 tokens for this model. The first two would cost 25 percent more, and the third would do nothing.</p><h4>A weak answer</h4><p>&quot;If a user asks the same question again, we get the answer for free.&quot;</p><p>That describes a store for answers, which the application would have to build. The prompt cache saves input only.</p></div></details></div>
-<div class="qa"><h3>2. How do you find out whether the cache works?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I look at three fields in the usage of each answer. `cache_read_input_tokens` is the part that was found, `cache_creation_input_tokens` is the part that was written, and `input_tokens` is only the rest. The size of the prompt is the sum. On the first call, I expect a write. From the second call on, I expect a read of the same size and almost no write. I log all three for each call, and my report shows the share of input that was read. I also have a test: two different questions, and the second one must read. It fails when somebody adds a timestamp to the system prompt.</p><h4>Likely follow-up</h4><p><strong>You see a write on every call and never a read. What does that mean?</strong> The entry is stored under something that never comes again. Either a value before the mark changes, or the mark is on the block with the question, or the calls start at the same moment.</p><h4>A weak answer</h4><p>&quot;I compare the invoices of two months.&quot;</p><p>Traffic changes too, and a month is a long time to pay 25 percent extra. The answer to each call tells you at once.</p></div></details></div>
-<div class="qa"><h3>3. Why does the cost of a long chat grow so quickly?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The API keeps no state, and each request sends the whole conversation again. If every turn adds the same number of tokens, turn n sends n times that amount, and all turns together grow with the square of n. Twice as many turns cost about four times as much. In my lab, the last request of a chat with 30 turns had about 6,300 tokens, and all requests together had 138,000. There are two answers. The cache makes the old part cheap: the same chat cost 6 cents and not 31. And above some length, I replace the history with a summary, mainly to keep the context clear.</p><h4>Likely follow-up</h4><p><strong>Does a tool loop have the same problem?</strong> Yes, and a bigger one, since tool results are long. A result from turn 2 is sent again in every later turn. So I return only the fields that the model needs.</p><h4>A weak answer</h4><p>&quot;Long answers are expensive.&quot;</p><p>Output is a part of the bill, but it is paid once. The history is paid again in each turn.</p></div></details></div>
-<div class="qa"><h3>4. The cache hit rate suddenly drops to zero. Where do you look?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>At what has changed in the prefix, in the order in which the API reads it: model, tools, system prompt, settings, messages. If the drop came with a deployment, I compare the first request of both versions. Typical causes are a new tool, another order of the tools, a new sentence in the system prompt, or a timestamp or user ID near the start. JSON with an unstable order of the keys is another one. A changed model, output format or effort counts too. If nothing was deployed, I look at time: are the gaps longer than 5 minutes, or do many requests start together before the first entry is ready? I log a short hash for each part of the request, and then the first different hash names the cause. The API also offers cache diagnostics for this.</p><h4>Likely follow-up</h4><p><strong>After a deployment, is some loss normal?</strong> Yes. A new prompt has to be written once. After that, the reads must come back within a few calls. If they do not, something changes in every request.</p><h4>A weak answer</h4><p>&quot;I increase the lifetime to one hour.&quot;</p><p>If the prefix changes, a longer lifetime does not help, and each write now costs twice the input price.</p></div></details></div>
-<div class="qa"><h3>5. How do you design a prompt so that it caches well?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I sort by how often something changes. First the tools, always the same list in the same order. Then the system prompt with the rules and documents, without a date, a name or an ID. The mark goes to its end. Behind it come the messages, and there I put today&#x27;s date, the user and the question. For a conversation, I add a second mark on the last block, which moves along with each turn. Then the shared part serves all users, and the second entry serves this chat. I keep one effort for each kind of work. I check that the shared part has at least 512 tokens, and a test makes sure that the second request reads.</p><h4>Likely follow-up</h4><p><strong>Some users may use more tools than others. What now?</strong> I keep one fixed list for each role. Each list gets an entry of its own, and all users with this role share it. The permission itself is checked in the code of the tool and not by the list.</p><h4>A weak answer</h4><p>&quot;I put `cache_control` on everything.&quot;</p><p>There are at most four marks, and each entry that nobody reads costs 25 percent extra. The place matters and not the number.</p></div></details></div>
-<div class="qa"><h3>6. A conversation gets too long. What are your options?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Cutting the oldest messages is the tempting one, and it is bad. It loses facts, can separate a tool call from its result, invalidates thinking blocks and breaks the cache in every turn. I use compaction. When the counted tokens pass my limit, the model writes a summary for a handover, and a new conversation starts with this summary and the latest question. Facts that must survive, such as order IDs, are copied by my code and not trusted to the summary. The full history stays in the database. The API can do this on the server as well, with compaction, and it can clear old tool results in long agent runs. I would use that for conversations near the window. I test it by asking for facts from the first turn afterwards.</p><h4>Likely follow-up</h4><p><strong>Does compaction save money?</strong> Not much in a chat with a working cache. In my lab, a very tight limit cost more than no limit, because each summary is an extra call and the new conversation is written again. I do it for quality and for the window.</p><h4>A weak answer</h4><p>&quot;The window has a million tokens, so there is no problem.&quot;</p><p>Answers get worse with a long context full of old details, and the first request after a pause longer than the lifetime pays for all of it again.</p></div></details></div>
-<div class="qa"><h3>7. You switched caching on, and the bill went up by 25 percent. Explain it to your manager and fix it.</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I would say: we pay a small extra to store our instructions, and we get a large discount when we use them again. At the moment, we store them every time and never use them again. The number itself is the hint, because a write costs exactly 1.25 times the input price. So I look for what makes each request different. First I compare two requests from the same minute. If the system prompt differs, for example by a clock, I move that value into the user message. If both are the same, I look at where the mark is, and whether the calls start in parallel. After the fix, I expect one write and then reads at 5 percent. I show the share of cached input before and after, and I add a test, so that nobody brings the clock back.</p><h4>Likely follow-up</h4><p><strong>The traffic is only four calls per hour. What do you do?</strong> The entry has usually ended before the next call. I try the lifetime of one hour. It costs twice the input price once, and with four regular calls per hour, the reads keep it alive. For fewer calls, I switch the cache off.</p><h4>A weak answer</h4><p>&quot;Caching does not work for our case, we should turn it off.&quot;</p><p>It gives up a large saving because of one line. The numbers already say what is wrong.</p></div></details></div>
-<div class="qa"><h3>8. At nine o'clock, a job sends 500 requests with the same 20,000-token manual. How do you run it?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>If all 500 start together, nobody finds an entry, because it can be read only after the first answer has begun. All of them would write, and we would pay 25 percent more. So I send one request first and wait for it. Then I start the others with a limited number at a time. The order of magnitude: 500 times 20,000 tokens are 10 million tokens, that is $20 at the normal price for Sonnet. With one write and 499 reads, it is about $1 for the manual. It also helps with the rate limit, because cached reads do not count towards input tokens per minute. If one request fails, the others go on, and I collect the failures. And if nobody needs the results at once, I would look at the Batch API for its lower price.</p><h4>Likely follow-up</h4><p><strong>What if the first request fails?</strong> Then there may be no entry, and the next few requests write it. That costs a little and breaks nothing. I would not stop the job for it.</p><h4>A weak answer</h4><p>&quot;I use asyncio.gather for all 500, then it is fastest.&quot;</p><p>It is the most expensive way, and 10 million uncached tokens in one minute will probably hit the rate limit.</p></div></details></div></section>
-<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<div class="qa"><h4>1. What does prompt caching do, and what does it not do?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It keeps the work that the model has done for the beginning of a prompt. If the next request starts with exactly the same tools, system prompt and messages, up to a point that I mark, this part is read from the cache and not processed again. For Claude Sonnet 5.6, a read costs 5 percent of the normal input price, and the answer starts sooner. Writing the entry costs 25 percent extra for a lifetime of 5 minutes. It is not a cache of answers. The model still reads my question, writes a new answer, and I pay the full price for the output. It also does not make the context smaller. The cached tokens still take up space in the window.</p><h5>Likely follow-up</h5><p><strong>When would you not use it?</strong> For a prompt that is used once, for calls that are usually more than the lifetime apart, and for a prefix below the minimum, which is 512 tokens for this model. The first two would cost 25 percent more, and the third would do nothing.</p><h5>A weak answer</h5><p>&quot;If a user asks the same question again, we get the answer for free.&quot;</p><p>That describes a store for answers, which the application would have to build. The prompt cache saves input only.</p></div></details></div>
+<div class="qa"><h4>2. How do you find out whether the cache works?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I look at three fields in the usage of each answer. `cache_read_input_tokens` is the part that was found, `cache_creation_input_tokens` is the part that was written, and `input_tokens` is only the rest. The size of the prompt is the sum. On the first call, I expect a write. From the second call on, I expect a read of the same size and almost no write. I log all three for each call, and my report shows the share of input that was read. I also have a test: two different questions, and the second one must read. It fails when somebody adds a timestamp to the system prompt.</p><h5>Likely follow-up</h5><p><strong>You see a write on every call and never a read. What does that mean?</strong> The entry is stored under something that never comes again. Either a value before the mark changes, or the mark is on the block with the question, or the calls start at the same moment.</p><h5>A weak answer</h5><p>&quot;I compare the invoices of two months.&quot;</p><p>Traffic changes too, and a month is a long time to pay 25 percent extra. The answer to each call tells you at once.</p></div></details></div>
+<div class="qa"><h4>3. Why does the cost of a long chat grow so quickly?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>The API keeps no state, and each request sends the whole conversation again. If every turn adds the same number of tokens, turn n sends n times that amount, and all turns together grow with the square of n. Twice as many turns cost about four times as much. In my lab, the last request of a chat with 30 turns had about 6,300 tokens, and all requests together had 138,000. There are two answers. The cache makes the old part cheap: the same chat cost 6 cents and not 31. And above some length, I replace the history with a summary, mainly to keep the context clear.</p><h5>Likely follow-up</h5><p><strong>Does a tool loop have the same problem?</strong> Yes, and a bigger one, since tool results are long. A result from turn 2 is sent again in every later turn. So I return only the fields that the model needs.</p><h5>A weak answer</h5><p>&quot;Long answers are expensive.&quot;</p><p>Output is a part of the bill, but it is paid once. The history is paid again in each turn.</p></div></details></div>
+<div class="qa"><h4>4. The cache hit rate suddenly drops to zero. Where do you look?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>At what has changed in the prefix, in the order in which the API reads it: model, tools, system prompt, settings, messages. If the drop came with a deployment, I compare the first request of both versions. Typical causes are a new tool, another order of the tools, a new sentence in the system prompt, or a timestamp or user ID near the start. JSON with an unstable order of the keys is another one. A changed model, output format or effort counts too. If nothing was deployed, I look at time: are the gaps longer than 5 minutes, or do many requests start together before the first entry is ready? I log a short hash for each part of the request, and then the first different hash names the cause. The API also offers cache diagnostics for this.</p><h5>Likely follow-up</h5><p><strong>After a deployment, is some loss normal?</strong> Yes. A new prompt has to be written once. After that, the reads must come back within a few calls. If they do not, something changes in every request.</p><h5>A weak answer</h5><p>&quot;I increase the lifetime to one hour.&quot;</p><p>If the prefix changes, a longer lifetime does not help, and each write now costs twice the input price.</p></div></details></div>
+<div class="qa"><h4>5. How do you design a prompt so that it caches well?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I sort by how often something changes. First the tools, always the same list in the same order. Then the system prompt with the rules and documents, without a date, a name or an ID. The mark goes to its end. Behind it come the messages, and there I put today&#x27;s date, the user and the question. For a conversation, I add a second mark on the last block, which moves along with each turn. Then the shared part serves all users, and the second entry serves this chat. I keep one effort for each kind of work. I check that the shared part has at least 512 tokens, and a test makes sure that the second request reads.</p><h5>Likely follow-up</h5><p><strong>Some users may use more tools than others. What now?</strong> I keep one fixed list for each role. Each list gets an entry of its own, and all users with this role share it. The permission itself is checked in the code of the tool and not by the list.</p><h5>A weak answer</h5><p>&quot;I put `cache_control` on everything.&quot;</p><p>There are at most four marks, and each entry that nobody reads costs 25 percent extra. The place matters and not the number.</p></div></details></div>
+<div class="qa"><h4>6. A conversation gets too long. What are your options?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Cutting the oldest messages is the tempting one, and it is bad. It loses facts, can separate a tool call from its result, invalidates thinking blocks and breaks the cache in every turn. I use compaction. When the counted tokens pass my limit, the model writes a summary for a handover, and a new conversation starts with this summary and the latest question. Facts that must survive, such as order IDs, are copied by my code and not trusted to the summary. The full history stays in the database. The API can do this on the server as well, with compaction, and it can clear old tool results in long agent runs. I would use that for conversations near the window. I test it by asking for facts from the first turn afterwards.</p><h5>Likely follow-up</h5><p><strong>Does compaction save money?</strong> Not much in a chat with a working cache. In my lab, a very tight limit cost more than no limit, because each summary is an extra call and the new conversation is written again. I do it for quality and for the window.</p><h5>A weak answer</h5><p>&quot;The window has a million tokens, so there is no problem.&quot;</p><p>Answers get worse with a long context full of old details, and the first request after a pause longer than the lifetime pays for all of it again.</p></div></details></div>
+<div class="qa"><h4>7. You switched caching on, and the bill went up by 25 percent. Explain it to your manager and fix it.</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I would say: we pay a small extra to store our instructions, and we get a large discount when we use them again. At the moment, we store them every time and never use them again. The number itself is the hint, because a write costs exactly 1.25 times the input price. So I look for what makes each request different. First I compare two requests from the same minute. If the system prompt differs, for example by a clock, I move that value into the user message. If both are the same, I look at where the mark is, and whether the calls start in parallel. After the fix, I expect one write and then reads at 5 percent. I show the share of cached input before and after, and I add a test, so that nobody brings the clock back.</p><h5>Likely follow-up</h5><p><strong>The traffic is only four calls per hour. What do you do?</strong> The entry has usually ended before the next call. I try the lifetime of one hour. It costs twice the input price once, and with four regular calls per hour, the reads keep it alive. For fewer calls, I switch the cache off.</p><h5>A weak answer</h5><p>&quot;Caching does not work for our case, we should turn it off.&quot;</p><p>It gives up a large saving because of one line. The numbers already say what is wrong.</p></div></details></div>
+<div class="qa"><h4>8. At nine o'clock, a job sends 500 requests with the same 20,000-token manual. How do you run it?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>If all 500 start together, nobody finds an entry, because it can be read only after the first answer has begun. All of them would write, and we would pay 25 percent more. So I send one request first and wait for it. Then I start the others with a limited number at a time. The order of magnitude: 500 times 20,000 tokens are 10 million tokens, that is $20 at the normal price for Sonnet. With one write and 499 reads, it is about $1 for the manual. It also helps with the rate limit, because cached reads do not count towards input tokens per minute. If one request fails, the others go on, and I collect the failures. And if nobody needs the results at once, I would look at the Batch API for its lower price.</p><h5>Likely follow-up</h5><p><strong>What if the first request fails?</strong> Then there may be no entry, and the next few requests write it. That costs a little and breaks nothing. I would not stop the job for it.</p><h5>A weak answer</h5><p>&quot;I use asyncio.gather for all 500, then it is fastest.&quot;</p><p>It is the most expensive way, and 10 million uncached tokens in one minute will probably hit the rate limit.</p></div></details></div>
+<div class="qa"><h4>9. Why must a tool-use result pair be indivisible?</h4><p class="level">Production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>The assistant call and its result are semantically and structurally linked; truncating one breaks the contract.</p></div></details></div><div class="qa"><h4>10. Why use all costs divided by successful tasks?</h4><p class="level">Production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It captures retries and failures instead of rewarding cheap unsuccessful runs.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h3 class="section-heading" id="quiz-h">Quiz</h3>
+
 <fieldset class="q" data-right="3"><legend>1. What is the size of a prompt with <code>input_tokens: 30</code>, <code>cache_read_input_tokens: 2000</code> and <code>cache_creation_input_tokens: 500</code>?</legend><label><input type="radio" name="q1" value="0"> <span>30</span></label><label><input type="radio" name="q1" value="1"> <span>530</span></label><label><input type="radio" name="q1" value="2"> <span>2,030</span></label><label><input type="radio" name="q1" value="3"> <span>2,530</span></label><p class="why" hidden aria-live="polite"><strong></strong> The three fields do not overlap. Their sum is the whole prompt.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>2. Which part of a request comes first for the cache?</legend><label><input type="radio" name="q2" value="0"> <span>The system prompt</span></label><label><input type="radio" name="q2" value="1"> <span>The tools</span></label><label><input type="radio" name="q2" value="2"> <span>The messages</span></label><label><input type="radio" name="q2" value="3"> <span>Whatever comes first in our JSON</span></label><p class="why" hidden aria-live="polite"><strong></strong> The order is tools, system prompt, messages. A changed tool makes everything behind it new.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>3. A prefix is written with the 5-minute lifetime and read once. Compared with two normal calls, the prefix costs</legend><label><input type="radio" name="q3" value="0"> <span>less: 1.30 and not 2 times the input price</span></label><label><input type="radio" name="q3" value="1"> <span>the same</span></label><label><input type="radio" name="q3" value="2"> <span>more: 2.05 times the input price</span></label><label><input type="radio" name="q3" value="3"> <span>nothing for the second call</span></label><p class="why" hidden aria-live="polite"><strong></strong> 1.25 for the write and 0.05 for the read on Sonnet 5.6. The value 2.05 belongs to the lifetime of one hour.</p></fieldset>
@@ -822,9 +933,13 @@ May I approve INR 900 myself?</code></pre></figure>
 <fieldset class="q" data-right="2"><legend>8. Why does <code>fit_context</code> copy the order IDs with code?</legend><label><input type="radio" name="q8" value="0"> <span>The API does not allow IDs in a summary</span></label><label><input type="radio" name="q8" value="1"> <span>It makes the summary shorter</span></label><label><input type="radio" name="q8" value="2"> <span>A generated summary can leave out or change an ID</span></label><label><input type="radio" name="q8" value="3"> <span>IDs cannot be cached</span></label><p class="why" hidden aria-live="polite"><strong></strong> Generated text is good for the story. An exact value that must survive needs an exact copy.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>9. In a chat with a working cache, you lower the limit from 5,000 to 3,500 tokens. What happened in our lab?</legend><label><input type="radio" name="q9" value="0"> <span>Fewer tokens and a higher price</span></label><label><input type="radio" name="q9" value="1"> <span>Fewer tokens and half the price</span></label><label><input type="radio" name="q9" value="2"> <span>More tokens and a lower price</span></label><label><input type="radio" name="q9" value="3"> <span>Nothing</span></label><p class="why" hidden aria-live="polite"><strong></strong> The old tokens were read for 5 percent. Five summaries cost five extra calls and five new conversations to write.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>10. An old tool result is very long. What is our rule?</legend><label><input type="radio" name="q10" value="0"> <span>Delete it after five turns</span></label><label><input type="radio" name="q10" value="1"> <span>Shorten it in the history before each request</span></label><label><input type="radio" name="q10" value="2"> <span>Shorten it before you send it for the first time, and never touch it afterwards</span></label><label><input type="radio" name="q10" value="3"> <span>Move it into the system prompt</span></label><p class="why" hidden aria-live="polite"><strong></strong> Later changes break the prefix and can make the API refuse the thinking blocks behind it.</p></fieldset>
-<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
-<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
-<h3>Key rules</h3>
+<fieldset class="q" data-right="2"><legend>11. What should happen if pinned policy exceeds available context?</legend><label><input type="radio" name="q11" value="0"> <span>Drop policy</span></label><label><input type="radio" name="q11" value="1"> <span>Send anyway</span></label><label><input type="radio" name="q11" value="2"> <span>Fail closed and reduce the task</span></label><label><input type="radio" name="q11" value="3"> <span>Drop the newest request silently</span></label><p class="why" hidden aria-live="polite"><strong></strong> Required context cannot be silently discarded.</p></fieldset><fieldset class="q" data-right="2"><legend>12. Which candidate should pass a strict quality gate?</legend><label><input type="radio" name="q12" value="0"> <span>Cheaper but worse</span></label><label><input type="radio" name="q12" value="1"> <span>More cache hits alone</span></label><label><input type="radio" name="q12" value="2"> <span>Same quality and lower cost per success</span></label><label><input type="radio" name="q12" value="3"> <span>Different task cohort</span></label><p class="why" hidden aria-live="polite"><strong></strong> The gate compares paired task outcomes, not hit rate alone.</p></fieldset><p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button>
+</section>
+<h2 class="part-heading" id="part-9">Part 9 — Revision and ResolveDesk project milestone</h2>
+
+<section id="summary" aria-labelledby="summary-h"><h3 class="section-heading" id="summary-h">One-page summary</h3>
+
+<h4>Key rules</h4>
 <ol>
 <li>Every request carries everything. The cost of a chat grows with the square of its turns.</li>
 <li>The size of the prompt is <code>input_tokens</code> plus <code>cache_read_input_tokens</code> plus <code>cache_creation_input_tokens</code>.</li>
@@ -839,7 +954,7 @@ May I approve INR 900 myself?</code></pre></figure>
 <li>What must survive a summary is copied by code.</li>
 <li>Log the share of cached input, and test that a second question reads.</li>
 </ol>
-<h3>Decision table</h3>
+<h4>Decision table</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -905,12 +1020,13 @@ May I approve INR 900 myself?</code></pre></figure>
 <td>Compaction or context editing in the API (beta)</td>
 </tr>
 </tbody>
-</table></div></section></article></div>
+</table></div>
+</section></article></div>
 <section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
 <div><h2 id="lab-h">The I5 lab is on GitHub</h2>
 <p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching/I5_code">Open the I5 lab</a></p>
 <p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%202%20-%20Intermediate/I5-%20Context%20and%20Prompt%20Caching/I5_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 2 - Intermediate/I5- Context and Prompt Caching/I5_code</a></p></div>
-<div><h3>You build it in 7 steps</h3><ol><li>Set up and measure</li><li>Ask for the cache and know its price</li><li>The prompt, the date and the first call</li><li>The tool loop</li><li>A budget for a long chat</li><li>Time, the report, and everything together</li><li>Optional: the real API</li></ol></div>
+<div><h3>You build it in 9 steps</h3><ol><li>Set up and measure</li><li>Ask for the cache and know its price</li><li>The prompt, the date and the first call</li><li>The tool loop</li><li>A budget for a long chat</li><li>Time, the report, and everything together</li><li>Optional: the real API</li><li>Hard context packing with intact conversation groups</li><li>Cache rollout with cost and quality gates</li></ol></div>
 <div><h3>Then you break it</h3><ul><li>The customer in the system prompt</li><li>A summary without the chart</li><li>Keep only the latest messages</li></ul><h3>And solve a challenge</h3><p>The share of cached input drops to zero after a deployment. You have the log, and it contains no prompts, for good reasons: they hold customer data. What could you have logged that shows the cause and no text?</p></div>
 </div></section>
 <nav class="near container" aria-label="Other modules"><a href="i4.html"><span>Previous</span><b>I4. Webhooks and background jobs</b></a><a href="i6.html"><span>Next</span><b>I6. Testing and tracing</b></a></nav>

@@ -21,8 +21,11 @@
 <div class="intro container"><div><h1>E3. Multi-tenancy, audit and data residency</h1><p class="lead">Serve many customers with one system, keep each one&#x27;s data apart, and prove afterwards what happened.</p></div>
 <p class="without">Without it, a toy shop’s customer gets a pharmacy’s order.</p></div>
 <div class="container"><figure class="map" data-map="level-3" data-step="2"><figcaption>E3 in level 3, expert</figcaption></figure></div>
-<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. The login says who is asking</a></li><li><a href="#lesson-2">Lesson 2. Every store needs the tenant</a></li><li><a href="#lesson-3">Lesson 3. The second wall</a></li><li><a href="#lesson-4">Lesson 4. An audit log</a></li><li><a href="#lesson-5">Lesson 5. Where is the data, and how long?</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
-<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a class="part" href="#part-1">Part 1 — Understanding the fundamental problem</a><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li></ol></li><li><a class="part" href="#part-2">Part 2 — Tenant identity and storage isolation</a><ol><li><a href="#lesson-1">Lesson 1. The login says who is asking</a></li><li><a href="#lesson-2">Lesson 2. Every store needs the tenant</a></li><li><a href="#lesson-3">Lesson 3. The second wall</a></li></ol></li><li><a class="part" href="#part-3">Part 3 — Audit and data lifecycle</a><ol><li><a href="#lesson-4">Lesson 4. An audit log</a></li><li><a href="#lesson-5">Lesson 5. Where is the data, and how long?</a></li></ol></li><li><a class="part" href="#part-4">Part 4 — Production engineering: beyond the lab</a><ol><li><a href="#audit-anchor">Externally anchored audit checkpoints</a></li><li><a href="#deletion-ledger">Tenant deletion evidence and restore suppression</a></li></ol></li><li><a class="part" href="#part-5">Part 5 — Implementation: code walkthrough</a><ol><li><a href="#code">Code walkthrough</a></li></ol></li><li><a class="part" href="#part-6">Part 6 — Hands-on lab and deliberate failure testing</a></li><li><a class="part" href="#part-7">Part 7 — Common production mistakes</a><ol><li><a href="#mistakes">Common mistakes</a></li></ol></li><li><a class="part" href="#part-8">Part 8 — Interview preparation and knowledge checks</a><ol><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li></ol></li><li><a class="part" href="#part-9">Part 9 — Revision and ResolveDesk project milestone</a><ol><li><a href="#summary">One-page summary</a></li></ol></li><li><a class="part" href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><h2 class="part-heading" id="part-1">Part 1 — Understanding the fundamental problem</h2>
+
+<section id="overview" aria-labelledby="overview-h"><h3 class="section-heading" id="overview-h">Overview</h3>
+
 <p>Until now, ResolveDesk has worked for one shop. A second one existed only as a setting. In this module, both shops use the same running app at the same time. They have customers, orders and tickets with the same IDs, and neither may ever see the data of the other. You also build a log that proves later what happened to a refund, and you find out where the data of a shop may go.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <tbody>
@@ -54,8 +57,10 @@
 <li><strong>Data residency:</strong> the rule in which country or region data is stored or processed.</li>
 <li><strong>Retention:</strong> how long somebody keeps the data.</li>
 <li><strong>Zero data retention (ZDR):</strong> the provider does not store prompts and answers after the response.</li>
-</ul></section>
-<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+</ul>
+</section>
+<section id="problem" aria-labelledby="problem-h"><h3 class="section-heading" id="problem-h">The problem</h3>
+
 <p>This is an invented incident. You will reproduce its parts in the lab.</p>
 <p>A company runs one support system for 40 shops. To save money, it keeps answers for some minutes. The key of a saved answer is the question.</p>
 <p>On Monday, a customer of a toy shop asks: "How much was ord_0001?" They get the amount and the status of an order from a pharmacy. The two shops number their orders in the same way. The team clears the cache and closes the case.</p>
@@ -97,12 +102,16 @@
 <td>5</td>
 </tr>
 </tbody>
-</table></div></section>
-<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. The login says who is asking</h2>
-<h3>The idea</h3>
+</table></div>
+</section>
+<h2 class="part-heading" id="part-2">Part 2 — Tenant identity and storage isolation</h2>
+
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h3 class="section-heading" id="lesson-1-h">Lesson 1. The login says who is asking</h3>
+
+<h4>The idea</h4>
 <p>Every piece of data belongs to one tenant. For each request, there is one question to answer first: for whom are we working now? The answer must come from something that the caller cannot invent.</p>
 <p><strong>Think of the luggage desk of a hotel.</strong> You show your numbered ticket and get the suitcase with that number. If you only say "I am from room 12", you get nothing, even if you say it politely.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>ResolveDesk has two entrances, and each has its own proof:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -134,27 +143,29 @@
 </ol>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">A request arrives</div><p></p></li><li class="ask"><div class="box">Does the key or signature fit a shop?</div><ul><li><b>no</b><span class="box"><span class="k-warn">401</span>. There is no standard shop</span></li></ul><p>yes</p></li><li class="do"><div class="box">Write the shop down once, in an object</div><p></p></li><li class="ask"><div class="box">Does the thing belong to this shop?</div><ul><li><b>no</b><span class="box"><span class="k-warn">404</span>, as if it had never existed</span></li></ul><p>yes</p></li><li class="do"><div class="box">Answer</div></li></ol></figure>
 <p>Point 5 deserves a reason. The answer <code class="k-warn">403 Forbidden</code> would say: "This job exists, but it is not yours." The caller has then learned something about another shop.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>second_shop sends a request with its own key and claims to be demo_shop in three places:</p>
-<figure class="code"><figcaption><span>The request</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>POST /v1/ask
+<figure class="code"><figcaption><span>The request</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code class="k-verb">POST /v1/ask
 Authorization: Bearer key-of-second-shop
 X-Tenant: demo_shop
 
 {"customer_id": "cust_001", "question": "What did ord_0001 cost?", "tenant": "demo_shop"}</code></pre></figure>
 <figure class="code"><figcaption><span>The answer</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Order ord_0001 is delivered and cost INR 7010.</code></pre></figure>
 <p>INR 7,010 is the amount of second_shop. At demo_shop, the order with this ID cost INR 510. The header and the field changed nothing, because no line of our code reads them.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>Users with a login page.</strong> Many systems have people instead of API keys. The tenant then stands in the token that the login service has signed, often as an organization ID. The rule is the same: check the signature first, then believe the field.</p>
 <p><strong>The model never chooses.</strong> A tool with the parameter <code>tenant</code> would let a ticket pick the shop. In E2, the customer ID was fixed before the model started. The shop is fixed even earlier.</p>
 <p><strong>Tell Anthropic apart what you tell apart.</strong> If many end customers work through your API account, a restriction for one of them can hit all. Anthropic offers <a href="https://platform.claude.com/docs/en/manage-claude/user-profiles/how-user-profiles-work">user profiles</a> for this: one profile for each end customer. You can also use <a href="https://platform.claude.com/docs/en/manage-claude/workspaces">one workspace for each customer</a>, with its own keys and limits. An organization can have 1,000 workspaces by default. ResolveDesk uses neither yet.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>The body also contains the name of the shop. Would you refuse the request if it differs from the key?</summary><div><p>You can. It shows a mistake in the program of the caller early. But the check is a service for the caller, not a protection. The data comes from the shop of the key in both cases.</p></div></details>
-<details><summary>Why does our app refuse to start if two shops have the same key?</summary><div><p>The key would no longer say which shop is calling, and the first match would win. This would be a leak from the first request on. A program that does not start is noticed at once, and nobody has lost data.</p></div></details></section>
-<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. Every store needs the tenant</h2>
-<h3>The idea</h3>
+<details><summary>Why does our app refuse to start if two shops have the same key?</summary><div><p>The key would no longer say which shop is calling, and the first match would win. This would be a leak from the first request on. A program that does not start is noticed at once, and nobody has lost data.</p></div></details>
+</section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h3 class="section-heading" id="lesson-2-h">Lesson 2. Every store needs the tenant</h3>
+
+<h4>The idea</h4>
 <p>The login is checked, and the database query has the right condition. Data can still mix, because a system stores things in many more places. Each one has a key: a file name, an ID, a cache key. If the tenant is missing there, two tenants share the entry.</p>
 <p><strong>Think of pigeonholes for post in a house with two families called Rao.</strong> One hole with the label "Rao" is wrong, even if the postman is very careful. The label needs the floor.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>Go through your system and write down every place that remembers something:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -210,25 +221,27 @@ X-Tenant: demo_shop
 <p>The last row is common in other AI systems. A vector index stores texts as lists of numbers and finds similar ones. Give each tenant its own area, often called a namespace. A filter after the search is worse: the ten best hits may all belong to others, and your tenant gets nothing. And one forgotten filter is a leak.</p>
 <p><strong>What may be shared?</strong> Things without data of a tenant. Our circuit breakers from E1 are shared on purpose. If Claude Sonnet is down, it is down for all shops, and the second one should not have to find out alone.</p>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">A place that remembers something</div><p></p></li><li class="ask"><div class="box">Does it hold data of a tenant?</div><ul><li><b>no, like a circuit breaker</b><span class="box">All shops may share it</span></li></ul><p>yes</p></li><li class="ask"><div class="box">Does the key, row or file name the shop?</div><ul><li><b>no</b><span class="box">Add the shop</span><i>go to “Does the key, row or file name the shop?”</i></li></ul><p>yes</p></li><li class="do"><div class="box">The shops are separate</div></li></ol></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>Both shops ask the same question within 30 seconds:</p>
 <figure class="code"><figcaption><span>Key: the question</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>demo_shop    "How expensive was ord_0001?"   nothing saved   INR 510
 second_shop  "How expensive was ord_0001?"   found           INR 510    a leak</code></pre></figure>
 <figure class="code"><figcaption><span>Key: shop, customer, model, question</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>demo_shop    "How expensive was ord_0001?"   nothing saved   INR 510
 second_shop  "How expensive was ord_0001?"   nothing saved   INR 7010</code></pre></figure>
 <p>The customer belongs in the key, too. <code>cust_002</code> of the same shop must not read what <code>cust_001</code> has asked. The <a href="https://cheatsheetseries.owasp.org/cheatsheets/Multi_Tenant_Security_Cheat_Sheet.html">OWASP guide on multi-tenant security</a> also asks you to check the rights before you read a saved value. In our app, the key of the shop is checked before the function starts.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>The prompt cache is something else.</strong> It keeps the processed beginning of a prompt, not an answer. According to <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-storage-and-sharing">the documentation</a>, organizations never share it. On the Claude API, each workspace also has its own. Our shops use one workspace, and both send the same system prompt. The second shop pays less for it, and no data moves.</p>
 <p><strong>The noisy neighbour.</strong> Data can be separate, and one shop can still make the others wait. The limit of dollars for each shop comes from E1. The worker takes one job of each shop in turn, so 10,000 tickets of one shop do not block the others. The challenge adds a limit for the places at the door.</p>
 <p><strong>Leaving.</strong> One day, a tenant ends the contract and wants its data deleted. With one file for each shop, you delete a file. In a shared table, you need the tenant in every row, and you have to remember the backups.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Why do we not save an answer if a lookup of the order has failed?</summary><div><p>Claude then writes something like "I could not check your order". This is true for a moment. Saved for 30 seconds, it would also go to customers who ask when the Orders API works again.</p></div></details>
-<details><summary>A colleague wants to share the saved answers of all shops for general questions such as &quot;How do I reset my password?&quot;. Is that possible?</summary><div><p>Yes, if the answer really does not depend on the shop, the customer or their data. That is hard to know when a model writes the answer with tools. A safe way is a separate list of texts that a person has written for all shops. Keep it apart from the answers for one customer.</p></div></details></section>
-<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. The second wall</h2>
-<h3>The idea</h3>
+<details><summary>A colleague wants to share the saved answers of all shops for general questions such as &quot;How do I reset my password?&quot;. Is that possible?</summary><div><p>Yes, if the answer really does not depend on the shop, the customer or their data. That is hard to know when a model writes the answer with tools. A safe way is a separate list of texts that a person has written for all shops. Keep it apart from the answers for one customer.</p></div></details>
+</section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h3 class="section-heading" id="lesson-3-h">Lesson 3. The second wall</h3>
+
+<h4>The idea</h4>
 <p>Lesson 1 and 2 depend on careful code. A project has hundreds of queries, and one day somebody forgets a condition. Nothing crashes, and no test turns red. So you want a place that no query can walk around. The database is that place.</p>
 <p><strong>Think of a bank vault with two doors.</strong> The guard at the first door checks your pass. The second door opens only the room that belongs to it. If the guard has a bad day, the wrong person stands in the wrong corridor and still cannot open the box.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>There are two common ways to build the wall:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -278,7 +291,7 @@ second_shop  "How expensive was ord_0001?"   nothing saved   INR 7010</code></pr
 <span class="k">CREATE</span><span class="w"> </span><span class="n">POLICY</span><span class="w"> </span><span class="n">one_shop</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">orders</span>
 <span class="w">  </span><span class="k">USING</span><span class="w"> </span><span class="p">(</span><span class="n">tenant</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">current_setting</span><span class="p">(</span><span class="s1">'app.tenant'</span><span class="p">,</span><span class="w"> </span><span class="k">true</span><span class="p">));</span></code></pre></figure>
 <p>For each request, the program opens a transaction and names the shop: <code>SELECT set_config('app.tenant', 'second_shop', true)</code>. The last <code>true</code> limits it to this transaction.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>Here is a query that forgets the shop, <code>SELECT * FROM orders WHERE id = 'ord_0001'</code>. Try the four settings together:</p>
 <style>
 #walls-lab .controls { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
@@ -318,7 +331,7 @@ A query that forgets the shop
 Writing for another shop: 0 rows are found, and a new row is refused
 UPDATE 0
 ERROR:  new row violates row-level security policy for table "orders"</code></pre></figure>
-<h3>In production</h3>
+<h4>In production</h4>
 <p>The <a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html">documentation</a> names the traps:</p>
 <ul>
 <li><strong>Superusers and roles with <code>BYPASSRLS</code> always pass.</strong> Many projects start with the superuser <code>postgres</code>. Then the wall exists and stops nobody. Give the program its own role.</li>
@@ -327,14 +340,18 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 </ul>
 <p><strong>Connection pools.</strong> A program keeps some open connections and uses them for one request after the other. If the shop is set for the whole connection, the next request inherits it. That is why we set it for one transaction.</p>
 <p><strong>Test the wall alone.</strong> Run one test that leaves the condition out on purpose. Otherwise you see only that the first wall works.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Why does the primary key of the table contain the tenant?</summary><div><p>Both shops have an <code>ord_0001</code>. With the ID alone, the second shop could not save its order. The error message would also tell it that this ID exists somewhere else.</p></div></details>
-<details><summary>All queries run through one library that adds the tenant. Do you still need row-level security?</summary><div><p>The library is a good first wall, and it prevents most mistakes. But people also write reports, repair data by hand and start a second service. These ways do not use the library. How much you need the second wall depends on what a leak would cost.</p></div></details></section>
-<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. An audit log</h2>
-<h3>The idea</h3>
+<details><summary>All queries run through one library that adds the tenant. Do you still need row-level security?</summary><div><p>The library is a good first wall, and it prevents most mistakes. But people also write reports, repair data by hand and start a second service. These ways do not use the library. How much you need the second wall depends on what a leak would cost.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-3">Part 3 — Audit and data lifecycle</h2>
+
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h3 class="section-heading" id="lesson-4-h">Lesson 4. An audit log</h3>
+
+<h4>The idea</h4>
 <p>The table <code>refunds</code> shows the state now. When a refund goes from <code>pending</code> to <code>approved</code> to <code>paid</code>, each step overwrites the one before. Months later, somebody asks: "Why was this paid?" For that, you need a second record that keeps every step and loses none.</p>
 <p><strong>Think of a paper cash book.</strong> Each line is written with a pen. A mistake is not erased. You write a new line that corrects it, and both stay visible.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>Five questions belong in the log of an AI agent:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -374,7 +391,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 <li>Save IDs and numbers. Leave out the words of the customer and of the model.</li>
 </ol>
 <figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 2"><div class="who" style="grid-column: 1 / span 2">Our code</div><div class="life" style="grid-area: 2 / 2 / 10" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Database</div><div class="life" style="grid-area: 2 / 4 / 10" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Our code to Database: </span><span>begin a transaction</span></li><li class="on" style="grid-row: 3; grid-column: 2 / 4"><span class="for-readers">Our code to Database: </span><span>change the refund</span></li><li class="on" style="grid-row: 4; grid-column: 2 / 4"><span class="for-readers">Our code to Database: </span><span>add an entry: IDs, amounts, hash of the entry before</span></li><li class="on" style="grid-row: 5; grid-column: 2 / 4"><span class="for-readers">Our code to Database: </span><span>commit both</span></li><li class="back answer" style="grid-row: 6; grid-column: 2 / 4"><span class="for-readers">Database to Our code: </span><span>saved</span></li><li class="on" style="grid-row: 7; grid-column: 2 / 4"><span class="for-readers">Our code to Database: </span><span>later, UPDATE or <span class="k-verb">DELETE</span> an entry</span></li><li class="back answer" style="grid-row: 8; grid-column: 2 / 4"><span class="for-readers">Database to Our code: </span><span>error from the trigger</span></li></ol></div></div></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>This is the whole story of one refund, from the audit log alone:</p>
 <figure class="code"><figcaption><span>python audit.py apr_f9da208eb954</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>2026-12-29T16:24:38  customer:cust_001  ticket.accepted  event_id=evt_ticket_911
 2026-12-29T16:24:38  agent              refund.proposed  amount_inr=2500 model=claude-sonnet-5-6 order=ord_0241 prompt=refunds@e243d251f51e refund=apr_f9da208eb954
@@ -382,18 +399,20 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 2026-12-29T16:24:41  person:meera       refund.approved  refund=apr_f9da208eb954
 2026-12-29T16:24:41  system             refund.paid      paid_as=ref_6b50bc664989 refund=apr_f9da208eb954</code></pre></figure>
 <p>You can read it to a customer on the phone. No other table was needed.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>What the chain can and cannot do.</strong> If someone changes entry 3, its hash no longer fits. If someone deletes entry 3, entry 4 no longer fits. Two cases stay invisible: the newest entries are deleted, or someone computes the whole chain again. So copy the last hash regularly to a place where the same person cannot write. The <a href="https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html">OWASP guide on logging</a> asks for both: a way to detect tampering, and a copy on read-only media as soon as possible.</p>
 <p><strong>Delete and keep at the same time.</strong> A person can ask you to delete their data, and a law can ask you to keep records of payments. The <a href="https://gdpr-info.eu/art-17-gdpr/">GDPR has exceptions</a> for legal obligations. This is a question for your legal team. The technical part is yours: keep texts and evidence apart. We delete results of jobs after 30 days and keep the audit log. <code>cust_001</code> is still personal data, because we can find the person behind it.</p>
 <p><strong>An audit log is no debug log.</strong> Traces may be sampled, and log files are deleted after some weeks. If the audit entry cannot be written, the refund must not happen either.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Why do we write the entry in the same transaction and not in a separate service?</summary><div><p>Between two systems, a crash can always happen. Then money has moved without an entry, or there is an entry without a payment. In one transaction, both are saved or neither is. You can copy the finished entries to another system afterwards.</p></div></details>
-<details><summary>A colleague has approved the wrong refund. Can they correct the entry?</summary><div><p>No. The approval did happen. They can add a new entry that explains the mistake. The story then shows both, and that is the truth.</p></div></details></section>
-<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. Where is the data, and how long?</h2>
-<h3>The idea</h3>
+<details><summary>A colleague has approved the wrong refund. Can they correct the entry?</summary><div><p>No. The approval did happen. They can add a new entry that explains the mistake. The story then shows both, and that is the truth.</p></div></details>
+</section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h3 class="section-heading" id="lesson-5-h">Lesson 5. Where is the data, and how long?</h3>
+
+<h4>The idea</h4>
 <p>"Our data must stay in the country" sounds like one requirement. It is at least three questions: where is the data <strong>processed</strong>, where is it <strong>stored</strong>, and <strong>how long</strong>? The answer can differ for each part of your system, and the strictest customer often has another contract than the first one. So these rules belong to the tenant, next to its name.</p>
 <p><strong>Think of a letter to a translator abroad.</strong> The letter crosses a border even if the translator burns it in the evening. "Not kept" and "not sent abroad" are two different promises.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>First draw where the data goes. This is ResolveDesk:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -457,24 +476,121 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 </ul>
 <p>So a customer who demands processing in India or in the EU cannot use these settings. The cloud platforms that offer Claude have regions of their own, with their own rules. Or you use a model on your own machine.</p>
 <figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 4"><div class="who" style="grid-column: 1 / span 2">Customer</div><div class="life" style="grid-area: 2 / 2 / 10" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">App and worker</div><div class="life" style="grid-area: 2 / 4 / 10" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Our disk</div><div class="life" style="grid-area: 2 / 6 / 10" aria-hidden="true"></div><div class="who" style="grid-column: 7 / span 2">Claude API</div><div class="life" style="grid-area: 2 / 8 / 10" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Customer to App and worker: </span><span>ticket</span></li><li class="on" style="grid-row: 3; grid-column: 4 / 6"><span class="for-readers">App and worker to Our disk: </span><span>jobs.db: ticket and result, 30 days</span></li><li class="on" style="grid-row: 4; grid-column: 4 / 8"><span class="for-readers">App and worker to Claude API: </span><span>ticket without emails, phones and cards</span></li><li class="back answer" style="grid-row: 5; grid-column: 4 / 8"><span class="for-readers">Claude API to App and worker: </span><span>answer</span></li><li class="on" style="grid-row: 6; grid-column: 4 / 6"><span class="for-readers">App and worker to Our disk: </span><span>audit log: IDs and amounts</span></li><li class="on" style="grid-row: 7; grid-column: 4 / 6"><span class="for-readers">App and worker to Our disk: </span><span>traces: IDs and times, no texts</span></li><li class="own" style="grid-row: 8; grid-column: 5 / 7"><span class="for-readers">Our disk: </span><span>backups. How long do they stay?</span></li></ol></div></div></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>second_shop has a strict contract:</p>
 <figure class="code"><figcaption><span>tenants.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">Tenant</span><span class="p">(</span><span class="s2">"second_shop"</span><span class="p">,</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"claude"</span><span class="p">,</span> <span class="s2">"ollama"</span><span class="p">}),</span> <span class="mf">5.00</span><span class="p">,</span> <span class="n">geo</span><span class="o">=</span><span class="s2">"us"</span><span class="p">,</span> <span class="n">zero_retention</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></code></pre></figure>
 <p>Sonnet is down. In E1, the gateway asked Opus next. For this shop, it no longer may:</p>
 <figure class="code"><figcaption><span>The log of the gateway</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>gateway found no model tenant=second_shop because=['claude-sonnet-5-6: 529', 'claude-opus-5-6: keeps data for 30 days', 'ollama/gemma4:e2b: no tools']</code></pre></figure>
 <p>A question about an order needs tools, and our local model has none. The customer reads "The assistant is busy". For a triage, the local model would answer. demo_shop has no such rule and gets its answer from Opus.</p>
 <p>This is the price of the contract, and the sales team should know it before they sign.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>Ask early.</strong> A retention rule can remove your best model. A residency rule can remove the provider. Both are cheap to learn in the first meeting and expensive after six months.</p>
 <p><strong>Check features, too.</strong> The <a href="https://platform.claude.com/docs/en/manage-claude/api-and-data-retention">retention page</a> lists each feature. Prompt caching works with zero retention. Code execution does not.</p>
 <p><strong>Set the workspace as a second wall.</strong> A workspace can have a list of allowed values for <code>inference_geo</code>. A request that forgets the parameter then cannot run elsewhere. And our gateway compares <code>usage.inference_geo</code> with the contract after each answer, and writes an error if they differ.</p>
 <p><strong>Do not say "compliant".</strong> You can say: "Prompts are processed in the US and not kept by the provider. Tickets are on our server for 30 days." Whether that fulfils a law is decided by the legal team.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>A shop demands that nothing is stored outside its country. You set inference_geo to &quot;us&quot; for a shop in the US. Are you done?</summary><div><p>No. You have settled one step, the processing by Claude. Backups, traces, the service for error messages and the laptop of a colleague with a copy of the database are still open. The table of the data flow is the list that you have to go through.</p></div></details>
-<details><summary>Why is the rule in the gateway and not in each function that calls Claude?</summary><div><p>Triage, support, receipts and the reply all call Claude, and a fallback can change the model in the middle. The gateway is the only place that knows the final model for each request. One check there covers all callers, also those that somebody writes next year.</p></div></details></section>
-<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<details><summary>Why is the rule in the gateway and not in each function that calls Claude?</summary><div><p>Triage, support, receipts and the reply all call Claude, and a fallback can change the model in the middle. The gateway is the only place that knows the final model for each request. One check there covers all callers, also those that somebody writes next year.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-4">Part 4 — Production engineering: beyond the lab</h2>
+
+<section id="audit-anchor" aria-labelledby="audit-anchor-h"><h3 class="section-heading" id="audit-anchor-h">Externally anchored audit checkpoints</h3>
+<p>A hash chain detects modifications in the retained prefix. It cannot by itself distinguish a genuine shorter log from one whose valid tail was removed. Persist an independent checkpoint with the tenant, sequence number and head hash in a separate trust domain. The verifier must expect at least the checkpointed length and verify the chain at exactly that sequence.</p>
+<p>Suppose entries 1 through 3 have been anchored. Deleting entry 3 leaves a valid two-entry chain, but verification against the independently stored checkpoint fails. New entries 4 and 5 can be appended without invalidating the earlier anchor.</p>
+<p>This example demonstrates a trusted in-memory checkpoint and canonical JSON hashing. In a real audit design the anchor must be independently protected, authenticated, durably replicated, scoped to the tenant and tied to an expected checkpoint schedule. Keep separation of duties, record writer identity, monitor missing anchors and follow applicable retention requirements. An unanchored tail is not fully protected against truncation; decrease that exposure by checkpoint frequency or independently recorded sequence receipts.</p><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Append canonical audit records</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Publish tenant + sequence + head to independent store</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Verify chain and checkpoint prefix</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Quarantine if prefix truncated or altered</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>import hashlib
+import json
+
+GENESIS = &quot;0&quot; * 64
+
+def digest(tenant, n, event, prev):
+    data = json.dumps([tenant,n,event,prev],separators=(&quot;,&quot;,&quot;:&quot;),sort_keys=True)
+    return hashlib.sha256(data.encode()).hexdigest()
+
+def chain(tenant, events):
+    rows, prev = [], GENESIS
+    for n,event in enumerate(events,1):
+        head = digest(tenant,n,event,prev)
+        rows.append((n,event,head))
+        prev = head
+    return rows
+
+def verify(tenant, rows, anchor):
+    a_tenant, sequence, head = anchor
+    if a_tenant != tenant or sequence &lt; 1 or len(rows) &lt; sequence:
+        return False
+    prev = GENESIS
+    for i,(n,event,h) in enumerate(rows,1):
+        if n != i or h != digest(tenant,n,event,prev):
+            return False
+        if i == sequence and h != head:
+            return False
+        prev = h
+    return True
+
+if __name__ == &quot;__main__&quot;:
+    rows = chain(&quot;A&quot;,[&quot;proposed&quot;,&quot;approved&quot;,&quot;paid&quot;])
+    anchor = (&quot;A&quot;,3,rows[-1][2])
+    print(verify(&quot;A&quot;,rows,anchor))
+    print(verify(&quot;A&quot;,rows[:-1],anchor))
+    print(verify(&quot;B&quot;,rows,anchor))</code></pre></figure><h4>Expected output</h4><pre><code>True
+False
+False</code></pre><h4>Check your understanding</h4><p>Does a valid hash chain prove no recent records were removed?</p><details><summary>Show answer</summary><p>No. The trusted independent checkpoint provides an external lower bound on the audited sequence; unanchored newer records remain at risk.</p></details></section>
+<section id="deletion-ledger" aria-labelledby="deletion-ledger-h"><h3 class="section-heading" id="deletion-ledger-h">Tenant deletion evidence and restore suppression</h3>
+<p>Offboarding is a distributed lifecycle operation, not one SQL delete. Enumerate each storage surface: primary rows, cache, vector index, object store, logs, exports and backups. Track each required outcome independently. A verified deletion receipt and an authorized retention exception are different outcomes. Never claim full deletion when a snapshot is still retained.</p>
+<p>A restore from an older backup may resurrect deleted rows. Keep a protected deletion tombstone or equivalent restoration filter outside the restored snapshot; suppress affected tenant data before it becomes accessible. The demo uses synthetic sink statuses and a set of deleted tenant IDs. It does not delete real customer data, and does not specify legal retention periods.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Sink outcome</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Verified removal</td>
+<td>Complete for this sink</td>
+</tr>
+<tr>
+<td>Pending, unknown, failed</td>
+<td>Open</td>
+</tr>
+<tr>
+<td>Authorized retention hold</td>
+<td>Retained; report separately</td>
+</tr>
+<tr>
+<td>All verified removed</td>
+<td>Deletion verified</td>
+</tr>
+</tbody>
+</table></div>
+<p>Real systems need a reviewed inventory, auditable receipts, appropriate retention/hold governance, scoped deletion requests, backup expiry and restoration tests. Do not remove legitimately retained audit evidence; record minimal permitted metadata and apply access restrictions.</p><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Register tenant and all data sinks</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Track independent deletion outcomes</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Keep restore suppression marker</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Report verified deletion, retained or open</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>def deletion_status(required, receipts):
+    states = {&quot;removed&quot;,&quot;retained&quot;,&quot;pending&quot;,&quot;failed&quot;}
+    if any(value not in states for value in receipts.values()):
+        raise ValueError(&quot;unknown status&quot;)
+    status = {sink:receipts.get(sink,&quot;pending&quot;) for sink in required}
+    if any(v in {&quot;pending&quot;,&quot;failed&quot;} for v in status.values()):
+        overall = &quot;open&quot;
+    elif any(v == &quot;retained&quot; for v in status.values()):
+        overall = &quot;retained&quot;
+    else:
+        overall = &quot;verified&quot;
+    return overall,status
+
+def restore(rows, deleted_tenants):
+    return [row for row in rows if row[&quot;tenant&quot;] not in deleted_tenants]
+
+if __name__ == &quot;__main__&quot;:
+    sinks = [&quot;rows&quot;,&quot;cache&quot;,&quot;backup&quot;]
+    print(deletion_status(sinks,{&quot;rows&quot;:&quot;removed&quot;,&quot;cache&quot;:&quot;removed&quot;,&quot;backup&quot;:&quot;retained&quot;})[0])
+    print(restore([{&quot;tenant&quot;:&quot;A&quot;,&quot;id&quot;:1},{&quot;tenant&quot;:&quot;B&quot;,&quot;id&quot;:2}],{&quot;A&quot;}))</code></pre></figure><h4>Expected output</h4><pre><code>retained
+[{&#x27;tenant&#x27;: &#x27;B&#x27;, &#x27;id&#x27;: 2}]</code></pre><h4>Check your understanding</h4><p>Why is a backup restore part of tenant deletion testing?</p><details><summary>Show answer</summary><p>An older snapshot may contain data already deleted from live stores; a deletion marker or equivalent filter must survive restoration.</p></details></section>
+<h2 class="part-heading" id="part-5">Part 5 — Implementation: code walkthrough</h2>
+
+<section id="code" aria-labelledby="code-h"><h3 class="section-heading" id="code-h">Code walkthrough</h3>
+
 <p><code>tenants.py</code> knows the shops. <code>app.py</code> and <code>worker.py</code> find out which one they work for. <code>audit.py</code> keeps the evidence, and <code>leaks.py</code> tries to break the walls.</p>
-<h3>The shops and their contracts</h3>
+<h4>The shops and their contracts</h4>
 <figure class="code"><figcaption><span>solution/tenants.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">FIRST</span> <span class="o">=</span> <span class="s2">"demo_shop"</span>  <span class="c1"># was here before all others, so its settings and files have no name in front</span>
 
 <span class="c1"># For these models, Anthropic keeps prompts and answers for 30 days. Checked on 29 December 2026</span>
@@ -505,7 +621,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 <span class="p">)}</span></code></pre></figure>
 <p><code>refuses</code> returns the reason, not only <code>False</code>. It appears in the log when no model is left, and it saves you an hour of searching.</p>
 <p><code>own_systems</code> is there because our logins for Salesforce, Jira, SAP and the bank belong to demo_shop. <code>cust_001</code> of second_shop is another person. With the same tools, the agent would read the cases of a stranger.</p>
-<h3>Settings and files for each shop</h3>
+<h4>Settings and files for each shop</h4>
 <figure class="code"><figcaption><span>solution/tenants.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">setting</span><span class="p">(</span><span class="n">tenant</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">default</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""second_shop reads SECOND_SHOP_ORDERS_CLIENT_ID. If it is missing, we stop. We never take the one of another shop."""</span>
     <span class="n">full</span> <span class="o">=</span> <span class="n">name</span> <span class="k">if</span> <span class="n">tenant</span> <span class="o">==</span> <span class="n">FIRST</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tenant</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
@@ -530,7 +646,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
     <span class="k">return</span> <span class="n">base</span> <span class="k">if</span> <span class="n">tenant</span> <span class="o">==</span> <span class="n">FIRST</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">stem</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">TENANTS</span><span class="p">[</span><span class="n">tenant</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="si">}{</span><span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="si">}</span><span class="s2">"</span><span class="p">))</span></code></pre></figure>
 <p><strong>What breaks if you change it:</strong> if <code>setting</code> used the value without the prefix when the right one is missing, second_shop would log in to the Orders API as demo_shop. Nothing would crash, and every answer would be a leak. A missing setting has to stop the program.</p>
 <p>The file name comes from the table <code>TENANTS</code>, not from the text that somebody sends. A name such as <code>../demo_shop</code> raises a <code>KeyError</code>.</p>
-<h3>Which shop is it?</h3>
+<h4>Which shop is it?</h4>
 <figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">keys_in</span><span class="p">(</span><span class="n">setting</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">bytes</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""One key, or "new,old" while the callers change over. An empty part is no key."""</span>
     <span class="k">return</span> <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">setting</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">b</span><span class="s2">","</span><span class="p">)</span> <span class="k">if</span> <span class="n">key</span><span class="p">]</span>
@@ -554,7 +670,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 <span class="n">Shop</span> <span class="o">=</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Tenant</span><span class="p">,</span> <span class="n">Depends</span><span class="p">(</span><span class="n">shop_of_key</span><span class="p">)]</span></code></pre></figure>
 <p><code>keys_in</code> is the challenge of E2: each shop can have two keys during a change. The function now returns a <code>Tenant</code>. Each route names it as a parameter, <code>shop: Shop</code>, and FastAPI fills it in.</p>
 <p><strong>What breaks if you change it:</strong> if the function returned the first shop as a default, every wrong key would open demo_shop.</p>
-<h3>Saved answers</h3>
+<h4>Saved answers</h4>
 <figure class="code"><figcaption><span>solution/app.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@app</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/v1/ask"</span><span class="p">)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">answer_question</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">QuestionIn</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">shop</span><span class="p">:</span> <span class="n">Shop</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AnswerOut</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Claude may look up orders of this customer of this shop, and nothing else."""</span>
@@ -585,7 +701,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
             <span class="k">del</span> <span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">[</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">known</span><span class="p">))]</span>  <span class="c1"># the oldest one</span></code></pre></figure>
 <p>The cache lives in the memory of one process and ends with it. <code>MODEL</code> is in the key, because after a change of the model you want new answers.</p>
 <p><strong>What breaks if you change it:</strong> try it in <a href="#lab">failure 1</a>.</p>
-<h3>A connection that knows its shop</h3>
+<h4>A connection that knows its shop</h4>
 <figure class="code"><figcaption><span>solution/jobs.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">ShopDB</span><span class="p">(</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""A connection that knows whose data it holds. Keys and audit entries take the shop from here."""</span>
     <span class="n">tenant</span><span class="p">:</span> <span class="nb">str</span>
@@ -606,7 +722,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
     <span class="k">finally</span><span class="p">:</span>
         <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></code></pre></figure>
 <p>Functions deep inside the code get <code>db</code>. They can ask it for its shop, and nobody has to pass the name through ten functions. A connection to one shop cannot see the file of another, so a query without a condition stays harmless.</p>
-<h3>One gateway for each shop</h3>
+<h4>One gateway for each shop</h4>
 <figure class="code"><figcaption><span>solution/gateway.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">for_tenant</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">tenant</span><span class="p">:</span> <span class="n">Tenant</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"Gateway"</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The same doors for another shop. They share the client and the breakers: if a model is down, it is down for all."""</span>
     <span class="n">mine</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span>
@@ -632,7 +748,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
         <span class="k">raise</span>
     <span class="bp">self</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">answer</span><span class="p">,</span> <span class="n">row</span></code></pre></figure>
-<h3>Write into the audit log</h3>
+<h4>Write into the audit log</h4>
 <figure class="code"><figcaption><span>solution/audit.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">chained</span><span class="p">(</span><span class="n">before</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="n">entry</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
     <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">before</span><span class="p">,</span> <span class="o">*</span><span class="n">entry</span><span class="p">])</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
 
@@ -659,7 +775,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
             <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">jobs</span><span class="o">.</span><span class="n">INSERT</span><span class="p">,</span> <span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="s2">"refund"</span><span class="p">,</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">),</span> <span class="n">now</span><span class="p">,</span> <span class="n">now</span><span class="p">,</span> <span class="n">traceparent</span><span class="p">()))</span>
     <span class="k">return</span> <span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">rows</span> <span class="k">else</span> <span class="kc">None</span></code></pre></figure>
 <p><strong>What breaks if you change it:</strong> without <code>if rows</code>, a second click would write a second approval that never happened.</p>
-<h3>Read and check it</h3>
+<h4>Read and check it</h4>
 <figure class="code"><figcaption><span>solution/audit.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">story</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Connection</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">sqlite3</span><span class="o">.</span><span class="n">Row</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""name: a ticket, or a refund of the ticket."""</span>
     <span class="k">return</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"""SELECT * FROM audit WHERE ticket_id = :name OR ticket_id IN (</span>
@@ -676,7 +792,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
         <span class="n">before</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">"hash"</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">number</span><span class="p">,</span> <span class="n">before</span><span class="p">,</span> <span class="kc">None</span></code></pre></figure>
 <p><code>story</code> accepts the ID of a refund and finds its ticket first. That is how the entry <code>ticket.accepted</code> appears, which knows nothing about a refund.</p>
-<h3>The worker</h3>
+<h4>The worker</h4>
 <figure class="code"><figcaption><span>solution/worker.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">kit_for</span><span class="p">(</span><span class="n">shop</span><span class="p">:</span> <span class="n">Tenant</span><span class="p">,</span> <span class="o">**</span><span class="n">parts</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tools</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""parts: claude, orders, http and db of this shop, and our own systems."""</span>
     <span class="n">readers</span><span class="p">,</span> <span class="n">bank</span> <span class="o">=</span> <span class="n">parts</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"readers"</span><span class="p">),</span> <span class="n">parts</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"bank"</span><span class="p">)</span>
@@ -716,7 +832,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
         <span class="k">async</span> <span class="k">with</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">TaskGroup</span><span class="p">()</span> <span class="k">as</span> <span class="n">group</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">AT_WORK</span><span class="p">):</span>
                 <span class="n">group</span><span class="o">.</span><span class="n">create_task</span><span class="p">(</span><span class="n">keep_working</span><span class="p">(</span><span class="n">kits</span><span class="p">))</span></code></pre></figure>
-<h3>Ten doors</h3>
+<h4>Ten doors</h4>
 <figure class="code"><figcaption><span>solution/leaks.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">doors</span><span class="p">(</span><span class="n">web</span><span class="p">:</span> <span class="n">TestClient</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""Gives the name of each door, and whether it has kept the shops apart."""</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">approvals</span>
@@ -757,7 +873,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
     <span class="k">with</span> <span class="n">spend</span><span class="o">.</span><span class="n">connect</span><span class="p">()</span> <span class="k">as</span> <span class="n">db</span><span class="p">:</span>
         <span class="k">yield</span> <span class="s2">"the bill"</span><span class="p">,</span> <span class="p">{</span><span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">spend</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">spend</span><span class="o">.</span><span class="n">today</span><span class="p">())}</span> <span class="o">==</span> <span class="p">{</span><span class="n">MINE</span><span class="p">,</span> <span class="n">OTHER</span><span class="p">}</span></code></pre></figure>
 <p>Each door is a real request to the real app. Both shops have the same IDs everywhere, because different IDs would hide a leak.</p>
-<h3>Small changes in the old files</h3>
+<h4>Small changes in the old files</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -804,34 +920,40 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 </tr>
 </tbody>
 </table></div>
-<p>The setting <code>TENANT</code> has lost its old meaning. It no longer steers the app or the worker, which serve all shops at once. Only programs that you start by hand read it.</p></section>
-<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
-<h3>Use only the question as the key</h3>
+<p>The setting <code>TENANT</code> has lost its old meaning. It no longer steers the app or the worker, which serve all shops at once. Only programs that you start by hand read it.</p>
+</section>
+<h2 class="part-heading" id="part-6">Part 6 — Hands-on lab and deliberate failure testing</h2>
+<p>This part is practice, so it is on GitHub: 9 steps, 3 failures to cause on purpose and a challenge. <a href="#lab">See what the E3 lab contains</a>.</p>
+<h2 class="part-heading" id="part-7">Part 7 — Common production mistakes</h2>
+
+<section id="mistakes" aria-labelledby="mistakes-h"><h3 class="section-heading" id="mistakes-h">Common mistakes</h3>
+
+<h4>Use only the question as the key</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">key</span> <span class="o">=</span> <span class="n">body</span><span class="o">.</span><span class="n">question</span></code></pre></figure>
 <p>The second tenant gets the answer of the first one.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">key</span> <span class="o">=</span> <span class="n">shop</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">customer_id</span><span class="p">,</span> <span class="n">MODEL</span><span class="p">,</span> <span class="n">body</span><span class="o">.</span><span class="n">question</span></code></pre></figure>
-<h3>Believe the tenant in the request</h3>
+<h4>Believe the tenant in the request</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">shop</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">"X-Tenant"</span><span class="p">]</span></code></pre></figure>
 <p>Everybody can write a header. The key was checked, and then nobody used what it says.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">answer_question</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="n">QuestionIn</span><span class="p">,</span> <span class="n">request</span><span class="p">:</span> <span class="n">Request</span><span class="p">,</span> <span class="n">shop</span><span class="p">:</span> <span class="n">Shop</span><span class="p">):</span> <span class="o">...</span></code></pre></figure>
 <p><code>Shop</code> comes from the key.</p>
-<h3>Use a default tenant</h3>
+<h4>Use a default tenant</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">login</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">shop</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">_ORDERS_CLIENT_ID"</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">"ORDERS_CLIENT_ID"</span><span class="p">])</span></code></pre></figure>
 <p>A forgotten setting opens the data of the first shop, and no error appears.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
     <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="n">full</span><span class="p">)</span></code></pre></figure>
-<h3>Change the tenant on a shared object</h3>
+<h4>Change the tenant on a shared object</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">gateway</span><span class="o">.</span><span class="n">tenant</span> <span class="o">=</span> <span class="n">shop</span>
 <span class="k">await</span> <span class="n">gateway</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">...</span><span class="p">)</span></code></pre></figure>
 <p>During the <code>await</code>, another request sets another shop. This goes well in each test with one user.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">await</span> <span class="n">gateway</span><span class="o">.</span><span class="n">for_tenant</span><span class="p">(</span><span class="n">shop</span><span class="p">)</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">...</span><span class="p">)</span></code></pre></figure>
-<h3>Connect as a superuser</h3>
+<h4>Connect as a superuser</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="c1">-- the program logs in as postgres</span>
 <span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="n">ENABLE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span></code></pre></figure>
 <p>A superuser passes every policy. Your test is green only if it uses the same role as the program.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">ALTER</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">orders</span><span class="w"> </span><span class="k">FORCE</span><span class="w"> </span><span class="k">ROW</span><span class="w"> </span><span class="k">LEVEL</span><span class="w"> </span><span class="k">SECURITY</span><span class="p">;</span>
 <span class="k">SET</span><span class="w"> </span><span class="k">ROLE</span><span class="w"> </span><span class="n">resolvedesk_app</span><span class="p">;</span></code></pre></figure>
-<h3>Write the audit entry afterwards</h3>
+<h4>Write the audit entry afterwards</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">db</span><span class="p">:</span>
     <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE refunds SET status = 'approved' ..."</span><span class="p">)</span>
 <span class="n">log_to_audit_service</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="n">who</span><span class="p">)</span></code></pre></figure>
@@ -839,22 +961,28 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">with</span> <span class="n">db</span><span class="p">:</span>
     <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE refunds SET status = 'approved' ..."</span><span class="p">)</span>
     <span class="n">audit</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">ticket</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"person:</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"refund.approved"</span><span class="p">,</span> <span class="n">refund</span><span class="o">=</span><span class="nb">id</span><span class="p">)</span></code></pre></figure>
-<h3>Check the retention only for the first model</h3>
+<h4>Check the retention only for the first model</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="n">tenant</span><span class="o">.</span><span class="n">zero_retention</span><span class="p">:</span>
     <span class="n">model</span> <span class="o">=</span> <span class="s2">"claude-sonnet-5-6"</span></code></pre></figure>
 <p>The rule holds until the first outage. Then the fallback chooses another model.</p>
-<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">reason</span> <span class="o">=</span> <span class="n">tenant</span><span class="o">.</span><span class="n">refuses</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>  <span class="c1"># for each model, directly before the call</span></code></pre></figure></section>
-<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">reason</span> <span class="o">=</span> <span class="n">tenant</span><span class="o">.</span><span class="n">refuses</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>  <span class="c1"># for each model, directly before the call</span></code></pre></figure>
+</section>
+<h2 class="part-heading" id="part-8">Part 8 — Interview preparation and knowledge checks</h2>
+
+<section id="interview" aria-labelledby="interview-h"><h3 class="section-heading" id="interview-h">Interview questions</h3>
+
 <p>Say your answer aloud first. Aim for about 60 seconds.</p>
-<div class="qa"><h3>1. What does multi-tenancy mean, and where does the tenant come from?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Several customers use the same running system, and each of them must see only their own data. A tenant is one of these customers. In our project, a tenant is a shop. The tenant comes from the login: each shop has its own API key, and our code looks up which shop the key belongs to. For webhooks, the signature says it, because each shop has its own secret. A field in the body, a header or the model&#x27;s output never decides. All of these are written by the caller or by a stranger, and one wrong name would open the data of somebody else.</p><h4>Likely follow-up</h4><p><strong>The request also has a field with the shop&#x27;s name. What do you do with it?</strong> I ignore it, or I compare it with the login and refuse the request if they differ. It never chooses the data.</p><h4>A weak answer</h4><p>&quot;The client sends a tenant ID, and we filter by it.&quot;</p><p>Everybody can send another ID. The filter then works perfectly for the wrong shop.</p></div></details></div>
-<div class="qa"><h3>2. Why can a cache leak data between tenants?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A cache returns a saved answer when the key fits. If the key is only the question, two shops that ask &quot;Where is order 1?&quot; share one entry, and the second shop reads the answer of the first. The database cannot help, because it isn&#x27;t asked at all. So everything that changes the answer belongs in the key: the shop, the customer, the model and the question. I check the login first and look into the cache afterwards. And I don&#x27;t save an answer that was made while a lookup failed.</p><h4>Likely follow-up</h4><p><strong>Does the prompt cache of Claude have the same problem?</strong> It stores the processed start of a prompt, not answers. It is never shared between organizations, and on the Claude API it is also separate for each workspace. My own cache of answers is the dangerous one.</p><h4>A weak answer</h4><p>&quot;We use Redis, and it has a password.&quot;</p><p>The password keeps strangers out. Both shops ask through the same program, which knows the password.</p></div></details></div>
-<div class="qa"><h3>3. What belongs in an audit log for an AI agent?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Who asked, what the agent proposed, who or what decided, and what really happened. For the agent&#x27;s step, I also save the model and the version of the prompt, because both change over time. Each entry has a time and the ID of the ticket. I save IDs and amounts, not the words of the customer, so that the log can be kept for years while the texts are deleted. Entries are only added. A correction is a new entry. And I write the entry in the same transaction as the change, so that neither can exist without the other.</p><h4>Likely follow-up</h4><p><strong>How does it differ from a normal log?</strong> A normal log helps me find errors, and I may lose or delete parts of it. The audit log is evidence. It must be complete, and I can explain one refund from it alone.</p><h4>A weak answer</h4><p>&quot;We log every prompt and every answer.&quot;</p><p>It is full of personal data, and the most important fact is missing: who approved it and whether money moved.</p></div></details></div>
-<div class="qa"><h3>4. What is row-level security, and is it enough on its own?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It is a rule in the database that every query passes. In PostgreSQL, I enable it on a table and write a policy: a row is visible only if its tenant equals the tenant of this transaction. A query that forgets the condition then returns nothing of the other shops. That is the second wall. It isn&#x27;t enough on its own. It believes the tenant that my code has set, and it doesn&#x27;t cover caches, files, queues or logs. There are also traps: superusers and roles with BYPASSRLS skip it, and the owner of the table does too unless I force it.</p><h4>Likely follow-up</h4><p><strong>What happens with a connection pool?</strong> A connection is used by one shop after the other. I set the tenant for one transaction only, so that it is gone when the next request takes the connection. A test runs two shops one after the other on the same connection.</p><h4>A weak answer</h4><p>&quot;We add WHERE tenant_id to every query, so we don&#x27;t need it.&quot;</p><p>It works until one query out of hundreds forgets it. Nothing reports the mistake.</p></div></details></div>
-<div class="qa"><h3>5. One database for all tenants, or one for each?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It is a trade-off. A shared database is cheap, and a new customer is only a new row. Each query then needs the tenant, and row-level security should protect against mistakes. One database for each tenant separates the data by construction. I can restore, move or delete one customer without touching the others. I pay with more connections, more migrations and more monitoring. Many teams mix both: small customers share, and a large customer with strict rules gets their own. In our project, each shop has its own SQLite file, which suits two shops and wouldn&#x27;t suit ten thousand.</p><h4>Likely follow-up</h4><p><strong>How do you find the cost for each tenant in a shared system?</strong> I write the tenant, the model and the cost next to each call. Then one query with GROUP BY gives the month. The invoice of the provider can&#x27;t know my customers.</p><h4>A weak answer</h4><p>&quot;Always separate databases, because security comes first.&quot;</p><p>It ignores cost and operations, and a cache in front of ten separate databases can still mix them up.</p></div></details></div>
-<div class="qa"><h3>6. How do you make sure that nobody has changed the audit log?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>In steps. First, the program only adds, and the database refuses updates and deletes, in our case with triggers. In PostgreSQL, I would also give the program no right to change the table. This stops mistakes, but an administrator can remove a trigger. So each entry holds a hash over itself and the hash before it. If someone changes an old entry, the chain no longer fits from there on. Someone who can compute the whole chain again could still hide a change. That is why I copy the last hash regularly to a place where this person can&#x27;t write, for example storage that allows no overwriting.</p><h4>Likely follow-up</h4><p><strong>Does the chain notice when the newest entries are deleted?</strong> No, the rest still fits together. The copy of the last hash shows it, and so does the number of entries.</p><h4>A weak answer</h4><p>&quot;We use a blockchain.&quot;</p><p>Nobody asked for a network of strangers. A chain of hashes and one safe copy do the job.</p></div></details></div>
-<div class="qa"><h3>7. A customer wants their data to stay in the country. Where do you start?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I first ask what they mean by data: prompts, answers, logs, traces, backups, all of it. I also ask whether they mean where it is stored, where it is processed, or both. Then I draw the data flow and write the region next to each step, including the services that we forget easily, such as error tracking. For the model, I check the current options. On the Claude API today, I can choose where a request is processed, worldwide or in the US, and data is stored in the US. For another country, I would check the regions of the cloud platforms that offer Claude, or a model on our own machines. I get the requirement in writing from the legal team. I report what each step does, and I don&#x27;t call it compliant on my own.</p><h4>Likely follow-up</h4><p><strong>The customer also demands that the provider keeps nothing. What changes?</strong> I check the retention rule of each model and each feature. Claude Opus 5.6, for example, needs 30 days of retention unless the organization qualifies for an exception. So it must leave the list of fallbacks for this customer too, not only the first place.</p><h4>A weak answer</h4><p>&quot;We choose the EU region in our cloud, and then we are GDPR compliant.&quot;</p><p>It covers one step of many, mixes up residency and the law, and promises something that an engineer can&#x27;t promise.</p></div></details></div>
-<div class="qa"><h3>8. A shop calls: they saw an order of another shop in an answer. What do you do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I treat it as a data leak from the first minute. I write down the time and the request, and I stop the spread: I switch off the suspected part, for example the answer cache, even if this makes the system slower. I inform the person who is responsible for security and privacy at once, because legal deadlines may already be running. Then I look for the cause: which login, which cache key, which query. With the tenant in every log line and trace, I search for all requests with the same pattern, since one report rarely means one case. I fix it, add a test that fails with the old code, and run it in CI. The legal team decides who has to be informed, and I give them exact facts.</p><h4>Likely follow-up</h4><p><strong>How would you have found it earlier?</strong> With a test that has two tenants with the same IDs and tries every way in. In our project, it is a small program with ten doors that runs on every push.</p><h4>A weak answer</h4><p>&quot;I clear the cache, and the problem is gone.&quot;</p><p>The symptom is gone for some seconds. Nobody knows the cause, who else was affected, or whom to inform.</p></div></details></div></section>
-<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<div class="qa"><h4>1. What does multi-tenancy mean, and where does the tenant come from?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Several customers use the same running system, and each of them must see only their own data. A tenant is one of these customers. In our project, a tenant is a shop. The tenant comes from the login: each shop has its own API key, and our code looks up which shop the key belongs to. For webhooks, the signature says it, because each shop has its own secret. A field in the body, a header or the model&#x27;s output never decides. All of these are written by the caller or by a stranger, and one wrong name would open the data of somebody else.</p><h5>Likely follow-up</h5><p><strong>The request also has a field with the shop&#x27;s name. What do you do with it?</strong> I ignore it, or I compare it with the login and refuse the request if they differ. It never chooses the data.</p><h5>A weak answer</h5><p>&quot;The client sends a tenant ID, and we filter by it.&quot;</p><p>Everybody can send another ID. The filter then works perfectly for the wrong shop.</p></div></details></div>
+<div class="qa"><h4>2. Why can a cache leak data between tenants?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>A cache returns a saved answer when the key fits. If the key is only the question, two shops that ask &quot;Where is order 1?&quot; share one entry, and the second shop reads the answer of the first. The database cannot help, because it isn&#x27;t asked at all. So everything that changes the answer belongs in the key: the shop, the customer, the model and the question. I check the login first and look into the cache afterwards. And I don&#x27;t save an answer that was made while a lookup failed.</p><h5>Likely follow-up</h5><p><strong>Does the prompt cache of Claude have the same problem?</strong> It stores the processed start of a prompt, not answers. It is never shared between organizations, and on the Claude API it is also separate for each workspace. My own cache of answers is the dangerous one.</p><h5>A weak answer</h5><p>&quot;We use Redis, and it has a password.&quot;</p><p>The password keeps strangers out. Both shops ask through the same program, which knows the password.</p></div></details></div>
+<div class="qa"><h4>3. What belongs in an audit log for an AI agent?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Who asked, what the agent proposed, who or what decided, and what really happened. For the agent&#x27;s step, I also save the model and the version of the prompt, because both change over time. Each entry has a time and the ID of the ticket. I save IDs and amounts, not the words of the customer, so that the log can be kept for years while the texts are deleted. Entries are only added. A correction is a new entry. And I write the entry in the same transaction as the change, so that neither can exist without the other.</p><h5>Likely follow-up</h5><p><strong>How does it differ from a normal log?</strong> A normal log helps me find errors, and I may lose or delete parts of it. The audit log is evidence. It must be complete, and I can explain one refund from it alone.</p><h5>A weak answer</h5><p>&quot;We log every prompt and every answer.&quot;</p><p>It is full of personal data, and the most important fact is missing: who approved it and whether money moved.</p></div></details></div>
+<div class="qa"><h4>4. What is row-level security, and is it enough on its own?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It is a rule in the database that every query passes. In PostgreSQL, I enable it on a table and write a policy: a row is visible only if its tenant equals the tenant of this transaction. A query that forgets the condition then returns nothing of the other shops. That is the second wall. It isn&#x27;t enough on its own. It believes the tenant that my code has set, and it doesn&#x27;t cover caches, files, queues or logs. There are also traps: superusers and roles with BYPASSRLS skip it, and the owner of the table does too unless I force it.</p><h5>Likely follow-up</h5><p><strong>What happens with a connection pool?</strong> A connection is used by one shop after the other. I set the tenant for one transaction only, so that it is gone when the next request takes the connection. A test runs two shops one after the other on the same connection.</p><h5>A weak answer</h5><p>&quot;We add WHERE tenant_id to every query, so we don&#x27;t need it.&quot;</p><p>It works until one query out of hundreds forgets it. Nothing reports the mistake.</p></div></details></div>
+<div class="qa"><h4>5. One database for all tenants, or one for each?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It is a trade-off. A shared database is cheap, and a new customer is only a new row. Each query then needs the tenant, and row-level security should protect against mistakes. One database for each tenant separates the data by construction. I can restore, move or delete one customer without touching the others. I pay with more connections, more migrations and more monitoring. Many teams mix both: small customers share, and a large customer with strict rules gets their own. In our project, each shop has its own SQLite file, which suits two shops and wouldn&#x27;t suit ten thousand.</p><h5>Likely follow-up</h5><p><strong>How do you find the cost for each tenant in a shared system?</strong> I write the tenant, the model and the cost next to each call. Then one query with GROUP BY gives the month. The invoice of the provider can&#x27;t know my customers.</p><h5>A weak answer</h5><p>&quot;Always separate databases, because security comes first.&quot;</p><p>It ignores cost and operations, and a cache in front of ten separate databases can still mix them up.</p></div></details></div>
+<div class="qa"><h4>6. How do you make sure that nobody has changed the audit log?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>In steps. First, the program only adds, and the database refuses updates and deletes, in our case with triggers. In PostgreSQL, I would also give the program no right to change the table. This stops mistakes, but an administrator can remove a trigger. So each entry holds a hash over itself and the hash before it. If someone changes an old entry, the chain no longer fits from there on. Someone who can compute the whole chain again could still hide a change. That is why I copy the last hash regularly to a place where this person can&#x27;t write, for example storage that allows no overwriting.</p><h5>Likely follow-up</h5><p><strong>Does the chain notice when the newest entries are deleted?</strong> No, the rest still fits together. The copy of the last hash shows it, and so does the number of entries.</p><h5>A weak answer</h5><p>&quot;We use a blockchain.&quot;</p><p>Nobody asked for a network of strangers. A chain of hashes and one safe copy do the job.</p></div></details></div>
+<div class="qa"><h4>7. A customer wants their data to stay in the country. Where do you start?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I first ask what they mean by data: prompts, answers, logs, traces, backups, all of it. I also ask whether they mean where it is stored, where it is processed, or both. Then I draw the data flow and write the region next to each step, including the services that we forget easily, such as error tracking. For the model, I check the current options. On the Claude API today, I can choose where a request is processed, worldwide or in the US, and data is stored in the US. For another country, I would check the regions of the cloud platforms that offer Claude, or a model on our own machines. I get the requirement in writing from the legal team. I report what each step does, and I don&#x27;t call it compliant on my own.</p><h5>Likely follow-up</h5><p><strong>The customer also demands that the provider keeps nothing. What changes?</strong> I check the retention rule of each model and each feature. Claude Opus 5.6, for example, needs 30 days of retention unless the organization qualifies for an exception. So it must leave the list of fallbacks for this customer too, not only the first place.</p><h5>A weak answer</h5><p>&quot;We choose the EU region in our cloud, and then we are GDPR compliant.&quot;</p><p>It covers one step of many, mixes up residency and the law, and promises something that an engineer can&#x27;t promise.</p></div></details></div>
+<div class="qa"><h4>8. A shop calls: they saw an order of another shop in an answer. What do you do?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I treat it as a data leak from the first minute. I write down the time and the request, and I stop the spread: I switch off the suspected part, for example the answer cache, even if this makes the system slower. I inform the person who is responsible for security and privacy at once, because legal deadlines may already be running. Then I look for the cause: which login, which cache key, which query. With the tenant in every log line and trace, I search for all requests with the same pattern, since one report rarely means one case. I fix it, add a test that fails with the old code, and run it in CI. The legal team decides who has to be informed, and I give them exact facts.</p><h5>Likely follow-up</h5><p><strong>How would you have found it earlier?</strong> With a test that has two tenants with the same IDs and tries every way in. In our project, it is a small program with ten doors that runs on every push.</p><h5>A weak answer</h5><p>&quot;I clear the cache, and the problem is gone.&quot;</p><p>The symptom is gone for some seconds. Nobody knows the cause, who else was affected, or whom to inform.</p></div></details></div>
+<div class="qa"><h4>9. Does a valid hash chain prove no recent records were removed?</h4><p class="level">Expert production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>No. The trusted independent checkpoint provides an external lower bound on the audited sequence; unanchored newer records remain at risk.</p></div></details></div><div class="qa"><h4>10. Why is a backup restore part of tenant deletion testing?</h4><p class="level">Expert production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>An older snapshot may contain data already deleted from live stores; a deletion marker or equivalent filter must survive restoration.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h3 class="section-heading" id="quiz-h">Quiz</h3>
+
 <fieldset class="q" data-right="1"><legend>1. A request has the key of second_shop and the header X-Tenant: demo_shop. Whose data may it see?</legend><label><input type="radio" name="q1" value="0"> <span>That of demo_shop</span></label><label><input type="radio" name="q1" value="1"> <span>That of second_shop</span></label><label><input type="radio" name="q1" value="2"> <span>That of both</span></label><label><input type="radio" name="q1" value="3"> <span>That of the shop named in the ticket</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only the login counts. Everybody can write any header.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>2. Two shops ask "How much was ord_0001?". What must the key of a saved answer contain?</legend><label><input type="radio" name="q2" value="0"> <span>The question</span></label><label><input type="radio" name="q2" value="1"> <span>The question and the time</span></label><label><input type="radio" name="q2" value="2"> <span>The number of the order</span></label><label><input type="radio" name="q2" value="3"> <span>The shop, the customer, the model and the question</span></label><p class="why" hidden aria-live="polite"><strong></strong> Everything that changes the answer belongs in the key. The time would make sure that nothing is ever found.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>3. Row-level security is on. The app takes the shop from the request body. What happens after a lie in the body?</legend><label><input type="radio" name="q3" value="0"> <span>The database shows the rows of the wrong shop</span></label><label><input type="radio" name="q3" value="1"> <span>The database refuses the request</span></label><label><input type="radio" name="q3" value="2"> <span>The database asks the user</span></label><label><input type="radio" name="q3" value="3"> <span>Nothing, because the policy finds the true shop</span></label><p class="why" hidden aria-live="polite"><strong></strong> The policy compares with the shop that the app has set. A wrong shop at the first wall is wrong at the second one too.</p></fieldset>
@@ -865,9 +993,13 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 <fieldset class="q" data-right="2"><legend>8. A customer demands that the provider keeps no data. Which model leaves the list in our project?</legend><label><input type="radio" name="q8" value="0"> <span>Claude Sonnet 5.6</span></label><label><input type="radio" name="q8" value="1"> <span>Gemma on our own machine</span></label><label><input type="radio" name="q8" value="2"> <span>Claude Opus 5.6</span></label><label><input type="radio" name="q8" value="3"> <span>None, the prompt can ask for it</span></label><p class="why" hidden aria-live="polite"><strong></strong> According to the documentation, Claude Opus 5.6 needs 30 days of retention, unless the organization qualifies for an exception.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>9. What does inference_geo: "us" do?</legend><label><input type="radio" name="q9" value="0"> <span>The request is processed in the US and costs 1.1 times as much</span></label><label><input type="radio" name="q9" value="1"> <span>All stored data moves to the US</span></label><label><input type="radio" name="q9" value="2"> <span>The answer is in American English</span></label><label><input type="radio" name="q9" value="3"> <span>The request is stored in the country of the customer</span></label><p class="why" hidden aria-live="polite"><strong></strong> It controls the processing of one request. Where data is stored is a setting of the workspace.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>10. Why does our worker take one job of each shop in turn?</legend><label><input type="radio" name="q10" value="0"> <span>Because SQLite allows only one job</span></label><label><input type="radio" name="q10" value="1"> <span>Because it is cheaper</span></label><label><input type="radio" name="q10" value="2"> <span>Because Claude demands it</span></label><label><input type="radio" name="q10" value="3"> <span>Because one shop with 10,000 tickets must not block the others</span></label><p class="why" hidden aria-live="polite"><strong></strong> This is the problem of the noisy neighbour. Data can be perfectly separate, and one shop can still slow down all others.</p></fieldset>
-<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
-<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
-<h3>Key rules</h3>
+<fieldset class="q" data-right="1"><legend>11. What detects deletion of a valid audit tail?</legend><label><input type="radio" name="q11" value="0"> <span>Hash chain alone</span></label><label><input type="radio" name="q11" value="1"> <span>Independent expected sequence and head checkpoint</span></label><label><input type="radio" name="q11" value="2"> <span>Sampling every tenth trace</span></label><label><input type="radio" name="q11" value="3"> <span>A longer prompt</span></label><p class="why" hidden aria-live="polite"><strong></strong> The anchor supplies evidence outside the shortened chain.</p></fieldset><fieldset class="q" data-right="1"><legend>12. When can all required sinks be described as verified removed?</legend><label><input type="radio" name="q12" value="0"> <span>As soon as live rows are gone</span></label><label><input type="radio" name="q12" value="1"> <span>When every required sink has removal evidence</span></label><label><input type="radio" name="q12" value="2"> <span>When a backup is retained</span></label><label><input type="radio" name="q12" value="3"> <span>When the model says yes</span></label><p class="why" hidden aria-live="polite"><strong></strong> A retained or unknown sink is not verified removed.</p></fieldset><p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button>
+</section>
+<h2 class="part-heading" id="part-9">Part 9 — Revision and ResolveDesk project milestone</h2>
+
+<section id="summary" aria-labelledby="summary-h"><h3 class="section-heading" id="summary-h">One-page summary</h3>
+
+<h4>Key rules</h4>
 <ol>
 <li>The tenant comes from the login or the signature. Nothing else names it.</li>
 <li>Unknown proof: <code class="k-warn">401</code>. Data of another tenant: <code class="k-warn">404</code>, as if it did not exist.</li>
@@ -885,7 +1017,7 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 <li>The rules of a tenant hold for the fallback models too.</li>
 <li>One tenant must not be able to block the others.</li>
 </ol>
-<h3>Decision table</h3>
+<h4>Decision table</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -939,12 +1071,13 @@ ERROR:  new row violates row-level security policy for table "orders"</code></pr
 <td>Stop the spread, inform, find the cause, search for all cases, add a test</td>
 </tr>
 </tbody>
-</table></div></section></article></div>
+</table></div>
+</section></article></div>
 <section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
 <div><h2 id="lab-h">The E3 lab is on GitHub</h2>
 <p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%203%20-%20Expert/E3-%20Multi-tenancy%2C%20Audit%20and%20Data%20Residency/E3_code">Open the E3 lab</a></p>
 <p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%203%20-%20Expert/E3-%20Multi-tenancy%2C%20Audit%20and%20Data%20Residency/E3_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 3 - Expert/E3- Multi-tenancy%2C Audit and Data Residency/E3_code</a></p></div>
-<div><h3>You build it in 7 steps</h3><ol><li>Set up and try the doors</li><li>The shop comes from the login</li><li>Every store gets the shop</li><li>The audit log</li><li>Where may the data go?</li><li>The bill and the test for CI</li><li>Optional: the real API</li></ol></div>
+<div><h3>You build it in 9 steps</h3><ol><li>Set up and try the doors</li><li>The shop comes from the login</li><li>Every store gets the shop</li><li>The audit log</li><li>Where may the data go?</li><li>The bill and the test for CI</li><li>Optional: the real API</li><li>Externally anchored audit checkpoints</li><li>Tenant deletion evidence and restore suppression</li></ol></div>
 <div><h3>Then you break it</h3><ul><li>The question as the key</li><li>Change the evidence</li><li>A missing login</li></ul><h3>And solve a challenge</h3><p>The app has 20 places for running requests and 20 for waiting ones. If demo_shop sends 40 requests at once, second_shop gets a <code class="k-bad">503</code>, although it has sent only one. Its data is safe, and its customers are still angry.</p></div>
 </div></section>
 <nav class="near container" aria-label="Other modules"><a href="e2.html"><span>Previous</span><b>E2. Security</b></a><a href="e4.html"><span>Next</span><b>E4. Evals and release</b></a></nav>

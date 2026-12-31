@@ -21,8 +21,11 @@
 <div class="intro container"><div><h1>F1. HTTP and REST foundations</h1><p class="lead">Build the mock Orders API, then learn to call it without paying a refund twice.</p></div>
 <p class="without">Without it, a slow order system makes a program pay the same refund twice.</p></div>
 <div class="container"><figure class="map" data-map="level-1" data-step="0"><figcaption>F1 in level 1, fundamental</figcaption></figure></div>
-<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. What travels between two programs</a></li><li><a href="#lesson-2">Lesson 2. Sending the same request twice</a></li><li><a href="#lesson-3">Lesson 3. Status codes are instructions</a></li><li><a href="#lesson-4">Lesson 4. Reading a list that keeps changing</a></li><li><a href="#lesson-5">Lesson 5. A contract that can grow</a></li><li><a href="#lesson-6">Lesson 6. Two writers, one record</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview preparation</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
-<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a class="part" href="#part-1">Part 1 — Understanding the fundamental problem</a><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li></ol></li><li><a class="part" href="#part-2">Part 2 — HTTP semantics and safe requests</a><ol><li><a href="#lesson-1">Lesson 1. What travels between two programs</a></li><li><a href="#lesson-2">Lesson 2. Sending the same request twice</a></li><li><a href="#lesson-3">Lesson 3. Status codes are instructions</a></li></ol></li><li><a class="part" href="#part-3">Part 3 — API contracts, pagination and concurrent changes</a><ol><li><a href="#lesson-4">Lesson 4. Reading a list that keeps changing</a></li><li><a href="#lesson-5">Lesson 5. A contract that can grow</a></li><li><a href="#lesson-6">Lesson 6. Two writers, one record</a></li></ol></li><li><a class="part" href="#part-4">Part 4 — Production engineering: beyond the lab</a><ol><li><a href="#deadline-budget">End-to-end deadlines and bounded retries</a></li><li><a href="#durable-sync">Resumable pagination and atomic checkpoints</a></li></ol></li><li><a class="part" href="#part-5">Part 5 — Implementation: code walkthrough</a><ol><li><a href="#code">Code walkthrough</a></li></ol></li><li><a class="part" href="#part-6">Part 6 — Hands-on lab and deliberate failure testing</a></li><li><a class="part" href="#part-7">Part 7 — Common production mistakes</a><ol><li><a href="#mistakes">Common mistakes</a></li></ol></li><li><a class="part" href="#part-8">Part 8 — Interview preparation and knowledge checks</a><ol><li><a href="#interview">Interview preparation</a></li><li><a href="#quiz">Quiz</a></li></ol></li><li><a class="part" href="#part-9">Part 9 — Revision and ResolveDesk project milestone</a><ol><li><a href="#summary">One-page summary</a></li></ol></li><li><a class="part" href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><h2 class="part-heading" id="part-1">Part 1 — Understanding the fundamental problem</h2>
+
+<section id="overview" aria-labelledby="overview-h"><h3 class="section-heading" id="overview-h">Overview</h3>
+
 <p>You will build the <strong>Orders API</strong>, a small web service that plays the part of a company's order system. ResolveDesk, the support assistant you build across this course, will call it in almost every later module. It fails and stalls on purpose, because real systems do.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <tbody>
@@ -51,8 +54,10 @@
 <li><strong>HTTP:</strong> the rules for how the question and the answer are written.</li>
 <li><strong>REST:</strong> a style of HTTP API where URLs name things (<code>/orders/ord_0001</code>) and methods say what to do to them.</li>
 </ul>
-<p>The rules here come from <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>, the HTTP standard. Other sources are linked beside the claims they support.</p></section>
-<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p>The rules here come from <a href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110</a>, the HTTP standard. Other sources are linked beside the claims they support.</p>
+</section>
+<section id="problem" aria-labelledby="problem-h"><h3 class="section-heading" id="problem-h">The problem</h3>
+
 <p>This is an invented incident, built from failures you will reproduce yourself in the lab.</p>
 <p>A support team automates refunds. On a busy Monday the order system slows down. The automation sends a ₹500 refund, waits, gives up after 5 seconds and sends it again. The order system had finished the first refund. It was only slow to say so. The customer gets ₹1,000.</p>
 <p>The same week, the finance report is short by a few orders. Its export reads orders page by page, and orders were being deleted while it ran. Nobody sees an error.</p>
@@ -83,12 +88,16 @@
 </tr>
 </tbody>
 </table></div>
-<p>None of these systems crashed. Each one gave a wrong result while looking healthy.</p></section>
-<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. What travels between two programs</h2>
-<h3>The idea</h3>
+<p>None of these systems crashed. Each one gave a wrong result while looking healthy.</p>
+</section>
+<h2 class="part-heading" id="part-2">Part 2 — HTTP semantics and safe requests</h2>
+
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h3 class="section-heading" id="lesson-1-h">Lesson 1. What travels between two programs</h3>
+
+<h4>The idea</h4>
 <p>HTTP is an exchange of two text messages. The client sends a <strong>request</strong>. The server sends one <strong>response</strong>. The server does not have to remember the previous exchange, which is why each request carries everything needed to understand it. That property is called being <strong>stateless</strong>, and you will meet it again in F3, because the Claude API works this way too.</p>
 <p><strong>Think of a form handed over a counter.</strong> The form says what you want and who you are. The clerk hands back a stamped reply. If you come back tomorrow, you fill in a new form.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>A request has four parts:</p>
 <ol>
 <li>A <strong>method</strong>, the verb. <code class="k-verb">GET</code> reads, <code class="k-verb">POST</code> submits something to be processed (often creating a record), <code class="k-verb">PUT</code> replaces a whole record, <code class="k-verb">PATCH</code> changes part of one, <code class="k-verb">DELETE</code> removes one.</li>
@@ -146,9 +155,9 @@
 </tbody>
 </table></div>
 <p><code>X-Request-ID</code> is a common convention, and the exact name varies. The Claude API returns its own ID in a header called <a href="https://platform.claude.com/docs/en/api/errors#request-id"><code>request-id</code></a>.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>This is a real exchange with the API you are about to build.</p>
-<figure class="code"><figcaption><span>Request</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>GET /v1/orders/ord_0001 HTTP/1.1
+<figure class="code"><figcaption><span>Request</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code class="k-verb">GET /v1/orders/ord_0001 HTTP/1.1
 Host: 127.0.0.1:9001
 Accept: application/json
 X-Request-ID: ticket-42</code></pre></figure>
@@ -158,18 +167,20 @@ x-request-id: ticket-42
 
 {"id":"ord_0001","customer_id":"cust_001","status":"shipped","amount":510,"refunded":0,"created_at":"2026-11-20T00:00:00Z"}</code></pre></figure>
 <p>The server repeats <code>ticket-42</code> in its answer and writes it to its log. One search for that text now finds the same request on both sides.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p>An agent that handles one ticket may call four systems. Without a shared request ID, matching their logs means guessing from timestamps. The cost is small: one header and one field per log line.</p>
 <p>There is a trap. The ID comes from outside, so it is untrusted. If you log whatever arrives, someone can send fake text or a huge value into your logs. Our API accepts only letters, digits, <code>_</code> and <code>-</code>, up to 64 characters, and makes its own ID otherwise.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>A client sends JSON but forgets `Content-Type`. Why might the server refuse a perfectly good body?</summary><div><p>The body is only bytes. <code>Content-Type</code> tells the server how to read them. Without it, the server has to guess or refuse. FastAPI, by default, does not treat such a body as JSON and answers <code class="k-warn">422</code>.</p></div></details>
-<details><summary>What is the difference between `Content-Type` and `Accept`?</summary><div><p><code>Content-Type</code> describes the body you are sending now. <code>Accept</code> describes the format you would like in the reply. A <code class="k-verb">GET</code> usually has <code>Accept</code> and no <code>Content-Type</code>, because it has no body.</p></div></details></section>
-<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. Sending the same request twice</h2>
-<h3>The idea</h3>
+<details><summary>What is the difference between `Content-Type` and `Accept`?</summary><div><p><code>Content-Type</code> describes the body you are sending now. <code>Accept</code> describes the format you would like in the reply. A <code class="k-verb">GET</code> usually has <code>Accept</code> and no <code>Content-Type</code>, because it has no body.</p></div></details>
+</section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h3 class="section-heading" id="lesson-2-h">Lesson 2. Sending the same request twice</h3>
+
+<h4>The idea</h4>
 <p>Networks lose messages. When no answer arrives, the client knows one thing: no answer arrived. It cannot tell whether the request was lost on the way there or the reply was lost on the way back.</p>
 <p>The useful question becomes: <strong>if I send it again, can it do harm?</strong> A request is <strong>idempotent</strong> when sending it several times has the same intended effect on the server as sending it once.</p>
 <p><strong>Think of a lift button.</strong> Pressing "3" five times still takes you to floor 3 once. A vending machine button is different: every press drops another can.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>The <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">HTTP standard</a> sorts the methods like this:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -214,7 +225,7 @@ x-request-id: ticket-42
 </ul>
 <p>The standard says a client should not automatically retry a non-idempotent request unless it has a way to know that repeating is safe. An <strong>idempotency key</strong> gives it that way. The client invents one name for the business action and sends it as a header on every attempt. The server stores the result under that name. A repeat returns the stored result and does no new work.</p>
 <p><code>Idempotency-Key</code> is widely used, but it is still an <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/">Internet-Draft</a>, so details differ between providers. <a href="https://docs.stripe.com/api/idempotent_requests">Stripe</a>, for example, may remove v1 keys once they are at least 24 hours old, after which the same key counts as new work.</p>
-<h3>Try it: where did the message get lost?</h3>
+<h4>Try it: where did the message get lost?</h4>
 <p>Choose an action, a failure and a client rule. Then step through it. Compare what the client believes with what the server did.</p>
 <div class="lab" id="retry-lab">
   <div class="controls">
@@ -228,24 +239,26 @@ x-request-id: ticket-42
     <dl class="ledger"><dt>The client believes</dt><dd data-v="belief"></dd><dt>Total refunded in the database</dt><dd data-v="truth"></dd><dt>Result</dt><dd data-v="result"></dd></dl></div>
 </div>
 
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>The server saves a refund, then stalls for 3 seconds. The client waits only 1 second. It runs the same command twice:</p>
 <div class="os"><figure class="code" data-os="mac"><figcaption><span>macOS or Linux</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>curl<span class="w"> </span>-sS<span class="w"> </span>--max-time<span class="w"> </span><span class="m">1</span><span class="w"> </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span>-d<span class="w"> </span><span class="s2">"@refund.json"</span><span class="w"> </span>http://127.0.0.1:9001/v1/orders/ord_0101/refunds</code></pre></figure><figure class="code" data-os="win"><figcaption><span>Windows PowerShell</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">curl</span><span class="p">.</span><span class="n">exe</span> <span class="n">-sS</span> <span class="p">-</span><span class="n">-max-time</span> <span class="n">1</span> <span class="n">-H</span> <span class="s2">"Content-Type: application/json"</span> <span class="n">-d</span> <span class="s2">"@refund.json"</span> <span class="n">http</span><span class="p">://</span><span class="n">127</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">0</span><span class="p">.</span><span class="n">1</span><span class="p">:</span><span class="n">9001</span><span class="p">/</span><span class="n">v1</span><span class="p">/</span><span class="n">orders</span><span class="p">/</span><span class="n">ord_0101</span><span class="p">/</span><span class="n">refunds</span></code></pre></figure></div>
 <figure class="code"><figcaption><span>Output, both times</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>curl: (28) Operation timed out after 1002 milliseconds with 0 bytes received</code></pre></figure>
 <p>Two failures, as far as the client can tell. Now ask the server:</p>
 <figure class="code"><figcaption><span>GET /v1/orders/ord_0101</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0101"</span><span class="p">,</span><span class="nt">"customer_id"</span><span class="p">:</span><span class="s2">"cust_001"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"shipped"</span><span class="p">,</span><span class="nt">"amount"</span><span class="p">:</span><span class="mi">1510</span><span class="p">,</span><span class="nt">"refunded"</span><span class="p">:</span><span class="mi">1000</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-11-30T00:00:00Z"</span><span class="p">}</span></code></pre></figure>
 <p><code>refunded</code> is 1000. Both refunds went through.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p>For money, messages and anything a person will notice, decide how a repeat is recognised <strong>before</strong> you write the retry. Keys have a cost: the server must store them, and it must save the key and the work in one database transaction, or a crash between the two brings the bug back.</p>
 <p>The lab API does <strong>not</strong> support keys yet. It ignores the header, exactly like many real systems. You will add support in I2.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>A `DELETE` returns `204`. You repeat it and get `404`. Is `DELETE` still idempotent?</summary><div><p>Yes. After one call or two, the record is gone. Idempotency is about the state of the server, and the reply is allowed to differ.</p></div></details>
-<details><summary>A teammate creates a new random idempotency key inside the retry loop. What goes wrong?</summary><div><p>Each attempt has a new name, so the server sees each one as a new action and does the work again. The key must be created once per business action, outside the loop, and reused by every attempt.</p></div></details></section>
-<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. Status codes are instructions</h2>
-<h3>The idea</h3>
+<details><summary>A teammate creates a new random idempotency key inside the retry loop. What goes wrong?</summary><div><p>Each attempt has a new name, so the server sees each one as a new action and does the work again. The key must be created once per business action, outside the loop, and reused by every attempt.</p></div></details>
+</section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h3 class="section-heading" id="lesson-3-h">Lesson 3. Status codes are instructions</h3>
+
+<h4>The idea</h4>
 <p>A status code tells a <strong>program</strong> what to do next, before it reads the body. The first digit gives the family. <code class="k-ok">2xx</code> means it worked. <code class="k-warn">4xx</code> means something about the request must change. <code class="k-bad">5xx</code> means the server or the path to it had a problem.</p>
 <p><strong>Think of a delivery that comes back to you.</strong> "Address does not exist" means fix the label. "Depot closed today" means send the same parcel tomorrow. Posting the wrong address again changes nothing.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>To decide on a retry, ask three questions in this order:</p>
 <ol>
 <li><strong>Can the same request succeed later?</strong> For <code class="k-warn">400</code>, <code class="k-warn">401</code>, <code class="k-warn">403</code>, <code class="k-warn">404</code> and <code class="k-warn">422</code>, no. Something has to change first.</li>
@@ -311,7 +324,7 @@ x-request-id: ticket-42
 </table></div>
 <p><code>Retry-After</code> can hold <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3">seconds or a date</a>. Our client reads only the seconds form and falls back to its own wait for anything else.</p>
 <p>The Claude API follows the same families and adds <code class="k-bad">529</code>, meaning <a href="https://platform.claude.com/docs/en/api/errors">overloaded</a>. It also shows why "retry every <code class="k-warn">429</code>" is too simple. A <code class="k-warn">429</code> caused by reaching your tier's monthly spend cap has no <code>retry-after</code> header and <a href="https://platform.claude.com/docs/en/api/errors#http-errors">keeps failing until access resumes</a>.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>Order <code>ord_0001</code> is worth ₹510. Send a ₹500 refund twice, then a refund of ₹-5:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -341,10 +354,10 @@ x-request-id: ticket-42
 </table></div>
 <p><code>-5</code> can never be right, whatever the order looks like, which makes it <code class="k-warn">422</code>. The second <code class="k-bad">500</code> is a valid amount that clashes with what has already been refunded. That is <code class="k-warn">409</code>.</p>
 <p>The balance check stopped a double refund here only because the order was small. In lesson 2 the order was worth ₹1,510, and both refunds passed. A business rule can hide a retry bug until a larger order arrives.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p>Status codes drive dashboards, load balancers, alerts and client libraries. Return <code class="k-ok">200</code> with <code>"error": true</code> and all four report that things are fine.</p>
 <p>Keep internal details out of error bodies. A stack trace helps an attacker more than a client. Our API returns <code>Internal error</code> with a request ID, and the full trace goes to the log under the same ID. If you need a standard shape for error bodies, <a href="https://www.rfc-editor.org/rfc/rfc9457.html">RFC 9457</a> defines one. The lab keeps FastAPI's own <code>detail</code> field.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>An API answers `401`. Your code gets a fresh token, tries again and receives `401` again. What next?</summary><div><p>Stop and report it. The new token was refused too, which points to a wrong credential, audience or clock. Looping on it can lock the account or overload the login server.</p></div></details>
 <details><summary>Why does `503` on a `GET` get a retry when `503` on a refund `POST` does not?</summary><div><p>Go through the first two questions from this lesson.</p>
 <p><strong>Can the same request succeed later?</strong> Yes, for both. <code class="k-bad">503</code> means the server is unavailable right now, and it may recover.</p>
@@ -387,9 +400,13 @@ x-request-id: ticket-42
 <ul>
 <li><strong>Check first.</strong> <code class="k-verb">GET</code> the order and look at <code>refunded</code>. Send the refund again only if the first one did not go through.</li>
 <li><strong>Use an idempotency key.</strong> Send the same key with every attempt, and the server can recognise the repeat. This needs a server that supports keys. The lab API ignores them until you add support in I2.</li>
-</ul></div></details></section>
-<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Reading a list that keeps changing</h2>
-<h3>The idea</h3>
+</ul></div></details>
+</section>
+<h2 class="part-heading" id="part-3">Part 3 — API contracts, pagination and concurrent changes</h2>
+
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h3 class="section-heading" id="lesson-4-h">Lesson 4. Reading a list that keeps changing</h3>
+
+<h4>The idea</h4>
 <p>A list of 2 million orders cannot travel in one response, so APIs send <strong>pages</strong>. The hard part is remembering your place while other people add and remove rows.</p>
 <p>There are two ways to remember it:</p>
 <ul>
@@ -397,15 +414,15 @@ x-request-id: ticket-42
 <li><strong>Cursor:</strong> "give me the 50 that come after order X." Your place is a <strong>row</strong>.</li>
 </ul>
 <p><strong>Think of reading a queue of people.</strong> "Start from the 51st person" goes wrong when someone at the front leaves. "Start after Meera" still works.</p>
-<h3>Try it: change the list between two pages</h3>
+<h4>Try it: change the list between two pages</h4>
 <p>Both readers start with the same ten orders, newest first, three per page. Read a page, change the data, then keep reading.</p>
 <div class="lab" id="pages-lab">
   <div class="buttons"><button type="button" class="btn primary" data-do="read">Read next page</button><button type="button" class="btn" data-do="add">Add a new order</button><button type="button" class="btn" data-do="del">Delete an order already read</button><button type="button" class="btn" data-do="reset">Restart</button></div>
   <p class="said" aria-live="polite"></p>
-  <div class="readers"><div><h4>Offset</h4><ol class="rows" data-r="offset"></ol></div><div><h4>Cursor</h4><ol class="rows" data-r="cursor"></ol></div></div>
+  <div class="readers"><div><h5>Offset</h5><ol class="rows" data-r="offset"></ol></div><div><h5>Cursor</h5><ol class="rows" data-r="cursor"></ol></div></div>
 </div>
 
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>Our cursor works like this:</p>
 <ol>
 <li>Sort by <code>created_at</code>, newest first, then by <code>id</code>. Several orders can share one <code>created_at</code>. The unique <code>id</code> breaks the tie, which gives every row one fixed position.</li>
@@ -414,7 +431,7 @@ x-request-id: ticket-42
 <li>For the next page, ask the database for rows that sort after that position: <code>WHERE (created_at, id) &lt; (?, ?)</code>.</li>
 </ol>
 <p>The cursor is encoded as Base64 and the client is told to treat it as opaque, meaning "send it back, do not look inside". You can then change what is in it later. Base64 is only an encoding and <strong>hides nothing</strong>. Never put a secret in a cursor, and check everything in it when it comes back.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <figure class="code"><figcaption><span>GET /v1/orders?limit=2 (each order shortened)</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"data"</span><span class="p">:[{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0250"</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-12-14T12:00:00Z"</span><span class="p">},</span>
 <span class="w">         </span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0249"</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-12-14T12:00:00Z"</span><span class="p">}],</span>
 <span class="w"> </span><span class="nt">"next_cursor"</span><span class="p">:</span><span class="s2">"eyJhZnRlciI6IFsiMjAyNi0xMi0xNFQxMjowMDowMFoiLCAib3JkXzAyNDkiXSwgImZpbHRlcnMiOiB7fX0="</span><span class="p">}</span></code></pre></figure>
@@ -422,7 +439,7 @@ x-request-id: ticket-42
 <figure class="code"><figcaption><span>Inside the cursor</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"after"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"2026-12-14T12:00:00Z"</span><span class="p">,</span><span class="w"> </span><span class="s2">"ord_0249"</span><span class="p">],</span><span class="w"> </span><span class="nt">"filters"</span><span class="p">:</span><span class="w"> </span><span class="p">{}}</span></code></pre></figure>
 <p>Both orders have the same time. With <code>created_at</code> alone as the position, "older than 12:00" would skip the other three orders from that moment. You will trigger this bug in the lab.</p>
 <p>On the last page <code>next_cursor</code> is <code>null</code>. That is the only signal to stop. A short page is not one.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -455,14 +472,16 @@ x-request-id: ticket-42
 </tbody>
 </table></div>
 <p>A cursor is not a frozen copy of the data. Orders created after you started sort above your position, and this walk will not see them. If a row's sort value changes midway, it can move past you. Sort by something that never changes, such as <code>created_at</code>. Avoid <code>updated_at</code> unless you have planned for repeats.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>A client stops when a page has fewer rows than `limit`. Why is that risky?</summary><div><p>Some APIs return short pages in the middle, for example when they remove rows you may not see after fetching them. The client would stop early and lose data without an error. Follow <code>next_cursor</code> until it is <code>null</code>.</p></div></details>
-<details><summary>Why does our API refuse a cursor that was made with a different filter?</summary><div><p>The position was calculated inside one filtered list. Used with another filter, it would start at a point that means nothing there and silently leave out rows. A <code class="k-warn">422</code> makes the client's bug visible.</p></div></details></section>
-<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. A contract that can grow</h2>
-<h3>The idea</h3>
+<details><summary>Why does our API refuse a cursor that was made with a different filter?</summary><div><p>The position was calculated inside one filtered list. Used with another filter, it would start at a point that means nothing there and silently leave out rows. A <code class="k-warn">422</code> makes the client's bug visible.</p></div></details>
+</section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h3 class="section-heading" id="lesson-5-h">Lesson 5. A contract that can grow</h3>
+
+<h4>The idea</h4>
 <p>An API is a promise to programs you cannot see. Two habits keep that promise useful. <strong>Refuse input you do not understand</strong>, and <strong>never change the meaning of output that people already use</strong>.</p>
 <p><strong>Think of a wall socket.</strong> You may add a second socket beside it. If you change the shape of the holes, every appliance in the building stops working.</p>
-<h3>Step by step: filters</h3>
+<h4>Step by step: filters</h4>
 <ol>
 <li>List the filters you support. Ours are <code>status</code>, <code>created_after</code>, <code>customer_id</code>, <code>limit</code> and <code>cursor</code>.</li>
 <li>Give each one a type and a range.</li>
@@ -470,7 +489,7 @@ x-request-id: ticket-42
 </ol>
 <p>FastAPI ignores unknown query parameters by default. Declaring them as one Pydantic model with <a href="https://fastapi.tiangolo.com/tutorial/query-param-models/#forbid-extra-query-parameters"><code>extra="forbid"</code></a> (FastAPI 0.115 or newer) turns them into errors.</p>
 <p>A filter is also <strong>not a permission</strong>. <code>?customer_id=cust_001</code> narrows a search. It does not prove that the caller may see that customer. That check must come from the caller's verified identity, which you add in F2 and E3.</p>
-<h3>Step by step: versions</h3>
+<h4>Step by step: versions</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -510,24 +529,26 @@ x-request-id: ticket-42
 <li>Switch it off.</li>
 </ol>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">You want to change the API</div><p></p></li><li class="ask"><div class="box">Does it break a client?</div><ul><li><b>no, an optional field</b><span class="box">Release it in /v1</span></li></ul><p>yes</p></li><li class="do"><div class="box">Release /v2 beside /v1</div><p></p></li><li class="do"><div class="box">Announce the end of /v1</div><p></p></li><li class="ask"><div class="box">Does anybody still call /v1?</div><ul><li><b>yes</b><span class="box">Contact them</span><i>go to “Does anybody still call /v1?”</i></li></ul><p>no</p></li><li class="do"><div class="box">Switch /v1 off</div></li></ol></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>One row in the database, two shapes outside:</p>
 <figure class="code"><figcaption><span>GET /v1/orders/ord_0001</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0001"</span><span class="p">,</span><span class="nt">"customer_id"</span><span class="p">:</span><span class="s2">"cust_001"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"shipped"</span><span class="p">,</span><span class="nt">"amount"</span><span class="p">:</span><span class="mi">510</span><span class="p">,</span><span class="nt">"refunded"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-11-20T00:00:00Z"</span><span class="p">}</span></code></pre></figure>
 <figure class="code"><figcaption><span>GET /v2/orders/ord_0001</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="s2">"ord_0001"</span><span class="p">,</span><span class="nt">"customer_id"</span><span class="p">:</span><span class="s2">"cust_001"</span><span class="p">,</span><span class="nt">"status"</span><span class="p">:</span><span class="s2">"shipped"</span><span class="p">,</span><span class="nt">"amount"</span><span class="p">:{</span><span class="nt">"value"</span><span class="p">:</span><span class="mi">510</span><span class="p">,</span><span class="nt">"currency"</span><span class="p">:</span><span class="s2">"INR"</span><span class="p">},</span><span class="nt">"refunded"</span><span class="p">:{</span><span class="nt">"value"</span><span class="p">:</span><span class="mi">0</span><span class="p">,</span><span class="nt">"currency"</span><span class="p">:</span><span class="s2">"INR"</span><span class="p">},</span><span class="nt">"created_at"</span><span class="p">:</span><span class="s2">"2026-11-20T00:00:00Z"</span><span class="p">}</span></code></pre></figure>
 <p>And a misspelt filter:</p>
 <figure class="code"><figcaption><span>GET /v1/orders?staus=open gives 422</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"detail"</span><span class="p">:[{</span><span class="nt">"type"</span><span class="p">:</span><span class="s2">"extra_forbidden"</span><span class="p">,</span><span class="nt">"loc"</span><span class="p">:[</span><span class="s2">"query"</span><span class="p">,</span><span class="s2">"staus"</span><span class="p">],</span><span class="nt">"msg"</span><span class="p">:</span><span class="s2">"Extra inputs are not permitted"</span><span class="p">,</span><span class="nt">"input"</span><span class="p">:</span><span class="s2">"open"</span><span class="p">}]}</span></code></pre></figure>
-<h3>In production</h3>
+<h4>In production</h4>
 <p>Agents make loud failure more valuable. A person who sees 250 orders where 62 were expected may stop and think. A model reads what it is given and carries on.</p>
 <p>Two versions cost real work: tests, docs and support for both. Prefer adding an optional field over making a new version. In our mock, amounts are whole rupees. Many payment APIs use the smallest unit, such as paise. Check that before your first live call, because a mistake is wrong by a factor of 100.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>You add an optional `gift_message` field to the response. Is that a breaking change?</summary><div><p>Normally no. A client that reads only the fields it knows will not notice. It can still break a client that rejects unknown fields, which is why the rule for clients is to ignore them.</p></div></details>
-<details><summary>Why keep one database query for both versions?</summary><div><p>Two queries drift apart. A fix lands in one and is forgotten in the other. With shared reading code, the versions can differ only in how the result is presented.</p></div></details></section>
-<section id="lesson-6" aria-labelledby="lesson-6-h"><h2 id="lesson-6-h">Lesson 6. Two writers, one record</h2>
-<h3>The idea</h3>
+<details><summary>Why keep one database query for both versions?</summary><div><p>Two queries drift apart. A fix lands in one and is forgotten in the other. With shared reading code, the versions can differ only in how the result is presented.</p></div></details>
+</section>
+<section id="lesson-6" aria-labelledby="lesson-6-h"><h3 class="section-heading" id="lesson-6-h">Lesson 6. Two writers, one record</h3>
+
+<h4>The idea</h4>
 <p>Two agents read the same order. Both see <code>open</code>. One sets it to <code>shipped</code>. A second later the other sets it to <code>cancelled</code>, based on what it read earlier. The first change is gone and nobody was told. This is a <strong>lost update</strong>.</p>
 <p>The cure is for each writer to say <strong>which version</strong> it is changing. If the record has moved on, the server refuses.</p>
 <p><strong>Think of editing a shared printed draft.</strong> You hand in your edits marked "based on draft 4". If the editor already has draft 5, you get your page back and must read the new one first.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <ol>
 <li><code class="k-verb">GET</code> returns the record and an <strong>ETag</strong> header, a short fingerprint of that version.</li>
 <li>The client changes something and sends the tag back in <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1"><code>If-Match</code></a>.</li>
@@ -536,7 +557,7 @@ x-request-id: ticket-42
 <li>No <code>If-Match</code> at all: the server may insist on one with <a href="https://www.rfc-editor.org/rfc/rfc6585#section-3"><code class="k-warn">428 Precondition Required</code></a>.</li>
 </ol>
 <figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Agent A</div><div class="life" style="grid-area: 2 / 2 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Orders API</div><div class="life" style="grid-area: 2 / 4 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Agent B</div><div class="life" style="grid-area: 2 / 6 / 11" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Agent A to Orders API: </span><span><span class="k-verb">GET</span> ord_0004</span></li><li class="back answer" style="grid-row: 3; grid-column: 2 / 4"><span class="for-readers">Orders API to Agent A: </span><span>open, ETag "d2ae"</span></li><li class="back" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Agent B to Orders API: </span><span><span class="k-verb">GET</span> ord_0004</span></li><li class="on answer" style="grid-row: 5; grid-column: 4 / 6"><span class="for-readers">Orders API to Agent B: </span><span>open, ETag "d2ae"</span></li><li class="on" style="grid-row: 6; grid-column: 2 / 4"><span class="for-readers">Agent A to Orders API: </span><span><span class="k-verb">PATCH</span> shipped, If-Match "d2ae"</span></li><li class="back answer" style="grid-row: 7; grid-column: 2 / 4"><span class="for-readers">Orders API to Agent A: </span><span><span class="k-ok">200</span>, new ETag "78f4"</span></li><li class="back" style="grid-row: 8; grid-column: 4 / 6"><span class="for-readers">Agent B to Orders API: </span><span><span class="k-verb">PATCH</span> cancelled, If-Match "d2ae"</span></li><li class="on answer" style="grid-row: 9; grid-column: 4 / 6"><span class="for-readers">Orders API to Agent B: </span><span><span class="k-warn">412</span>, read it again</span></li></ol></div></div></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>These are the real answers from the challenge solution. Both agents hold the tag <code>"d2ae6c67b1ee20f6"</code>.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -560,15 +581,196 @@ x-request-id: ticket-42
 </tbody>
 </table></div>
 <p>B now reads the order again, sees <code>shipped</code>, and can decide whether cancelling still makes sense.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p>This approach is called <strong>optimistic concurrency</strong>: assume clashes are rare and detect them when they happen. The alternative is a lock, where the first reader blocks everyone else. Locks suit very short work. An agent may think for 30 seconds, or wait an hour for a human to approve. A lock held that long stops the business.</p>
 <p>When you get a <code class="k-warn">412</code>, do not fetch the new tag and resend the same change automatically. That overwrites the other person's work, which is the bug you were preventing. Read, decide again, then write.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Is a `PATCH` with `If-Match` safe to repeat after a timeout?</summary><div><p>It is safe in the sense that it cannot be applied twice. If the first attempt worked, the tag has changed and the repeat gets <code class="k-warn">412</code>. Then you must read the record to learn whether the change you see is your own.</p></div></details>
-<details><summary>Why must the comparison happen inside the write transaction?</summary><div><p>If the server checks first and writes later, another write can slip in between. Both requests would pass the check. Taking the write lock before the check closes that gap.</p></div></details></section>
-<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<details><summary>Why must the comparison happen inside the write transaction?</summary><div><p>If the server checks first and writes later, another write can slip in between. Both requests would pass the check. Taking the write lock before the check closes that gap.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-4">Part 4 — Production engineering: beyond the lab</h2>
+
+<section id="deadline-budget" aria-labelledby="deadline-budget-h"><h3 class="section-heading" id="deadline-budget-h">End-to-end deadlines and bounded retries</h3>
+
+<p>A timeout is not a deadline. A timeout constrains one operation or phase of an HTTP call; a deadline constrains the entire user-visible operation, including waiting for a connection, attempts and backoff. A ResolveDesk ticket may require three downstream APIs. If each retries independently for 30 seconds, a 10-second service-level objective is already impossible.</p>
+<p><strong>Example:</strong> A support request arrives with 8 seconds left. The Orders API returns 503 after 2 seconds, with Retry-After of 3 seconds. You have 6 seconds left. Wait 3 seconds only if at least one useful attempt fits in the remaining 3 seconds. A Retry-After of 10 seconds means return a controlled unavailable outcome now, not sleep past the request's deadline.</p>
+<h4>The decision pipeline</h4>
+<ol>
+<li>Start with a monotonic deadline at entry; pass remaining time to downstream operations.</li>
+<li>Classify the failure. A transient failure is not sufficient: the operation must also be safe to repeat. An unkeyed refund with a lost reply is an unknown outcome, not a retry candidate. Reconcile first.</li>
+<li>Bound both attempts and total elapsed time. Count the initial attempt as attempt 1. Choose one retry owner per call chain; disable or account for other automatic retries.</li>
+<li>Use capped exponential backoff with random jitter when there is no server instruction. If Retry-After is supplied and trusted, do not retry before it; if it cannot fit, defer/fail. Parse both delay-seconds and HTTP-date in the adapter.</li>
+<li>Stop if the next attempt cannot fit its minimum execution window. A timeout on the client does not imply that work on the server stopped.</li>
+</ol>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GET times out</td>
+<td>Retry only within the deadline and attempt budget</td>
+</tr>
+<tr>
+<td>429 with Retry-After longer than remaining time</td>
+<td>Defer or return a retryable failure without another call</td>
+</tr>
+<tr>
+<td>503 before a confirmed safe read</td>
+<td>Retry with jitter if budget allows</td>
+</tr>
+<tr>
+<td>Refund POST times out with no deduplication guarantee</td>
+<td>Mark outcome unknown and reconcile</td>
+</tr>
+<tr>
+<td>400 / 403</td>
+<td>Fix input or permissions; do not retry unchanged</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Production details:</strong> Record logical operation ID, attempt number, remaining budget, normalized failure and final disposition; preserve individual request IDs. A deadline is not a license to retry every transient failure. Add dependency-level retry budgets/circuit breakers when load spikes, and use bulkheads so an unhealthy Orders API does not starve the CRM client. Distinguish local timeout, remote rejection and unknown write outcome in the result contract. See <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2">RFC 9110: idempotent methods</a> and <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3">Retry-After</a>.</p>
+<h4>Decision flow</h4><div class="new-flow" role="group" aria-label="Decision flow"><div class="flow-node">Receive request: compute absolute deadline</div><div class="flow-arrow" aria-hidden="true">↓</div><div class="flow-node">Attempt with remaining time</div><div class="flow-arrow" aria-hidden="true">↓</div><div class="flow-node">Transient AND safe to repeat? If no → stop or reconcile</div><div class="flow-arrow" aria-hidden="true">↓</div><div class="flow-node">Retry-After / jitter fits deadline? If no → defer</div><div class="flow-arrow" aria-hidden="true">↓</div><div class="flow-node">Schedule next bounded attempt</div></div>
+<h4>Working implementation</h4><p>Run the companion file <a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/blob/main/labs/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code/solution/deadline_retry_demo.py"><code>deadline_retry_demo.py</code></a>. This is a teaching simulation, not a drop-in production service.</p>
+<figure class="code"><figcaption><span>deadline_retry_demo.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="sd">"""Offline policy simulation. Adapter must enforce an actual I/O deadline."""</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">random</span><span class="w"> </span><span class="kn">import</span> <span class="n">Random</span>
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Reply</span><span class="p">:</span>
+    <span class="n">status</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">elapsed</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">retry_after</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">call_with_budget</span><span class="p">(</span><span class="n">replies</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">safe</span><span class="p">,</span> <span class="n">budget</span><span class="o">=</span><span class="mf">8.0</span><span class="p">,</span> <span class="n">max_attempts</span><span class="o">=</span><span class="mi">3</span><span class="p">):</span>
+    <span class="n">now</span><span class="p">,</span> <span class="n">rng</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">Random</span><span class="p">(</span><span class="mi">42</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">reply</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">replies</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="k">assert</span> <span class="n">now</span> <span class="o">&lt;</span> <span class="n">budget</span>
+        <span class="k">if</span> <span class="n">reply</span><span class="o">.</span><span class="n">elapsed</span> <span class="o">&gt;=</span> <span class="n">budget</span> <span class="o">-</span> <span class="n">now</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"deadline"</span><span class="p">,</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">budget</span><span class="p">)</span>
+        <span class="n">now</span> <span class="o">+=</span> <span class="n">reply</span><span class="o">.</span><span class="n">elapsed</span>
+        <span class="k">if</span> <span class="mi">200</span> <span class="o">&lt;=</span> <span class="n">reply</span><span class="o">.</span><span class="n">status</span> <span class="o">&lt;</span> <span class="mi">300</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">safe</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"reconcile"</span> <span class="k">if</span> <span class="n">reply</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="p">{</span><span class="mi">408</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">502</span><span class="p">,</span> <span class="mi">503</span><span class="p">,</span> <span class="mi">504</span><span class="p">}</span>
+                    <span class="k">else</span> <span class="s2">"stop"</span><span class="p">,</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">reply</span><span class="o">.</span><span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="mi">408</span><span class="p">,</span> <span class="mi">429</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">502</span><span class="p">,</span> <span class="mi">503</span><span class="p">,</span> <span class="mi">504</span><span class="p">}:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"stop"</span><span class="p">,</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">attempt</span> <span class="o">&gt;=</span> <span class="n">max_attempts</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"attempt_budget"</span><span class="p">,</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+        <span class="n">delay</span> <span class="o">=</span> <span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">reply</span><span class="o">.</span><span class="n">retry_after</span><span class="p">)</span>
+                 <span class="k">if</span> <span class="n">reply</span><span class="o">.</span><span class="n">retry_after</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                 <span class="k">else</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">0.25</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">attempt</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))))</span>
+        <span class="k">if</span> <span class="n">delay</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">&gt;=</span> <span class="n">budget</span> <span class="o">-</span> <span class="n">now</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">(</span><span class="s2">"deadline"</span><span class="p">,</span> <span class="n">attempt</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+        <span class="n">now</span> <span class="o">+=</span> <span class="n">delay</span>
+    <span class="k">raise</span> <span class="ne">AssertionError</span><span class="p">(</span><span class="s2">"supply a reply for every scheduled attempt"</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="k">assert</span> <span class="n">call_with_budget</span><span class="p">([</span><span class="n">Reply</span><span class="p">(</span><span class="mi">503</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">Reply</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">1</span><span class="p">)],</span> <span class="n">safe</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">call_with_budget</span><span class="p">([</span><span class="n">Reply</span><span class="p">(</span><span class="mi">429</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">10</span><span class="p">)],</span> <span class="n">safe</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"deadline"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">call_with_budget</span><span class="p">([</span><span class="n">Reply</span><span class="p">(</span><span class="mi">504</span><span class="p">,</span> <span class="mi">2</span><span class="p">)],</span> <span class="n">safe</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"reconcile"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">call_with_budget</span><span class="p">([</span><span class="n">Reply</span><span class="p">(</span><span class="mi">403</span><span class="p">,</span> <span class="mi">1</span><span class="p">)],</span> <span class="n">safe</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"stop"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">call_with_budget</span><span class="p">([</span><span class="n">Reply</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mi">9</span><span class="p">)],</span> <span class="n">safe</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"deadline"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">call_with_budget</span><span class="p">([</span><span class="n">Reply</span><span class="p">(</span><span class="mi">503</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">,</span> <span class="n">safe</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"attempt_budget"</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"6 scenarios passed: deadline, retry safety and attempt cap"</span><span class="p">)</span></code></pre></figure>
+<p>Expected output:</p><figure class="code"><figcaption><span>Expected output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>6 scenarios passed: deadline, retry safety and attempt cap</code></pre></figure>
+<h4>Check yourself</h4><p>What if the server finishes the refund after our deadline?</p><details><summary>Show the answer</summary><p>The caller no longer knows the result. A client timeout cannot undo the remote write; reconcile using an operation ID or the partner&#x27;s idempotency/status interface, then decide under the current state.</p></details>
+</section>
+<section id="durable-sync" aria-labelledby="durable-sync-h"><h3 class="section-heading" id="durable-sync-h">Resumable pagination and atomic checkpoints</h3>
+
+<p>Cursor pagination prevents many offset problems, but it does not by itself make an export reliable. A laptop can crash after the client reads page 12 and before it saves the cursor. If the cursor is advanced separately from applying the data, either records are lost or work repeats. ResolveDesk must be able to resume after process restarts without silently missing orders.</p>
+<p><strong>Worked example:</strong> The upstream gives three pages with ID ranges 1–2, 3–4, 5–6 from a fixed snapshot. After writing page 2, the process crashes before committing its checkpoint. Both changes roll back. The next process reads page 2 again. Upsert by stable order ID and save the cursor in the same transaction. A crash after commit instead resumes from the following page.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Crash between write and checkpoint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Save cursor first</td>
+<td>Missing rows</td>
+</tr>
+<tr>
+<td>Write rows, then checkpoint separately</td>
+<td>Duplicate work on replay</td>
+</tr>
+<tr>
+<td>Upsert + checkpoint in one transaction</td>
+<td>Either both committed, or neither</td>
+</tr>
+<tr>
+<td>External side effects</td>
+<td>Use a transactional outbox and idempotent consumers; database rollback cannot undo a remote payment</td>
+</tr>
+</tbody>
+</table></div>
+<h4>Snapshot and reconciliation</h4>
+<p>At start, persist the export boundary (snapshot ID if supported, or agreed high-water mark with a stable tie-breaker). A plain high-water mark on creation time only bounds new inserts; it does not freeze edits or deletes. For updates, use the upstream's change feed, versioned records plus tombstones, or overlapping windows and periodic reconciliation. Reject a looped/expired cursor rather than treating it as completion. Use the explicit end marker, not a short page.</p>
+<p>A checkpoint should be scoped to source, tenant, query/filter version and snapshot; never reuse a cursor for a changed query. Keep checkpoint age, source lag, unique record count, duplicates, page errors and reconciliation mismatch metrics. Compare expected IDs/counts where the source offers them, under the same snapshot. A successful 200 for every page is not proof of completeness.</p>
+<p>The demo assumes immutable mock IDs, a stable snapshot, and one worker. In a multi-worker service coordinate ownership or use versioned checkpoint writes. For massive exports persist the state in the same durable database as the sink, or use a proven delivery protocol; across arbitrary systems exact-once transport is not guaranteed.</p>
+<h4>Decision flow</h4><div class="new-flow" role="group" aria-label="Decision flow"><div class="flow-node">Capture source snapshot and read checkpoint</div><div class="flow-arrow" aria-hidden="true">↓</div><div class="flow-node">Fetch page using stored cursor</div><div class="flow-arrow" aria-hidden="true">↓</div><div class="flow-node">BEGIN transaction → idempotent upsert each row</div><div class="flow-arrow" aria-hidden="true">↓</div><div class="flow-node">Write next cursor in that same transaction</div><div class="flow-arrow" aria-hidden="true">↓</div><div class="flow-node">Commit → continue; crash → replay previous page</div></div>
+<h4>Working implementation</h4><p>Run the companion file <a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/blob/main/labs/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code/solution/durable_sync_demo.py"><code>durable_sync_demo.py</code></a>. This is a teaching simulation, not a drop-in production service.</p>
+<figure class="code"><figcaption><span>durable_sync_demo.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="sd">"""Local SQLite demo. No network and no payment side effects."""</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">init</span><span class="p">(</span><span class="n">db</span><span class="p">):</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">executescript</span><span class="p">(</span><span class="s2">"""</span>
+<span class="s2">        CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, amount INTEGER);</span>
+<span class="s2">        CREATE TABLE IF NOT EXISTS checkpoint(id INTEGER PRIMARY KEY, cursor INTEGER);</span>
+<span class="s2">        INSERT OR IGNORE INTO checkpoint VALUES(1, 0);</span>
+<span class="s2">    """</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">sync_page</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">snapshot</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">crash</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+    <span class="n">cursor</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT cursor FROM checkpoint WHERE id=1"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">page</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">snapshot</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">cursor</span><span class="p">][:</span><span class="mi">2</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">page</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">with</span> <span class="n">db</span><span class="p">:</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">executemany</span><span class="p">(</span>
+            <span class="s2">"INSERT INTO orders VALUES(?,?) ON CONFLICT(id) DO UPDATE SET amount=excluded.amount"</span><span class="p">,</span> <span class="n">page</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">crash</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"simulated crash before checkpoint"</span><span class="p">)</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE checkpoint SET cursor=? WHERE id=1"</span><span class="p">,</span> <span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">],))</span>
+    <span class="k">return</span> <span class="kc">True</span>
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">snapshot</span> <span class="o">=</span> <span class="p">[(</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span> <span class="o">*</span> <span class="mi">100</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">7</span><span class="p">)]</span>
+    <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">path</span><span class="p">:</span>
+        <span class="n">location</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"sync.sqlite"</span>
+        <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">location</span><span class="p">)</span>
+        <span class="n">init</span><span class="p">(</span><span class="n">db</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">sync_page</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">snapshot</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">sync_page</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">snapshot</span><span class="p">,</span> <span class="n">crash</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
+            <span class="k">pass</span>
+        <span class="k">assert</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT COUNT(*) FROM orders"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span>
+        <span class="k">assert</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT cursor FROM checkpoint"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+        <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">location</span><span class="p">)</span>
+        <span class="k">while</span> <span class="n">sync_page</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">snapshot</span><span class="p">):</span>
+            <span class="k">pass</span>
+        <span class="k">assert</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT id,amount FROM orders ORDER BY id"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span> <span class="o">==</span> <span class="n">snapshot</span>
+        <span class="k">assert</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT cursor FROM checkpoint"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">6</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"Crash recovery passed: 6 orders, 6 unique, no missing rows"</span><span class="p">)</span></code></pre></figure>
+<p>Expected output:</p><figure class="code"><figcaption><span>Expected output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Crash recovery passed: 6 orders, 6 unique, no missing rows</code></pre></figure>
+<h4>Check yourself</h4><p>Does a cursor guarantee that a nightly export represents a single consistent instant?</p><details><summary>Show the answer</summary><p>No. A cursor describes a traversal position, not a snapshot. Use a snapshot or change-feed contract, stable tie-breakers, atomic checkpointing and reconciliation. A creation-time boundary alone does not freeze updates/deletes.</p></details>
+</section>
+<h2 class="part-heading" id="part-5">Part 5 — Implementation: code walkthrough</h2>
+
+<section id="code" aria-labelledby="code-h"><h3 class="section-heading" id="code-h">Code walkthrough</h3>
+
 <p>This is the complete lab solution in the order it appears in <code>orders_api.py</code>. Read it once for the reasons, then close it before you start the lab.</p>
-<h3>Setup and chaos settings</h3>
+<h4>Setup and chaos settings</h4>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">binascii</span>
@@ -611,7 +813,7 @@ x-request-id: ticket-42
 <li><strong><code>Chaos</code></strong> holds the three failure settings. They come from environment variables, which lets I3 raise the failure rate to 60% without a code change. Tests set them to zero. Random failures inside unit tests would make them pass one day and fail the next.</li>
 <li><strong><code>log</code></strong> uses uvicorn's logger because it already prints to your terminal.</li>
 </ul>
-<h3>The database</h3>
+<h4>The database</h4>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">SCHEMA</span> <span class="o">=</span> <span class="s2">"""</span>
 <span class="s2">CREATE TABLE IF NOT EXISTS orders (</span>
 <span class="s2">    id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, status TEXT NOT NULL,</span>
@@ -670,7 +872,7 @@ x-request-id: ticket-42
 <li><strong><code>isolation_level=None</code></strong> stops Python from opening transactions for us. The refund code needs to choose when the lock is taken.</li>
 <li><strong><code>get_db</code></strong> opens one connection per request and always closes it. FastAPI runs plain <code>def</code> routes in several threads. Sharing one connection would mix their transactions.</li>
 </ul>
-<h3>Request IDs and failures</h3>
+<h4>Request IDs and failures</h4>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">REQUEST_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9_-]{1,64}"</span><span class="p">)</span>
 
 
@@ -706,7 +908,7 @@ x-request-id: ticket-42
 <li><strong>The <code>except</code></strong> keeps the stack trace in the log and gives the client a short <code class="k-bad">500</code> with a request ID.</li>
 <li><strong><code>asyncio.sleep</code></strong>, never <code>time.sleep</code>. This function shares one thread with every other request, and <code>time.sleep</code> would freeze them all.</li>
 </ul>
-<h3>Filters and cursor</h3>
+<h4>Filters and cursor</h4>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">ListQuery</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
     <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>  <span class="c1"># a misspelt filter gives 422</span>
 
@@ -781,7 +983,7 @@ x-request-id: ticket-42
 <li><strong>The SQL</strong> contains only names from our own fixed list. Values travel separately as <code>?</code> parameters. Pasting a value into the string would allow SQL injection, where input is run as a command.</li>
 <li><strong><code>decode_cursor</code></strong> treats the cursor as hostile input. Bad Base64, bad JSON and wrong types all become <code class="k-warn">422</code>. Without this they would be a <code class="k-bad">500</code>, which tells clients to retry a request that can never work.</li>
 </ul>
-<h3>Version 1</h3>
+<h4>Version 1</h4>
 <p>Version 1 and version 2 are two contracts of the same API, <code>/v1</code> and <code>/v2</code>. One server runs both at the same time. They differ in how they show money:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -855,7 +1057,7 @@ x-request-id: ticket-42
 <li><strong>The headers are only a notice.</strong> No code switches v1 off on that date. Someone has to remove the routes. The mock keeps v1 running for the whole course.</li>
 <li><strong>The refund route does not get the headers.</strong> It has no v2 replacement yet, and telling clients to leave with nowhere to go would be wrong. Clients of v2 still send refunds to <code>/v1/orders/{order_id}/refunds</code>.</li>
 </ul>
-<h3>Refunds</h3>
+<h4>Refunds</h4>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">RefundIn</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
     <span class="n">model_config</span> <span class="o">=</span> <span class="n">ConfigDict</span><span class="p">(</span><span class="n">extra</span><span class="o">=</span><span class="s2">"forbid"</span><span class="p">)</span>
     <span class="n">amount</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># strict: "500" and 500.0 are refused</span>
@@ -894,7 +1096,7 @@ x-request-id: ticket-42
 <li><strong><code>except BaseException</code></strong> also covers cancellation. The lock must always be released.</li>
 <li><strong>It is not idempotent.</strong> The docstring says so, because the next developer will otherwise assume it is.</li>
 </ul>
-<h3>Version 2</h3>
+<h4>Version 2</h4>
 <p>This is the version to use now, and it has no planned end. It exists because <code>"amount": 510</code> does not say which currency it means. Turning the number into an object would break every client that calculates with <code>amount</code>, so the new shape gets its own address and old clients keep working on <code>/v1</code>.</p>
 <figure class="code"><figcaption><span>solution/orders_api.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">Money</span><span class="p">(</span><span class="n">BaseModel</span><span class="p">):</span>
     <span class="n">value</span><span class="p">:</span> <span class="nb">int</span>
@@ -932,7 +1134,7 @@ x-request-id: ticket-42
 <span class="k">def</span><span class="w"> </span><span class="nf">get_order_v2</span><span class="p">(</span><span class="n">order_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">db</span><span class="p">:</span> <span class="n">Db</span><span class="p">):</span>
     <span class="k">return</span> <span class="n">to_v2</span><span class="p">(</span><span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">))</span></code></pre></figure>
 <p><code>to_v2</code> is the only new logic. It wraps each amount in <code>Money</code>. Reading, filtering and paging are shared with v1.</p>
-<h3>A client that survives</h3>
+<h4>A client that survives</h4>
 <figure class="code"><figcaption><span>solution/read_all.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="sd">"""Read every order, page by page, from an API that fails and stalls.</span>
 
 <span class="sd">Run: python read_all.py            all orders</span>
@@ -993,13 +1195,19 @@ x-request-id: ticket-42
 <li><strong>Random waiting</strong>, called <strong>jitter</strong>, spreads clients out. If a thousand clients fail together and all wait exactly 1 second, they return together.</li>
 <li><strong><code>attempts</code></strong> is a hard limit. Eight attempts fit a mock that fails one time in five. I3 replaces this with an overall deadline.</li>
 <li><strong>Only <code class="k-verb">GET</code> lives here.</strong> Do not reuse this loop for refunds.</li>
-</ul></section>
-<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
-<h3>Hiding errors inside a 200</h3>
+</ul>
+</section>
+<h2 class="part-heading" id="part-6">Part 6 — Hands-on lab and deliberate failure testing</h2>
+<p>This part is practice, so it is on GitHub: 10 steps, 3 failures to cause on purpose and a challenge. <a href="#lab">See what the F1 lab contains</a>.</p>
+<h2 class="part-heading" id="part-7">Part 7 — Common production mistakes</h2>
+
+<section id="mistakes" aria-labelledby="mistakes-h"><h3 class="section-heading" id="mistakes-h">Common mistakes</h3>
+
+<h4>Hiding errors inside a 200</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"message"</span><span class="p">:</span> <span class="s2">"Order not found"</span><span class="p">}</span></code></pre></figure>
 <p>Monitoring counts this as a success, and <code>raise_for_status()</code> does nothing.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">raise</span> <span class="n">HTTPException</span><span class="p">(</span><span class="mi">404</span><span class="p">,</span> <span class="s2">"Order not found"</span><span class="p">)</span></code></pre></figure>
-<h3>Retrying everything</h3>
+<h4>Retrying everything</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">):</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"amount"</span><span class="p">:</span> <span class="mi">500</span><span class="p">})</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
@@ -1009,31 +1217,39 @@ x-request-id: ticket-42
 <figure class="code"><figcaption><span>Right, until the API supports idempotency keys</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">r</span> <span class="o">=</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="p">{</span><span class="s2">"amount"</span><span class="p">:</span> <span class="mi">500</span><span class="p">})</span>
 <span class="n">r</span><span class="o">.</span><span class="n">raise_for_status</span><span class="p">()</span>
 <span class="c1"># On a timeout: do not resend. Read the order, compare `refunded`, or ask a person.</span></code></pre></figure>
-<h3>Checking before the lock</h3>
+<h4>Checking before the lock</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">order</span> <span class="o">=</span> <span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">)</span>
 <span class="k">if</span> <span class="n">body</span><span class="o">.</span><span class="n">amount</span> <span class="o">&lt;=</span> <span class="n">order</span><span class="p">[</span><span class="s2">"amount"</span><span class="p">]</span> <span class="o">-</span> <span class="n">order</span><span class="p">[</span><span class="s2">"refunded"</span><span class="p">]:</span>
     <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO refunds ..."</span><span class="p">)</span></code></pre></figure>
 <p>Two requests can both read the old balance.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
 <span class="n">order</span> <span class="o">=</span> <span class="n">find_order</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">order_id</span><span class="p">)</span>  <span class="c1"># nobody else can write now</span></code></pre></figure>
-<h3>Sending a <code>+</code> in a URL</h3>
+<h4>Sending a <code>+</code> in a URL</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>/v1/orders?created_after=2026-12-01T00:00:00+05:30</code></pre></figure>
 <p>In a query string <code>+</code> means a space. The server receives a broken date and answers <code class="k-warn">422</code>.</p>
 <figure class="code"><figcaption><span>Right: let the library encode it</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/orders"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="p">{</span><span class="s2">"created_after"</span><span class="p">:</span> <span class="s2">"2026-12-01T00:00:00+05:30"</span><span class="p">})</span></code></pre></figure>
-<h3>Editing v1 because "nobody uses it"</h3>
-<p>Changing <code>amount</code> from a number to an object in <code>/v1</code> makes old clients fail when they do arithmetic, possibly hours later and far from the cause. Add <code>/v2</code>, then use your logs to find out who still calls <code>/v1</code>.</p></section>
-<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview preparation</h2>
+<h4>Editing v1 because "nobody uses it"</h4>
+<p>Changing <code>amount</code> from a number to an object in <code>/v1</code> makes old clients fail when they do arithmetic, possibly hours later and far from the cause. Add <code>/v2</code>, then use your logs to find out who still calls <code>/v1</code>.</p>
+</section>
+<h2 class="part-heading" id="part-8">Part 8 — Interview preparation and knowledge checks</h2>
+
+<section id="interview" aria-labelledby="interview-h"><h3 class="section-heading" id="interview-h">Interview preparation</h3>
+
 <p>Say each answer aloud in about 60 seconds before you open it.</p>
-<div class="qa"><h3>1. What does idempotent mean, and which HTTP methods are idempotent?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A request is idempotent when sending it several times has the same intended effect on the server as sending it once. GET, PUT and DELETE are. POST is not. PATCH is not guaranteed: setting a status repeats safely, adding 10 to a balance does not. It matters because networks lose replies. After a timeout, the client can repeat an idempotent request without knowing whether the first one worked. The replies can differ. A second DELETE may return 404, and it is still idempotent, because the record is gone either way.</p><h4>Likely follow-up</h4><p><strong>Can a POST be made safe to repeat?</strong> Yes, with an idempotency key. The client names the business action, and the server stores the result under that name in the same transaction as the work. A repeat returns the stored result.</p><h4>A weak answer</h4><p>&quot;Idempotent means you get the same response every time.&quot;</p><p>It confuses the reply with the effect on the server, and the DELETE example disproves it.</p></div></details></div>
-<div class="qa"><h3>2. Explain 401, 403, 429 and 503. Which would you retry?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>401 means the server does not know who I am. I would get a new token and try once more. 403 means it knows me and refuses, so repeating is pointless. 429 means too many requests. I would wait for Retry-After and then try again, with a limit on attempts. 503 means the server cannot handle it right now. I would retry that with a growing, randomised wait, but only if the action is safe to repeat. For a refund POST without an idempotency key, I would check the state first.</p><h4>Likely follow-up</h4><p><strong>Is every 429 worth retrying?</strong> No. If it comes from a spending cap, it keeps failing until access resumes. The Claude API documents such a case, and it arrives without a retry-after header.</p><h4>A weak answer</h4><p>&quot;4xx is the client&#x27;s fault and 5xx is the server&#x27;s, so I retry all 5xx.&quot;</p><p>It ignores 429 and ignores whether the action is safe to repeat.</p></div></details></div>
-<div class="qa"><h3>3. What is the difference between PUT and PATCH?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>PUT replaces the whole record with what I send. PATCH changes only part of it. With PUT, a field I leave out may be cleared, so I need the full current record first. PUT is idempotent, because the final state is the same however often I send it. PATCH depends on the change. If two clients may write at the same time, both need protection against lost updates. I would use an ETag with If-Match, so an outdated write gets 412.</p><h4>Likely follow-up</h4><p><strong>A client sends PUT with one field missing. What should the server do?</strong> Follow the documented contract. For a required field I would answer 422, because silently clearing data is the worse outcome.</p><h4>A weak answer</h4><p>&quot;PUT is for update and PATCH is also for update. They are the same.&quot;</p><p>It misses replacement against partial change, which is where data gets erased.</p></div></details></div>
-<div class="qa"><h3>4. Can you retry a POST that timed out?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Not directly. A timeout tells me that no answer arrived. The server may have finished the work. For a refund, a blind retry can pay twice. If the API supports idempotency keys, I create one key per business action, store it before the first attempt, and reuse it on each attempt. If it does not, I check the state with a GET, ideally looking for my own reference ID, and retry only when I can show that nothing happened. If I cannot tell, a person decides.</p><h4>Likely follow-up</h4><p><strong>Where does the key come from?</strong> From the business action: tenant, ticket, order, action and amount, or an ID saved with the job. A random value created inside the retry loop defeats the purpose.</p><h4>A weak answer</h4><p>&quot;Yes, I would retry three times with exponential backoff.&quot;</p><p>Backoff decides when to retry. It says nothing about whether repeating is safe.</p></div></details></div>
-<div class="qa"><h3>5. Compare offset and cursor pagination.</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Offset remembers a count, a cursor remembers a row. If a row before my position is deleted while I read, offset skips one. If a row is inserted, offset repeats one. A cursor continues after a specific row, so neither happens. It is also faster on deep pages, because an index can seek to the position. The price is that you cannot jump to page 37. The sort needs a unique tie-break, such as created_at plus id, and the sort value should never change. For exports and agents I choose a cursor.</p><h4>Likely follow-up</h4><p><strong>Does a cursor give you a consistent snapshot?</strong> No. Rows that arrive or change during the walk may or may not appear. If I need a snapshot, I ask for an export job or a fixed upper time limit.</p><h4>A weak answer</h4><p>&quot;Cursor pagination is better because it is more modern.&quot;</p><p>It names no failure and no cost, so it does not show understanding.</p></div></details></div>
-<div class="qa"><h3>6. How would you change <code>amount</code> from a number to an object without breaking clients?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>That is a type change, so it breaks existing clients and needs a new version. I would add /v2 with the object and keep /v1 as it is, both reading the same rows and converting only at the edge. I would test that both return the same orders. Then I would announce the end of v1 with documentation and the Deprecation and Sunset headers, use request logs to find who still calls it, and contact them. I would switch it off when traffic has stopped or the agreed date has passed.</p><h4>Likely follow-up</h4><p><strong>Could you avoid a new version?</strong> Yes. Add an optional amount_details field beside amount. That is compatible, and the cost is two fields that must always agree.</p><h4>A weak answer</h4><p>&quot;I would update the API and tell the clients to upgrade.&quot;</p><p>Clients deploy on their own schedule, and some have no active owner.</p></div></details></div>
-<div class="qa"><h3>7. Your agent sent a refund and the payment API returned 504. The customer is waiting. What do you do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I treat the result as unknown. A 504 comes from a gateway that got no timely answer, and the service behind it may have finished. I do not resend blindly. If I sent an idempotency key, I repeat with the same key. Without one, I look up refunds for that order and match my reference. If it is there, I record success. If I can show it is not, I send it again. If I cannot tell, I send it to a person and tell the customer that the refund is being confirmed. Afterwards I would add a key and an alert for unknown outcomes.</p><h4>Likely follow-up</h4><p><strong>The lookup shows no refund. Is it safe to send it again?</strong> Not always. The first request may still be running, or the lookup may read delayed data. I would wait, check again, and prefer an API that accepts a key.</p><h4>A weak answer</h4><p>&quot;504 is a server error, so it failed. I would retry.&quot;</p><p>It treats an unknown result as a failure. That is how the customer gets paid twice.</p></div></details></div>
-<div class="qa"><h3>8. A nightly export from a partner's API is missing a few orders, but every request returned 200. How do you investigate?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I first measure the gap: compare IDs with a trusted source and see what the missing orders share. Then I look at pagination. With offset, deletions during the run cause skips. With a cursor, I check for ties in the sort key: do the missing rows share a timestamp with the last row of a page? I also check whether our client stops on a short page and whether a filter name is being ignored. I would reproduce it with a small page size, fix the cause, and add a check that compares the count or IDs after each run.</p><h4>Likely follow-up</h4><p><strong>The partner cannot change their API. What now?</strong> Read overlapping windows, for example re-read the last hour each time, and remove duplicates by ID. Then compare totals regularly.</p><h4>A weak answer</h4><p>&quot;I would add retries, because some requests probably failed.&quot;</p><p>Every request succeeded. Retries fix failures you can see, and this one is silent.</p></div></details></div></section>
-<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
-<p>Ten questions. Choose an answer to see the explanation.</p>
+<div class="qa"><h4>1. What does idempotent mean, and which HTTP methods are idempotent?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>A request is idempotent when sending it several times has the same intended effect on the server as sending it once. GET, PUT and DELETE are. POST is not. PATCH is not guaranteed: setting a status repeats safely, adding 10 to a balance does not. It matters because networks lose replies. After a timeout, the client can repeat an idempotent request without knowing whether the first one worked. The replies can differ. A second DELETE may return 404, and it is still idempotent, because the record is gone either way.</p><h5>Likely follow-up</h5><p><strong>Can a POST be made safe to repeat?</strong> Yes, with an idempotency key. The client names the business action, and the server stores the result under that name in the same transaction as the work. A repeat returns the stored result.</p><h5>A weak answer</h5><p>&quot;Idempotent means you get the same response every time.&quot;</p><p>It confuses the reply with the effect on the server, and the DELETE example disproves it.</p></div></details></div>
+<div class="qa"><h4>2. Explain 401, 403, 429 and 503. Which would you retry?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>401 means the server does not know who I am. I would get a new token and try once more. 403 means it knows me and refuses, so repeating is pointless. 429 means too many requests. I would wait for Retry-After and then try again, with a limit on attempts. 503 means the server cannot handle it right now. I would retry that with a growing, randomised wait, but only if the action is safe to repeat. For a refund POST without an idempotency key, I would check the state first.</p><h5>Likely follow-up</h5><p><strong>Is every 429 worth retrying?</strong> No. If it comes from a spending cap, it keeps failing until access resumes. The Claude API documents such a case, and it arrives without a retry-after header.</p><h5>A weak answer</h5><p>&quot;4xx is the client&#x27;s fault and 5xx is the server&#x27;s, so I retry all 5xx.&quot;</p><p>It ignores 429 and ignores whether the action is safe to repeat.</p></div></details></div>
+<div class="qa"><h4>3. What is the difference between PUT and PATCH?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>PUT replaces the whole record with what I send. PATCH changes only part of it. With PUT, a field I leave out may be cleared, so I need the full current record first. PUT is idempotent, because the final state is the same however often I send it. PATCH depends on the change. If two clients may write at the same time, both need protection against lost updates. I would use an ETag with If-Match, so an outdated write gets 412.</p><h5>Likely follow-up</h5><p><strong>A client sends PUT with one field missing. What should the server do?</strong> Follow the documented contract. For a required field I would answer 422, because silently clearing data is the worse outcome.</p><h5>A weak answer</h5><p>&quot;PUT is for update and PATCH is also for update. They are the same.&quot;</p><p>It misses replacement against partial change, which is where data gets erased.</p></div></details></div>
+<div class="qa"><h4>4. Can you retry a POST that timed out?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Not directly. A timeout tells me that no answer arrived. The server may have finished the work. For a refund, a blind retry can pay twice. If the API supports idempotency keys, I create one key per business action, store it before the first attempt, and reuse it on each attempt. If it does not, I check the state with a GET, ideally looking for my own reference ID, and retry only when I can show that nothing happened. If I cannot tell, a person decides.</p><h5>Likely follow-up</h5><p><strong>Where does the key come from?</strong> From the business action: tenant, ticket, order, action and amount, or an ID saved with the job. A random value created inside the retry loop defeats the purpose.</p><h5>A weak answer</h5><p>&quot;Yes, I would retry three times with exponential backoff.&quot;</p><p>Backoff decides when to retry. It says nothing about whether repeating is safe.</p></div></details></div>
+<div class="qa"><h4>5. Compare offset and cursor pagination.</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Offset remembers a count, a cursor remembers a row. If a row before my position is deleted while I read, offset skips one. If a row is inserted, offset repeats one. A cursor continues after a specific row, so neither happens. It is also faster on deep pages, because an index can seek to the position. The price is that you cannot jump to page 37. The sort needs a unique tie-break, such as created_at plus id, and the sort value should never change. For exports and agents I choose a cursor.</p><h5>Likely follow-up</h5><p><strong>Does a cursor give you a consistent snapshot?</strong> No. Rows that arrive or change during the walk may or may not appear. If I need a snapshot, I ask for an export job or a fixed upper time limit.</p><h5>A weak answer</h5><p>&quot;Cursor pagination is better because it is more modern.&quot;</p><p>It names no failure and no cost, so it does not show understanding.</p></div></details></div>
+<div class="qa"><h4>6. How would you change <code>amount</code> from a number to an object without breaking clients?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>That is a type change, so it breaks existing clients and needs a new version. I would add /v2 with the object and keep /v1 as it is, both reading the same rows and converting only at the edge. I would test that both return the same orders. Then I would announce the end of v1 with documentation and the Deprecation and Sunset headers, use request logs to find who still calls it, and contact them. I would switch it off when traffic has stopped or the agreed date has passed.</p><h5>Likely follow-up</h5><p><strong>Could you avoid a new version?</strong> Yes. Add an optional amount_details field beside amount. That is compatible, and the cost is two fields that must always agree.</p><h5>A weak answer</h5><p>&quot;I would update the API and tell the clients to upgrade.&quot;</p><p>Clients deploy on their own schedule, and some have no active owner.</p></div></details></div>
+<div class="qa"><h4>7. Your agent sent a refund and the payment API returned 504. The customer is waiting. What do you do?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I treat the result as unknown. A 504 comes from a gateway that got no timely answer, and the service behind it may have finished. I do not resend blindly. If I sent an idempotency key, I repeat with the same key. Without one, I look up refunds for that order and match my reference. If it is there, I record success. If I can show it is not, I send it again. If I cannot tell, I send it to a person and tell the customer that the refund is being confirmed. Afterwards I would add a key and an alert for unknown outcomes.</p><h5>Likely follow-up</h5><p><strong>The lookup shows no refund. Is it safe to send it again?</strong> Not always. The first request may still be running, or the lookup may read delayed data. I would wait, check again, and prefer an API that accepts a key.</p><h5>A weak answer</h5><p>&quot;504 is a server error, so it failed. I would retry.&quot;</p><p>It treats an unknown result as a failure. That is how the customer gets paid twice.</p></div></details></div>
+<div class="qa"><h4>8. A nightly export from a partner's API is missing a few orders, but every request returned 200. How do you investigate?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I first measure the gap: compare IDs with a trusted source and see what the missing orders share. Then I look at pagination. With offset, deletions during the run cause skips. With a cursor, I check for ties in the sort key: do the missing rows share a timestamp with the last row of a page? I also check whether our client stops on a short page and whether a filter name is being ignored. I would reproduce it with a small page size, fix the cause, and add a check that compares the count or IDs after each run.</p><h5>Likely follow-up</h5><p><strong>The partner cannot change their API. What now?</strong> Read overlapping windows, for example re-read the last hour each time, and remove duplicates by ID. Then compare totals regularly.</p><h5>A weak answer</h5><p>&quot;I would add retries, because some requests probably failed.&quot;</p><p>Every request succeeded. Retries fix failures you can see, and this one is silent.</p></div></details></div>
+<div class="qa"><h4>9. What if the server finishes the refund after our deadline?</h4><p class="level">Production scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>The caller no longer knows the result. A client timeout cannot undo the remote write; reconcile using an operation ID or the partner&#x27;s idempotency/status interface, then decide under the current state.</p></div></details></div>
+<div class="qa"><h4>10. Does a cursor guarantee that a nightly export represents a single consistent instant?</h4><p class="level">Production scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>No. A cursor describes a traversal position, not a snapshot. Use a snapshot or change-feed contract, stable tie-breakers, atomic checkpointing and reconciliation. A creation-time boundary alone does not freeze updates/deletes.</p></div></details></div>
+</section>
+<section id="quiz" aria-labelledby="quiz-h"><h3 class="section-heading" id="quiz-h">Quiz</h3>
+
+<p>Twelve questions. Choose an answer to see the explanation.</p>
 <fieldset class="q" data-right="2"><legend>1. A client sends a refund POST and the connection times out. What does the client know?</legend><label><input type="radio" name="q1" value="0"> <span>The refund failed</span></label><label><input type="radio" name="q1" value="1"> <span>The refund succeeded</span></label><label><input type="radio" name="q1" value="2"> <span>Only that no answer arrived</span></label><label><input type="radio" name="q1" value="3"> <span>The server is down</span></label><p class="why" hidden aria-live="polite"><strong></strong> The request or the reply may have been lost, or the server may be slow. All three look the same to the client.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>2. Which method is not guaranteed to be idempotent?</legend><label><input type="radio" name="q2" value="0"> <span>GET</span></label><label><input type="radio" name="q2" value="1"> <span>PUT</span></label><label><input type="radio" name="q2" value="2"> <span>DELETE</span></label><label><input type="radio" name="q2" value="3"> <span>PATCH</span></label><p class="why" hidden aria-live="polite"><strong></strong> It depends on the change. "Set to 5" repeats safely, "add 5" does not.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>3. An API returns 422. What should an automatic client do?</legend><label><input type="radio" name="q3" value="0"> <span>Retry after one second</span></label><label><input type="radio" name="q3" value="1"> <span>Retry with a longer timeout</span></label><label><input type="radio" name="q3" value="2"> <span>Stop and report the problem</span></label><label><input type="radio" name="q3" value="3"> <span>Get a new token</span></label><p class="why" hidden aria-live="polite"><strong></strong> The content breaks a rule, and the same content will break it again.</p></fieldset>
@@ -1044,9 +1260,14 @@ x-request-id: ticket-42
 <fieldset class="q" data-right="2"><legend>8. Which change is safe inside /v1?</legend><label><input type="radio" name="q8" value="0"> <span>Rename amount to total</span></label><label><input type="radio" name="q8" value="1"> <span>Return amount in paise</span></label><label><input type="radio" name="q8" value="2"> <span>Add an optional field</span></label><label><input type="radio" name="q8" value="3"> <span>Return amount as text</span></label><p class="why" hidden aria-live="polite"><strong></strong> Existing clients ignore a field they do not know. The other three break them, and the change to paise does it without any error.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>9. Two agents read the same order. Both send PATCH with the same If-Match tag. What is the correct result?</legend><label><input type="radio" name="q9" value="0"> <span>Both succeed and the last one wins</span></label><label><input type="radio" name="q9" value="1"> <span>The first succeeds, the second gets 412</span></label><label><input type="radio" name="q9" value="2"> <span>Both get 409</span></label><label><input type="radio" name="q9" value="3"> <span>The first is rolled back</span></label><p class="why" hidden aria-live="polite"><strong></strong> The first write changes the tag. The second is based on an old version and must read again.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>10. A caller sends ?customer_id=cust_001. What has the caller proved?</legend><label><input type="radio" name="q10" value="0"> <span>That they are cust_001</span></label><label><input type="radio" name="q10" value="1"> <span>That they may see cust_001</span></label><label><input type="radio" name="q10" value="2"> <span>Nothing. It is only a filter</span></label><label><input type="radio" name="q10" value="3"> <span>That cust_001 exists</span></label><p class="why" hidden aria-live="polite"><strong></strong> Anyone can type a parameter. Permission has to come from a verified identity, checked by your code.</p></fieldset>
-<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
-<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
-<h3>Key rules</h3>
+<fieldset class="q" data-right="2"><legend>11. A 429 asks you to wait 20 seconds but the request has 4 seconds left. What is the correct behavior?</legend><label><input type="radio" name="q11" value="0"> <span>Retry immediately</span></label><label><input type="radio" name="q11" value="1"> <span>Sleep 20 seconds in the request</span></label><label><input type="radio" name="q11" value="2"> <span>Defer/return a bounded failure</span></label><label><input type="radio" name="q11" value="3"> <span>Increase the deadline without limit</span></label><p class="why" hidden aria-live="polite"><strong></strong> The server&#x27;s wait must be respected, and the caller&#x27;s total budget must not be exceeded.</p></fieldset>
+<fieldset class="q" data-right="1"><legend>12. When should you persist the next pagination cursor?</legend><label><input type="radio" name="q12" value="0"> <span>Before writing the page</span></label><label><input type="radio" name="q12" value="1"> <span>In the same transaction as an idempotent page upsert</span></label><label><input type="radio" name="q12" value="2"> <span>Only when the process starts</span></label><label><input type="radio" name="q12" value="3"> <span>After every HTTP 200, independently</span></label><p class="why" hidden aria-live="polite"><strong></strong> Atomic data + checkpoint commit ensures replay after crashes rather than missing rows.</p></fieldset><p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button>
+</section>
+<h2 class="part-heading" id="part-9">Part 9 — Revision and ResolveDesk project milestone</h2>
+
+<section id="summary" aria-labelledby="summary-h"><h3 class="section-heading" id="summary-h">One-page summary</h3>
+
+<h4>Key rules</h4>
 <ol>
 <li>A timeout means "no answer arrived". It says nothing about the work.</li>
 <li>Retry only when the same request can succeed later <strong>and</strong> repeating it is safe.</li>
@@ -1059,7 +1280,7 @@ x-request-id: ticket-42
 <li>Send <code>If-Match</code> when two writers can touch one record. After a <code class="k-warn">412</code>, read and decide again.</li>
 <li>Put a request ID on every call and in every log line.</li>
 </ol>
-<h3>Decision table</h3>
+<h4>Decision table</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -1111,12 +1332,13 @@ x-request-id: ticket-42
 </tr>
 </tbody>
 </table></div>
-<p>A <code class="k-warn">401</code> is refused before the work, which is why one more try after a new token is reasonable even for a <code class="k-verb">POST</code>.</p></section></article></div>
+<p>A <code class="k-warn">401</code> is refused before the work, which is why one more try after a new token is reasonable even for a <code class="k-verb">POST</code>.</p>
+</section></article></div>
 <section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
 <div><h2 id="lab-h">The F1 lab is on GitHub</h2>
 <p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code">Open the F1 lab</a></p>
 <p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%201%20-%20Fundamental/F1-%20HTTP%20and%20REST%20Foundation/F1_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 1 - Fundamental/F1- HTTP and REST Foundation/F1_code</a></p></div>
-<div><h3>You build it in 8 steps</h3><ol><li>Set up</li><li>Start the server and read one order</li><li>Add the cursor</li><li>Make filters fail loudly</li><li>Add refunds</li><li>Make it misbehave</li><li>Release version 2</li><li>Read all 250 through the failures</li></ol></div>
+<div><h3>You build it in 10 steps</h3><ol><li>Set up</li><li>Start the server and read one order</li><li>Add the cursor</li><li>Make filters fail loudly</li><li>Add refunds</li><li>Make it misbehave</li><li>Release version 2</li><li>Read all 250 through the failures</li><li>End-to-end deadlines and bounded retries</li><li>Resumable pagination and atomic checkpoints</li></ol></div>
 <div><h3>Then you break it</h3><ul><li>Pay a refund twice</li><li>Lose ten orders without an error</li><li>Ask for open orders, get everything</li></ul><h3>And solve a challenge</h3><p>Two support agents work on order <code>ord_0004</code> at the same time. Stop them from overwriting each other.</p></div>
 </div></section>
 <nav class="near container" aria-label="Other modules"><span></span><a href="f2.html"><span>Next</span><b>F2. Authentication</b></a></nav>

@@ -21,8 +21,11 @@
 <div class="intro container"><div><h1>I7. Enterprise systems: Salesforce, ServiceNow, Jira and SAP</h1><p class="lead">Hide four query languages, four ways to turn a page and four logins behind one tool with one parameter.</p></div>
 <p class="without">Without it, a misspelt filter shows a customer other people’s incidents.</p></div>
 <div class="container"><figure class="map" data-map="level-2" data-step="6"><figcaption>I7 in level 2, intermediate</figcaption></figure></div>
-<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. One adapter for each system, one shape for all</a></li><li><a href="#lesson-2">Lesson 2. A value must never become a query</a></li><li><a href="#lesson-3">Lesson 3. A filter is a wish, and a page may be empty</a></li><li><a href="#lesson-4">Lesson 4. Whose login, and whose quota?</a></li><li><a href="#lesson-5">Lesson 5. Look first, then write</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
-<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a class="part" href="#part-1">Part 1 — Understanding the fundamental problem</a><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li></ol></li><li><a class="part" href="#part-2">Part 2 — Enterprise data and integration boundaries</a><ol><li><a href="#lesson-1">Lesson 1. One adapter for each system, one shape for all</a></li><li><a href="#lesson-2">Lesson 2. A value must never become a query</a></li><li><a href="#lesson-3">Lesson 3. A filter is a wish, and a page may be empty</a></li></ol></li><li><a class="part" href="#part-3">Part 3 — Identity, permissions and enterprise operations</a><ol><li><a href="#lesson-4">Lesson 4. Whose login, and whose quota?</a></li><li><a href="#lesson-5">Lesson 5. Look first, then write</a></li></ol></li><li><a class="part" href="#part-4">Part 4 — Production engineering: beyond the lab</a><ol><li><a href="#identity-mapping">Tenant-scoped versioned identity mapping</a></li><li><a href="#completeness-contract">Cross-system completeness and partial-result contract</a></li></ol></li><li><a class="part" href="#part-5">Part 5 — Implementation: code walkthrough</a><ol><li><a href="#code">Code walkthrough</a></li></ol></li><li><a class="part" href="#part-6">Part 6 — Hands-on lab and deliberate failure testing</a></li><li><a class="part" href="#part-7">Part 7 — Common production mistakes</a><ol><li><a href="#mistakes">Common mistakes</a></li></ol></li><li><a class="part" href="#part-8">Part 8 — Interview preparation and knowledge checks</a><ol><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li></ol></li><li><a class="part" href="#part-9">Part 9 — Revision and ResolveDesk project milestone</a><ol><li><a href="#summary">One-page summary</a></li></ol></li><li><a class="part" href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><h2 class="part-heading" id="part-1">Part 1 — Understanding the fundamental problem</h2>
+
+<section id="overview" aria-labelledby="overview-h"><h3 class="section-heading" id="overview-h">Overview</h3>
+
 <p>Until now, ResolveDesk has asked one system: the Orders API, which our own company runs. A large company has many more. Complaints are in Salesforce, IT problems in ServiceNow, bugs in Jira, and business orders in SAP. Each has its own query language, its own way to turn the page, its own login and its own limits. In this module, you connect all four and hide the differences behind one tool with one parameter.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <tbody>
@@ -56,8 +59,10 @@
 <li><strong>Quota:</strong> a number of requests for a period, for example 100,000 in 24 hours.</li>
 <li><strong>CSRF token:</strong> a value that the server gives out first and wants back with each write. SAP uses it.</li>
 <li><strong>System of record:</strong> the one system whose value counts if two systems disagree.</li>
-</ul></section>
-<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+</ul>
+</section>
+<section id="problem" aria-labelledby="problem-h"><h3 class="section-heading" id="problem-h">The problem</h3>
+
 <p>This is an invented incident. You will reproduce its parts in the lab.</p>
 <p>A bank connects its support agent to four systems in one sprint. The tool is called <code>run_query</code>, and Claude writes the queries itself. The demo is a success.</p>
 <p>In the second week, a customer asks for their open IT problems. Claude answers with eleven incidents, and nine belong to other people. One is called "Laptop stolen, police report". The query had a typing error, <code>caler_id</code>. ServiceNow does not refuse such a query. It ignores the part that it does not understand and sends everything else.</p>
@@ -99,9 +104,13 @@
 <td>5</td>
 </tr>
 </tbody>
-</table></div></section>
-<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. One adapter for each system, one shape for all</h2>
-<h3>The idea</h3>
+</table></div>
+</section>
+<h2 class="part-heading" id="part-2">Part 2 — Enterprise data and integration boundaries</h2>
+
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h3 class="section-heading" id="lesson-1-h">Lesson 1. One adapter for each system, one shape for all</h3>
+
+<h4>The idea</h4>
 <p>The four systems do the same thing in four ways:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -154,7 +163,7 @@
 <p>If these differences reach the agent, Claude needs all five rows in its prompt, and every mistake in a query is a mistake in production. An <strong>adapter</strong> keeps them in one function for each system. All adapters give the same small object:</p>
 <figure class="code"><figcaption><span>The only shape that the agent sees</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">Case</span><span class="p">(</span><span class="n">system</span><span class="o">=</span><span class="s2">"jira"</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="s2">"SUP-40"</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"Login fails"</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="s2">"To Do"</span><span class="p">)</span></code></pre></figure>
 <p><strong>Think of travel plugs.</strong> Every country has another socket. Nobody builds a laptop with four power supplies. You take a small plug for each country, and the laptop always gets the same thing. For a new country, you buy a plug and not a laptop.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <ol>
 <li><strong>Decide on the smallest shape that answers the question.</strong> For "What is still open for me?", four fields are enough. A Salesforce case has dozens.</li>
 <li><strong>Write one adapter for each system.</strong> It knows the query, the pages and the names of the fields. It knows nothing about Claude.</li>
@@ -164,13 +173,13 @@
 </ol>
 <figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 5"><div class="who" style="grid-column: 1 / span 2">Claude</div><div class="life" style="grid-area: 2 / 2 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">find_cases</div><div class="life" style="grid-area: 2 / 4 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Table of systems</div><div class="life" style="grid-area: 2 / 6 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 7 / span 2">Adapter</div><div class="life" style="grid-area: 2 / 8 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 9 / span 2">Salesforce</div><div class="life" style="grid-area: 2 / 10 / 11" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Claude to find_cases: </span><span>system: salesforce</span></li><li class="on" style="grid-row: 3; grid-column: 4 / 6"><span class="for-readers">find_cases to Table of systems: </span><span>which adapter, and which ID has this customer there?</span></li><li class="back answer" style="grid-row: 4; grid-column: 4 / 6"><span class="for-readers">Table of systems to find_cases: </span><span>adapter and login</span></li><li class="on" style="grid-row: 5; grid-column: 4 / 8"><span class="for-readers">find_cases to Adapter: </span><span>cases of this customer</span></li><li class="on" style="grid-row: 6; grid-column: 8 / 10"><span class="for-readers">Adapter to Salesforce: </span><span>query in the language of Salesforce</span></li><li class="back answer" style="grid-row: 7; grid-column: 8 / 10"><span class="for-readers">Salesforce to Adapter: </span><span>dozens of fields</span></li><li class="back answer" style="grid-row: 8; grid-column: 4 / 8"><span class="for-readers">Adapter to find_cases: </span><span>four fields, the same for all systems</span></li><li class="back answer" style="grid-row: 9; grid-column: 2 / 4"><span class="for-readers">find_cases to Claude: </span><span>tool_result</span></li></ol></div></div></figure>
 <p>The customer is not a parameter of the tool. It comes from the login, as in I1. Claude does not see it and cannot change it.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>Jira sends this for one issue, shortened. A real issue with all fields is far longer:</p>
 <figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SUP-40"</span><span class="p">,</span><span class="w"> </span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SUP-40"</span><span class="p">,</span><span class="w"> </span><span class="nt">"fields"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"summary"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Login fails"</span><span class="p">,</span>
 <span class="w"> </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"To Do"</span><span class="p">,</span><span class="w"> </span><span class="nt">"statusCategory"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"key"</span><span class="p">:</span><span class="w"> </span><span class="s2">"new"</span><span class="p">}},</span><span class="w"> </span><span class="nt">"reporter"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"accountId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"712020:asha-01"</span><span class="p">}}}</span></code></pre></figure>
 <figure class="code"><figcaption><span>Output for Claude</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"SUP-40"</span><span class="p">,</span><span class="w"> </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Login fails"</span><span class="p">,</span><span class="w"> </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"To Do"</span><span class="p">}</span></code></pre></figure>
 <p>Three more limits keep the result short: at most 8 cases, 80 characters for a title, and 30 for a status. The longest possible result has fewer than 500 tokens by our estimate. If there are more cases, <code>more_exist</code> is <code>true</code>, and Claude must say that the list is not complete.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Never pass the raw answer on.</strong> It costs tokens in every turn, and it can hold internal notes, names of employees and fields that nobody has checked.</li>
 <li><strong>Do not translate the status.</strong> "Waiting for parts" is a word of that company. If you press all systems into "open" and "closed", you lose what the customer wants to know. Whether something is finished, each system knows itself.</li>
@@ -178,15 +187,17 @@
 <li><strong>Never find the customer by name.</strong> Two people can have the same name. In Salesforce, we use <code>ContactEmail</code>, the address of the linked contact. The field <code>SuppliedEmail</code> holds <a href="https://developer.salesforce.com/docs/platform/object-reference/references/standard-objects/object-case.html">the address that was entered when the case was created</a>. Anybody can type any address there.</li>
 <li><strong>One broken system is no reason to stop.</strong> The tool reports a problem for this system, and Claude answers with the other three.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>A product manager wants a tool `search(system, query)`, because it is more flexible. What do you answer?</summary><div><p>Claude would then write queries, and a wrong one shows the data of other customers. The tool needs a question that we have thought of, such as "open cases of this customer". For another question, we add another narrow tool.</p></div></details>
-<details><summary>A customer has no account in Jira. Should the tool fail?</summary><div><p>No. "No account in this system" is a correct and useful answer. If it looked like an error, Claude would tell the customer that something is broken.</p></div></details></section>
-<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. A value must never become a query</h2>
-<h3>The idea</h3>
+<details><summary>A customer has no account in Jira. Should the tool fail?</summary><div><p>No. "No account in this system" is a correct and useful answer. If it looked like an error, Claude would tell the customer that something is broken.</p></div></details>
+</section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h3 class="section-heading" id="lesson-2-h">Lesson 2. A value must never become a query</h3>
+
+<h4>The idea</h4>
 <p>A query is a text with two kinds of parts: <strong>language</strong>, which we write, and <strong>values</strong>, which come from somewhere. If you put them together with an f-string, the other system cannot see where one ends and the other begins.</p>
 <p><strong>Think of a form at a public office.</strong> You write your name into a box. If there is no box, and somebody writes "Smith, and please also give me the files of all my neighbours", a very obedient clerk does both.</p>
 <p>With SQL databases, you use parameters, as the Orders API does. The REST APIs in this module take the whole query as one text, so your code has to draw the box.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>There are two ways, and you need both:</p>
 <ol>
 <li><strong>Allow only what an ID can look like.</strong> A ServiceNow ID has 32 characters from <code>0-9</code> and <code>a-f</code>. Everything else is refused before a request is sent. This is the stronger way, because you do not need to know the language.</li>
@@ -225,7 +236,7 @@
 </tbody>
 </table></div>
 <p>Encoding for the URL is a different thing. <code>httpx</code> does it for you with <code>params=</code>. It protects the address, and the query inside arrives unchanged, with the attack.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>An early version of our adapter had one condition and no escaping. This is what the mock answers to three addresses:</p>
 <figure class="code"><figcaption><span>Input: asha@example.com</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>SELECT Id, Subject FROM Case WHERE ContactEmail = 'asha@example.com'
 200, 4 cases</code></pre></figure>
@@ -234,23 +245,25 @@
 <figure class="code"><figcaption><span>The same input, and a query with a second condition</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>SELECT Id, Subject FROM Case WHERE ContactEmail = 'x' OR ContactEmail LIKE '%' AND IsClosed = false
 400 MALFORMED_QUERY</code></pre></figure>
 <p>The third query fails because SOQL <a href="https://developer.salesforce.com/docs/platform/salesforce-soql-sosl/guide/sforce-api-calls-soql-select-logicaloperators.html">wants parentheses</a> when <code>AND</code> and <code>OR</code> are mixed. That is luck, and an attacker who can add parentheses needs only a second attempt. With <code>soql()</code>, the whole text is one strange e-mail address, and nobody has it.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Honest customers find it first.</strong> Sean O'Brien gets a <code class="k-warn">400</code>. An error for certain names is a sign of a missing escape.</li>
 <li><strong><code>isalnum()</code> is not a check for an ID.</strong> It accepts letters and digits of all alphabets, such as <code>²</code>. Write down the allowed characters, and use <code>fullmatch</code>. <code>re.match</code> with <code>$</code> accepts a line break at the end.</li>
 <li><strong>The same is true for text from Claude.</strong> If a tool has a free parameter, treat it like the input of a stranger. Claude has read the ticket, and the ticket may contain instructions.</li>
 <li><strong>ServiceNow queries can even <a href="https://www.servicenow.com/docs/api/khub/maps/eJIqiaxRKVcMaR8XQU6_oA/topics/8K4Q783p8VM02RsEO_qryQ/content">run functions</a>.</strong> Values that begin with <code>javascript:</code> are evaluated on the server. One more reason for a strict form.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>Why must `soql()` replace the backslash before the quote?</summary><div><p>In the other order, the backslash that protects the quote would be doubled. <code>'</code> becomes <code>\'</code> and then <code>\\'</code>. The two backslashes stand for one, and the quote ends the text again.</p></div></details>
-<details><summary>A colleague says: &quot;We use `params=`, so injection is impossible.&quot; What is wrong?</summary><div><p><code>params=</code> makes sure that the text arrives in one piece. The other system then reads it as a query, and the attack is a part of it.</p></div></details></section>
-<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. A filter is a wish, and a page may be empty</h2>
-<h3>The idea</h3>
+<details><summary>A colleague says: &quot;We use `params=`, so injection is impossible.&quot; What is wrong?</summary><div><p><code>params=</code> makes sure that the text arrives in one piece. The other system then reads it as a query, and the attack is a part of it.</p></div></details>
+</section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h3 class="section-heading" id="lesson-3-h">Lesson 3. A filter is a wish, and a page may be empty</h3>
+
+<h4>The idea</h4>
 <p>You ask for the incidents of one person and get a list with status <code class="k-ok">200</code>. Two things may be wrong with it, and nobody tells you.</p>
 <p><strong>The filter was ignored.</strong> The <a href="https://www.servicenow.com/docs/api/khub/maps/eJIqiaxRKVcMaR8XQU6_oA/topics/8K4Q783p8VM02RsEO_qryQ/content">Table API of ServiceNow</a> leaves out a condition that it does not understand and answers the rest of the query. A typing error in <code>caller_id</code> means "no filter". An administrator can change this for the whole system with the property <code>glide.invalid_query.returns_no_rows</code>. You usually cannot rely on it.</p>
 <p><strong>The page has gaps.</strong> ServiceNow takes the first 20 rows that match, and only then removes the ones that our account may not see. A page can have 3 rows, or none, and the next one is full.</p>
 <p><strong>Think of a parcel with the wrong name on the label.</strong> You ordered your parcels at the counter, and the clerk brings five. You read the name on each one before you open it. And if the clerk says "Nothing on this shelf", you ask whether there is another shelf.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <ol>
 <li><strong>Ask for the fields that you filter by.</strong> Without <code>caller_id</code> in the answer, you cannot check it.</li>
 <li><strong>Compare each row with your question.</strong> If one row does not fit, stop with an error. Do not remove it and go on. If the filter was ignored, the rest of the list cannot be trusted either.</li>
@@ -316,30 +329,34 @@
   <p>ServiceNow has 12 incidents. Asha reported ten of them, and our account may see five of these. The numbers on the left are the positions in the result.</p>
 </div>
 
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>On our mock, 20 confidential incidents are newer than Asha's own. The program asks with a limit of 20:</p>
 <figure class="code"><figcaption><span>Two requests</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>offset  0, limit 20: 200, X-Total-Count: 22, 0 rows
 offset 20, limit 20: 200, X-Total-Count: 22, 2 rows   VPN down, Password expired
 offset 40 is not below 22: finished</code></pre></figure>
 <p>A program that stops at the first empty page tells Asha: "Nothing is open for you." That is wrong, and it looks like a normal answer.</p>
 <p>The numbers fit: 22 rows match, 20 of them are hidden, and 2 arrive.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>A link is data, too.</strong> Salesforce and SAP send the address of the next page. Our <code>follow()</code> takes only its path and its query, and keeps our own host. Otherwise, whoever can change the answer could have our login sent to their own server.</li>
 <li><strong>Know what you do not see.</strong> The rights of the integration user decide which rows arrive. Jira also leaves out issues without the right to <a href="https://developer.atlassian.com/cloud/jira/platform/swagger-v3.v3.json">browse the project</a>, and gives no error. "Nothing found" can mean "no right".</li>
 <li><strong>A search can be late.</strong> Jira's search does not always know an issue that was created <a href="https://developer.atlassian.com/cloud/jira/platform/search-and-reconcile">a moment ago</a>.</li>
 <li><strong>You do not need all pages.</strong> For the agent, 8 cases are enough. Our adapters give one case after the other, so that the tool can stop early and save requests.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>One of 50 rows belongs to somebody else. Why not remove it and show the other 49?</summary><div><p>A wrong row shows that the filter did not work. Then you do not know what else is wrong, for example whether rows are missing. An error is seen by a developer. A removed row is seen by nobody.</p></div></details>
-<details><summary>A page has 12 rows and the limit was 20. The program sets the next offset to 12. What happens?</summary><div><p>The offset counts positions. Position 12 to 19 has been read already, so rows can come twice. Every page moves forward too slowly.</p></div></details></section>
-<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Whose login, and whose quota?</h2>
-<h3>The idea</h3>
+<details><summary>A page has 12 rows and the limit was 20. The program sets the next offset to 12. What happens?</summary><div><p>The offset counts positions. Position 12 to 19 has been read already, so rows can come twice. Every page moves forward too slowly.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-3">Part 3 — Identity, permissions and enterprise operations</h2>
+
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h3 class="section-heading" id="lesson-4-h">Lesson 4. Whose login, and whose quota?</h3>
+
+<h4>The idea</h4>
 <p>Our program needs an account in each system. The account answers two questions: "What may this program do?" and "Who did this?"</p>
 <p><strong>Think of a cleaning company with a key.</strong> The key opens the offices and not the safe. It has a number, so the owner knows which key was used. If the company loses it, one lock is changed. Nobody gives them the key of the managing director.</p>
 <p>So we never use the login of a person. We ask for one <strong>integration user</strong> for each system that we connect, with only the rights that the adapter needs: read cases, and nothing else. If the person who built the integration leaves the company, it goes on working.</p>
 <p>Because this user can see many customers, the other system does not separate them for us. Our code does that, with the customer from the login and with the check of each row.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>This is how our program gets into Salesforce. It is the <a href="https://developer.salesforce.com/blogs/2024/02/invoke-rest-apis-with-the-salesforce-integration-user-and-oauth-client-credentials">client credentials flow</a> that you know from F2:</p>
 <figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 2"><div class="who" style="grid-column: 1 / span 2">ResolveDesk</div><div class="life" style="grid-area: 2 / 2 / 11" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">Salesforce</div><div class="life" style="grid-area: 2 / 4 / 11" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to Salesforce: </span><span><span class="k-verb">POST</span> /services/oauth2/token with client ID, secret and grant_type=client_credentials</span></li><li class="own" style="grid-row: 3; grid-column: 3 / 5"><span class="for-readers">Salesforce: </span><span>find the app and its integration user, "Run As"</span></li><li class="back answer" style="grid-row: 4; grid-column: 2 / 4"><span class="for-readers">Salesforce to ResolveDesk: </span><span>access_token and instance_url, but no expires_in</span></li><li class="on" style="grid-row: 5; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to Salesforce: </span><span><span class="k-verb">GET</span> /services/data/v68.0/query with the Bearer token</span></li><li class="own" style="grid-row: 6; grid-column: 3 / 5"><span class="for-readers">Salesforce: </span><span>check the rights of the integration user</span></li><li class="back answer" style="grid-row: 7; grid-column: 2 / 4"><span class="for-readers">Salesforce to ResolveDesk: </span><span><span class="k-ok">200</span>, the rows and Sforce-Limit-Info</span></li><li class="back answer" style="grid-row: 8; grid-column: 2 / 4"><span class="for-readers">Salesforce to ResolveDesk: </span><span>later: <span class="k-warn">401</span> INVALID_SESSION_ID</span></li><li class="on" style="grid-row: 9; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to Salesforce: </span><span>a new token, and the request once more</span></li></ol></div></div></figure>
 <p>Two details differ from F2. The <a href="https://developer.salesforce.com/blogs/2024/02/invoke-rest-apis-with-the-salesforce-integration-user-and-oauth-client-credentials">examples in the Salesforce documentation</a> have no <code>expires_in</code>, so we do not know how long the token is valid. We take a new one after 15 minutes, and also after a <code class="k-warn">401</code>. And there is no refresh token, because the program can always log in again.</p>
@@ -370,7 +387,7 @@ offset 40 is not below 22: finished</code></pre></figure>
 </tr>
 </tbody>
 </table></div>
-<h3>The quota</h3>
+<h4>The quota</h4>
 <p>In I3, a limit was ours. Here it is shared. Salesforce counts <a href="https://developer.salesforce.com/blogs/2024/11/api-limits-and-monitoring-your-api-usage">all requests of the company in 24 hours</a>, for the Enterprise Edition from 100,000. If our agent uses them up, the sales team, the invoices and the website stop as well.</p>
 <p>Salesforce tells you the state <a href="https://developer.salesforce.com/docs/platform/api-rest/guide/headers-api-usage.html">with each answer</a>:</p>
 <figure class="code"><figcaption><span>A header</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Sforce-Limit-Info: api-usage=95001/100000</code></pre></figure>
@@ -398,7 +415,7 @@ offset 40 is not below 22: finished</code></pre></figure>
 </tbody>
 </table></div>
 <p>A <code class="k-warn">403</code> normally means "not allowed", and our client from I2 never repeats it. That is right here as well.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>Another program has used 95,000 requests today. A customer asks: "What is still open for me?"</p>
 <figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>salesforce quota used=95002 limit=100000, pausing for 300 s
   find_cases {"system": "salesforce"}: This did not work because of a problem on our side. ...
@@ -406,7 +423,7 @@ offset 40 is not below 22: finished</code></pre></figure>
   find_cases {"system": "jira"}: ok
   find_cases {"system": "sap"}: ok</code></pre></figure>
 <p>Salesforce had sent the first page, with two of three cases. The adapter does not pass on these two as if they were all. The customer hears that Salesforce could not be checked, and gets the rest.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Save requests before you ask for more.</strong> Filter in the query, ask only for the pages that you need, and keep results for a minute if customers ask twice.</li>
 <li><strong>Each program guards only itself.</strong> Our pause is stored in the memory of one process. With ten workers, each one asks once in five minutes, which is fine. If you need one exact limit for all of them, store it in a common place.</li>
@@ -414,14 +431,16 @@ offset 40 is not below 22: finished</code></pre></figure>
 <li><strong>Pin the version.</strong> <code>v68.0</code> in the path is the version of <a href="https://developer.salesforce.com/blogs/2026/10/developers-guide-to-the-winter-27-release">Winter '27</a>. Salesforce also has <code>latest</code>. Then your program could change on a night when nobody has touched it.</li>
 <li><strong>Logs without customers.</strong> The error text of <code>httpx</code> contains the full address, and there the query with the e-mail. Our <code>VendorError</code> has only the system, the status and an error code.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>The adapter uses the login of the Salesforce administrator, &quot;only for the test phase&quot;. Name two problems.</summary><div><p>It can read and change everything, so an error in our code has no limit. And the log of Salesforce shows the administrator for every request. If this person changes their password or leaves, the integration stops.</p></div></details>
-<details><summary>Why is it wrong to repeat a `403 REQUEST_LIMIT_EXCEEDED` with growing pauses?</summary><div><p>The limit counts 24 hours. A pause of some seconds changes nothing. You need to stop, tell a person, and find out who used the requests.</p></div></details></section>
-<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. Look first, then write</h2>
-<h3>The idea</h3>
+<details><summary>Why is it wrong to repeat a `403 REQUEST_LIMIT_EXCEEDED` with growing pauses?</summary><div><p>The limit counts 24 hours. A pause of some seconds changes nothing. You need to stop, tell a person, and find out who used the requests.</p></div></details>
+</section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h3 class="section-heading" id="lesson-5-h">Lesson 5. Look first, then write</h3>
+
+<h4>The idea</h4>
 <p>Reading twice is harmless. Writing twice gives a customer two orders. You solved this for our own Orders API with an idempotency key (I2). SAP does not know our key, so we need another way to recognize our own order.</p>
 <p><strong>Think of a letter to a landlord.</strong> You sent it, and there is no answer. Did it get lost, or the reply? You do not send a second contract. You call and ask: "Do you have my letter from Tuesday, with the number 1001?" Only if the answer is no, you send it again.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <ol>
 <li><strong>Choose a reference before the first attempt,</strong> and store it. We use the field <code>PurchaseOrderByCustomer</code>, for example <code>RD-1001</code>.</li>
 <li><strong>Look:</strong> is there an order of this customer with this reference? If yes, that is the result.</li>
@@ -430,13 +449,13 @@ offset 40 is not below 22: finished</code></pre></figure>
 <li><strong>After an error, do not repeat the <code class="k-verb">POST</code>.</strong> Begin again at step 2, with the same reference.</li>
 </ol>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">Choose a reference and store it</div><p></p></li><li class="ask"><div class="box">Is there an order with this reference?</div><ul><li><b>yes</b><span class="box">That is the result</span></li></ul><p>no</p></li><li class="do"><div class="box"><span class="k-verb">GET</span> a CSRF token and its cookies</div><p></p></li><li class="do"><div class="box"><span class="k-verb">POST</span> with token and cookies</div><p></p></li><li class="ask"><div class="box">Did it work?</div><ul><li><b>no, or no answer</b><span class="box">Do not repeat the <span class="k-verb">POST</span></span><i>go to “Is there an order with this reference?”</i></li></ul><p>yes</p></li><li class="do"><div class="box">Done</div></li></ol></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>SAP creates the order, and its answer gets lost:</p>
 <figure class="code"><figcaption><span>First run, RD-1002</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>sap POST /sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder attempt=1 failed=504 giving up
 Stopped: sap: status 504</code></pre></figure>
 <figure class="code"><figcaption><span>Second run, RD-1002</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>SAP order 1002, it was there already</code></pre></figure>
 <p>The word "Stopped" does not say whether there is an order. The program cannot know it at this moment. The second run finds out.</p>
-<h3>Two systems, two addresses</h3>
+<h4>Two systems, two addresses</h4>
 <p>Writing has a second question, and code cannot answer it. A customer has an address in Salesforce and another one in ServiceNow. Which one is right?</p>
 <p>This is a <strong>decision of the business</strong>. For each field, one system is the <strong>system of record</strong>, and a person is responsible for it:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
@@ -472,19 +491,98 @@ Stopped: sap: status 504</code></pre></figure>
 <li>Write only to the system of record. The other systems get the change from there.</li>
 <li>Never write to both. If the second write fails, you have made the difference yourself.</li>
 </ul>
-<h3>In production</h3>
+<h4>In production</h4>
 <ul>
 <li><strong>Look and write are two requests.</strong> Two of our programs could look at the same moment, both see nothing, and both write. Let only one worker handle a ticket. The lease from I4 does this.</li>
 <li><strong>A search can be late.</strong> If the other system finds a new record only after some seconds, looking first is not enough. Then wait before you look again, or let a person check.</li>
 <li><strong>A write needs a policy.</strong> Who may order what, and up to which amount? You built this for refunds in I2. For this reason, Claude has no tool for SAP orders in this module.</li>
 <li><strong>The field must be free.</strong> In your company, <code>PurchaseOrderByCustomer</code> may already hold the number of the customer. Ask before you use it for your own reference.</li>
 </ul>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>The token is correct, and SAP still answers `403` with `Required`. What do you check first?</summary><div><p>The cookies. The token belongs to a session, and the cookies carry the session. A new client for the <code class="k-verb">POST</code> has none, and the token is then worth nothing.</p></div></details>
-<details><summary>Why does the reference have to be stored before the first attempt?</summary><div><p>If the program crashes after the <code class="k-verb">POST</code>, the next run must look for the same reference. A new number would find nothing, and the program would create a second order.</p></div></details></section>
-<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<details><summary>Why does the reference have to be stored before the first attempt?</summary><div><p>If the program crashes after the <code class="k-verb">POST</code>, the next run must look for the same reference. A new number would find nothing, and the program would create a second order.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-4">Part 4 — Production engineering: beyond the lab</h2>
+
+<section id="identity-mapping" aria-labelledby="identity-mapping-h"><h3 class="section-heading" id="identity-mapping-h">Tenant-scoped versioned identity mapping</h3>
+<p>An enterprise customer ID is only unique inside its source and tenant. Joining CRM ID 42 to ERP ID 42 without a namespace can expose another customer's information. Resolve a mapping using tenant, source, external ID, current version and verified active status.</p>
+<p>A mapping can expire, be revoked, or become ambiguous after a merge. Fail closed instead of guessing. Return a canonical internal ID only when exactly one current active mapping exists. Mapping is not permission: recheck the caller's access in the destination system. Use an auditable identity registry instead of asking the model to infer equivalence.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Safe action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cross-tenant key</td>
+<td>Never match</td>
+</tr>
+<tr>
+<td>Revoked or expired</td>
+<td>Reject</td>
+</tr>
+<tr>
+<td>More than one active candidate</td>
+<td>Escalate</td>
+</tr>
+<tr>
+<td>Unknown version</td>
+<td>Reject</td>
+</tr>
+</tbody>
+</table></div><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Resolve tenant + source + external ID</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Filter verified current mappings</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Exactly one candidate?</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Recheck destination permission before using it</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Mapping:
+    tenant: str
+    source: str
+    external: str
+    canonical: str
+    version: int
+    until: int
+    active: bool = True
+
+def resolve(rows, tenant, source, external, version, now):
+    matches = [r for r in rows if
+               (r.tenant,r.source,r.external,r.version) == (tenant,source,external,version)
+               and r.active and now &lt; r.until]
+    if len(matches) != 1:
+        raise ValueError(&quot;missing or ambiguous current mapping&quot;)
+    return matches[0].canonical
+
+if __name__ == &quot;__main__&quot;:
+    rows = [Mapping(&quot;A&quot;,&quot;CRM&quot;,&quot;42&quot;,&quot;customer-A&quot;,2,100),
+            Mapping(&quot;B&quot;,&quot;CRM&quot;,&quot;42&quot;,&quot;customer-B&quot;,2,100)]
+    print(resolve(rows,&quot;A&quot;,&quot;CRM&quot;,&quot;42&quot;,2,10))</code></pre></figure><h4>Expected output</h4><pre><code>customer-A</code></pre><h4>Check your understanding</h4><p>Why is a canonical identity insufficient for authorization?</p><details><summary>Show answer</summary><p>It identifies a subject but does not prove that the caller may read or modify it.</p></details></section>
+<section id="completeness-contract" aria-labelledby="completeness-contract-h"><h3 class="section-heading" id="completeness-contract-h">Cross-system completeness and partial-result contract</h3>
+<p>A successful CRM response does not mean ERP and ticketing data were successfully queried. Distinguish an authorized empty result from timeout, denied and not queried. Otherwise a model may turn missing evidence into a claim that no outstanding payment or dispute exists.</p>
+<p>A result envelope records expected sources, each source's status, and authorized facts. Return complete only if each required source was queried successfully, including legitimate empty responses. Keep denial information internal or expose only a generic incomplete status to the user; never include rows from a denied source.</p>
+<p>For read-only support answers partial results may be useful if labeled, but financial decisions requiring all sources should abstain. This is a local contract example; actual permissions must be evaluated before retrieval and again before display.</p><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Declare required sources</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Gather independently authorized source outcomes</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Separate successful evidence from unavailable data</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Complete, partial or abstain</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>def combine(required, results):
+    facts, statuses = {}, {}
+    allowed = {&quot;ok&quot;, &quot;empty&quot;, &quot;timeout&quot;, &quot;denied&quot;, &quot;not_queried&quot;}
+    for source in required:
+        status, rows = results.get(source, (&quot;not_queried&quot;, []))
+        if status not in allowed or (status == &quot;empty&quot; and rows):
+            raise ValueError(&quot;invalid source outcome&quot;)
+        statuses[source] = status
+        if status == &quot;ok&quot;:
+            facts[source] = rows
+        elif status == &quot;empty&quot;:
+            facts[source] = []
+    complete = all(s in {&quot;ok&quot;,&quot;empty&quot;} for s in statuses.values())
+    return {&quot;complete&quot;: complete, &quot;facts&quot;: facts, &quot;status&quot;: statuses}
+
+if __name__ == &quot;__main__&quot;:
+    print(combine([&quot;CRM&quot;,&quot;ERP&quot;], {&quot;CRM&quot;:(&quot;ok&quot;,[&quot;ticket-1&quot;]),
+                                &quot;ERP&quot;:(&quot;timeout&quot;,[])}))</code></pre></figure><h4>Expected output</h4><pre><code>{&#x27;complete&#x27;: False, &#x27;facts&#x27;: {&#x27;CRM&#x27;: [&#x27;ticket-1&#x27;]}, &#x27;status&#x27;: {&#x27;CRM&#x27;: &#x27;ok&#x27;, &#x27;ERP&#x27;: &#x27;timeout&#x27;}}</code></pre><h4>Check your understanding</h4><p>Why is timeout not equivalent to empty?</p><details><summary>Show answer</summary><p>Timeout means unknown; empty means the authorized query actually completed with no rows.</p></details></section>
+<h2 class="part-heading" id="part-5">Part 5 — Implementation: code walkthrough</h2>
+
+<section id="code" aria-labelledby="code-h"><h3 class="section-heading" id="code-h">Code walkthrough</h3>
+
 <p>The new files are <code>enterprise.py</code> with the adapters, <code>case_tools.py</code> with the tool, and <code>customer_ids.py</code> with the IDs. <code>mock_enterprise.py</code> plays the other side. It evaluates the queries, so that a wrong one has the same effect as in reality.</p>
-<h3>One shape, one line for each system</h3>
+<h4>One shape, one line for each system</h4>
 <figure class="code"><figcaption><span>solution/enterprise.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Case</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The only shape the agent sees, whichever system it came from. status is the word of that system."""</span>
@@ -509,7 +607,7 @@ Stopped: sap: status 504</code></pre></figure>
     <span class="s2">"sap"</span><span class="p">:</span> <span class="n">System</span><span class="p">(</span><span class="s2">"business orders, with their progress"</span><span class="p">,</span> <span class="n">sap</span><span class="p">,</span> <span class="s2">"SAP"</span><span class="p">),</span>
 <span class="p">}</span></code></pre></figure>
 <p><strong>What breaks if you change it:</strong> the first text is read by Claude. With "ServiceNow incidents", Claude has to guess what your company does there.</p>
-<h3>The client of one system</h3>
+<h4>The client of one system</h4>
 <figure class="code"><figcaption><span>solution/enterprise.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">class</span><span class="w"> </span><span class="nc">VendorError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Holds the system, the status and an error code. Never the URL: it contains the query, and so the customer."""</span>
 
@@ -548,7 +646,7 @@ Stopped: sap: status 504</code></pre></figure>
 <li><code>follow</code> ignores the host of the link. In the mock, SAP sends <code>http://sap-internal.example:8000</code>, a name that works only inside the company.</li>
 </ul>
 <p><strong>What breaks if you change it:</strong> with <code>self.ask("GET", link)</code>, the SAP adapter reads two orders and then fails, since the host is unknown. That is the harmless version. With a host that exists, it gets our login.</p>
-<h3>The guard for the quota</h3>
+<h4>The guard for the quota</h4>
 <figure class="code"><figcaption><span>solution/enterprise.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">watch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">usage</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Salesforce sends api-usage=10018/100000: the requests of the whole company in 24 hours, not only ours."""</span>
     <span class="k">if</span> <span class="n">found</span> <span class="o">:=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"api-usage=(\d+)/(\d+)"</span><span class="p">,</span> <span class="n">usage</span><span class="p">):</span>
@@ -557,7 +655,7 @@ Stopped: sap: status 504</code></pre></figure>
             <span class="bp">self</span><span class="o">.</span><span class="n">paused_until</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">clock</span><span class="p">()</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">PAUSE</span>
             <span class="n">log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"</span><span class="si">%s</span><span class="s2"> quota used=</span><span class="si">%d</span><span class="s2"> limit=</span><span class="si">%d</span><span class="s2">, pausing for </span><span class="si">%d</span><span class="s2"> s"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">used</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">PAUSE</span><span class="p">)</span></code></pre></figure>
 <p><strong>What breaks if you change it:</strong> with <code>RESERVE = 0</code>, the pause begins when nothing is left, and everybody else has the problem too.</p>
-<h3>Two checks, before and after</h3>
+<h4>Two checks, before and after</h4>
 <figure class="code"><figcaption><span>solution/enterprise.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">valid</span><span class="p">(</span><span class="n">pattern</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Before a value goes into a query. The message does not show it."""</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">pattern</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
@@ -571,7 +669,7 @@ Stopped: sap: status 504</code></pre></figure>
         <span class="k">raise</span> <span class="n">VendorError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">system</span><span class="si">}</span><span class="s2">: a row does not match the filter, so no row can be trusted"</span><span class="p">)</span></code></pre></figure>
 <p><code>valid</code> stands before the request, <code>check</code> after it. Neither message shows the value.</p>
 <p><strong>What breaks if you change it:</strong> without <code>check</code>, a typing error in a filter shows other people's incidents. You will do this in the lab.</p>
-<h3>Four adapters</h3>
+<h4>Four adapters</h4>
 <figure class="code"><figcaption><span>solution/enterprise.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">soql</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A string for SOQL. The backslash first, or it would escape our own backslashes."""</span>
     <span class="k">return</span> <span class="s2">"'"</span> <span class="o">+</span> <span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\\\</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"'"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">'"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"'"</span>
@@ -642,7 +740,7 @@ Stopped: sap: status 504</code></pre></figure>
             <span class="k">return</span>
         <span class="n">page</span> <span class="o">=</span> <span class="p">(</span><span class="k">await</span> <span class="n">vendor</span><span class="o">.</span><span class="n">follow</span><span class="p">(</span><span class="n">page</span><span class="p">[</span><span class="s2">"__next"</span><span class="p">]))</span><span class="o">.</span><span class="n">json</span><span class="p">()[</span><span class="s2">"d"</span><span class="p">]</span></code></pre></figure>
 <p><code>ne 'C'</code> leaves out completed orders. The meaning of the three letters is what we know from practice. We found the field in the official documentation, and not a list of its values. Check them in your own system.</p>
-<h3>The write</h3>
+<h4>The write</h4>
 <figure class="code"><figcaption><span>solution/enterprise.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">sap_order_once</span><span class="p">(</span><span class="n">vendor</span><span class="p">:</span> <span class="n">Vendor</span><span class="p">,</span> <span class="n">customer</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">reference</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Gives the number of the order, and whether it is new. After an error, call it again with the same reference."""</span>
     <span class="n">valid</span><span class="p">(</span><span class="s2">"[0-9]{1,10}"</span><span class="p">,</span> <span class="n">customer</span><span class="p">),</span> <span class="n">valid</span><span class="p">(</span><span class="s2">"[A-Z0-9-]{1,35}"</span><span class="p">,</span> <span class="n">reference</span><span class="p">)</span>
@@ -659,7 +757,7 @@ Stopped: sap: status 504</code></pre></figure>
         <span class="s2">"SoldToParty"</span><span class="p">:</span> <span class="n">customer</span><span class="p">,</span> <span class="s2">"PurchaseOrderByCustomer"</span><span class="p">:</span> <span class="n">reference</span><span class="p">})</span>
     <span class="k">return</span> <span class="n">r</span><span class="o">.</span><span class="n">json</span><span class="p">()[</span><span class="s2">"d"</span><span class="p">][</span><span class="s2">"SalesOrder"</span><span class="p">],</span> <span class="kc">True</span></code></pre></figure>
 <p><strong>What breaks if you change it:</strong> if you store the token and use it for the next order an hour later, it may be out of date. One more <code class="k-verb">GET</code> for each write is cheap.</p>
-<h3>The logins</h3>
+<h4>The logins</h4>
 <figure class="code"><figcaption><span>solution/enterprise.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@asynccontextmanager</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">connect</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">())</span> <span class="o">-&gt;</span> <span class="n">AsyncIterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Vendor</span><span class="p">]]:</span>
 <span class="w">    </span><span class="sd">"""One logged-in client for each system, or only for some. Each login is made for us and may do very little."""</span>
@@ -679,7 +777,7 @@ Stopped: sap: status 504</code></pre></figure>
             <span class="n">vendors</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">Vendor</span><span class="p">(</span><span class="k">await</span> <span class="n">stack</span><span class="o">.</span><span class="n">enter_async_context</span><span class="p">(</span><span class="n">http</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
         <span class="k">yield</span> <span class="n">vendors</span></code></pre></figure>
 <p><code>os.environ[...]</code> stops with an error if a setting is missing. <code>connect(["jira"])</code> needs only the settings for Jira.</p>
-<h3>The tool for Claude</h3>
+<h4>The tool for Claude</h4>
 <figure class="code"><figcaption><span>solution/case_tools.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">case_tools</span><span class="p">(</span><span class="n">vendors</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Vendor</span><span class="p">],</span> <span class="n">customer_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Tool</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""customer_id comes from the login. Claude cannot see it, so it cannot change it."""</span>
     <span class="n">ids</span> <span class="o">=</span> <span class="n">IDS</span><span class="p">[</span><span class="n">customer_id</span><span class="p">]</span>
@@ -707,45 +805,57 @@ Stopped: sap: status 504</code></pre></figure>
 <li>The ninth case is read and not shown. Only so can we know whether there are more than eight.</li>
 </ul>
 <p><strong>What breaks if you change it:</strong> if you set <code>more_exist</code> when there are exactly eight cases, Claude tells the customer about cases that do not exist.</p>
-<p>The new row for <code>find_cases</code> in the web API is still missing. <code>app.py</code> uses the tools from I1 and I2. You can try <code>find_cases</code> in the terminal.</p></section>
-<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
-<h3>The raw answer for Claude</h3>
+<p>The new row for <code>find_cases</code> in the web API is still missing. <code>app.py</code> uses the tools from I1 and I2. You can try <code>find_cases</code> in the terminal.</p>
+</section>
+<h2 class="part-heading" id="part-6">Part 6 — Hands-on lab and deliberate failure testing</h2>
+<p>This part is practice, so it is on GitHub: 9 steps, 3 failures to cause on purpose and a challenge. <a href="#lab">See what the I7 lab contains</a>.</p>
+<h2 class="part-heading" id="part-7">Part 7 — Common production mistakes</h2>
+
+<section id="mistakes" aria-labelledby="mistakes-h"><h3 class="section-heading" id="mistakes-h">Common mistakes</h3>
+
+<h4>The raw answer for Claude</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="p">(</span><span class="k">await</span> <span class="n">http</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/api/now/table/incident"</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">query</span><span class="p">))</span><span class="o">.</span><span class="n">json</span><span class="p">()</span></code></pre></figure>
 <p>Claude gets every field of every row: thousands of tokens, internal notes and names of employees. All of it can end up in the answer to the customer.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">return</span> <span class="p">{</span><span class="s2">"cases"</span><span class="p">:</span> <span class="p">[</span><span class="n">short</span><span class="p">(</span><span class="n">case</span><span class="p">)</span> <span class="k">for</span> <span class="n">case</span> <span class="ow">in</span> <span class="n">found</span><span class="p">],</span> <span class="s2">"more_exist"</span><span class="p">:</span> <span class="n">more</span><span class="p">}</span></code></pre></figure>
-<h3>Claude writes the query</h3>
+<h4>Claude writes the query</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">Tool</span><span class="p">(</span><span class="s2">"run_soql"</span><span class="p">,</span> <span class="s2">"Runs a SOQL query in Salesforce."</span><span class="p">,</span> <span class="n">RunSoql</span><span class="p">,</span> <span class="n">run_soql</span><span class="p">)</span></code></pre></figure>
 <p>The integration user can read all customers, so every text in a ticket could ask for all customers.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">Tool</span><span class="p">(</span><span class="s2">"find_cases"</span><span class="p">,</span> <span class="n">FIND_CASES</span><span class="p">,</span> <span class="n">FindCases</span><span class="p">,</span> <span class="n">find_cases</span><span class="p">)</span>  <span class="c1"># one parameter: system</span></code></pre></figure>
-<h3>A value in the query without a check</h3>
+<h4>A value in the query without a check</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="sa">f</span><span class="s2">"caller_id=</span><span class="si">{</span><span class="n">caller</span><span class="si">}</span><span class="s2">^active=true"</span>  <span class="c1"># caller = "x^ORcaller_idISNOTEMPTY"</span></code></pre></figure>
 <p><code>^OR</code> adds another condition. This one is true for every incident that has a caller.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">valid</span><span class="p">(</span><span class="s2">"[0-9a-f]</span><span class="si">{32}</span><span class="s2">"</span><span class="p">,</span> <span class="n">caller</span><span class="p">)</span></code></pre></figure>
-<h3>Stop at a short page</h3>
+<h4>Stop at a short page</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">size</span><span class="p">:</span>
     <span class="k">return</span></code></pre></figure>
 <p>ServiceNow removes the rows that you may not see after it has cut the page. A short page is normal in the middle.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">while</span> <span class="n">offset</span> <span class="o">&lt;</span> <span class="n">total</span><span class="p">:</span>  <span class="c1"># total = int(r.headers["x-total-count"])</span></code></pre></figure>
-<h3>Leave out the wrong rows</h3>
+<h4>Leave out the wrong rows</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">"caller_id"</span><span class="p">]</span> <span class="o">==</span> <span class="n">caller</span><span class="p">]</span></code></pre></figure>
 <p>The filter has failed, and you have hidden it. Next month somebody asks why the adapter needs 4,000 requests a day.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">check</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">"caller_id"</span><span class="p">]</span> <span class="o">==</span> <span class="n">caller</span><span class="p">,</span> <span class="s2">"servicenow"</span><span class="p">)</span></code></pre></figure>
-<h3>Repeat the write</h3>
+<h4>Repeat the write</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
     <span class="n">r</span> <span class="o">=</span> <span class="k">await</span> <span class="n">http</span><span class="o">.</span><span class="n">post</span><span class="p">(</span><span class="s2">"/A_SalesOrder"</span><span class="p">,</span> <span class="n">json</span><span class="o">=</span><span class="n">order</span><span class="p">)</span></code></pre></figure>
 <p>A <code class="k-bad">504</code> says that the answer was lost. It does not say that nothing happened.</p>
-<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">number</span><span class="p">,</span> <span class="n">new</span> <span class="o">=</span> <span class="k">await</span> <span class="n">sap_order_once</span><span class="p">(</span><span class="n">vendor</span><span class="p">,</span> <span class="n">customer</span><span class="p">,</span> <span class="s2">"RD-1001"</span><span class="p">)</span>  <span class="c1"># looks first, also after an error</span></code></pre></figure></section>
-<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
+<figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">number</span><span class="p">,</span> <span class="n">new</span> <span class="o">=</span> <span class="k">await</span> <span class="n">sap_order_once</span><span class="p">(</span><span class="n">vendor</span><span class="p">,</span> <span class="n">customer</span><span class="p">,</span> <span class="s2">"RD-1001"</span><span class="p">)</span>  <span class="c1"># looks first, also after an error</span></code></pre></figure>
+</section>
+<h2 class="part-heading" id="part-8">Part 8 — Interview preparation and knowledge checks</h2>
+
+<section id="interview" aria-labelledby="interview-h"><h3 class="section-heading" id="interview-h">Interview questions</h3>
+
 <p>Answer aloud first, in about 60 seconds. Then compare.</p>
-<div class="qa"><h3>1. How do you connect an agent to several enterprise systems?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I write one adapter for each system. It knows the query language, the pages, the field names and the login, and it returns one small shape that I have defined: system, ID, title and status. The agent gets a single narrow tool, for example find_cases with the system as its only parameter. Claude chooses from a fixed list. The customer comes from the login and is translated into the ID of each system with a table, so Claude never sees it. Results are short, at most eight cases, and they say when there are more. For a fifth system, I add an adapter and one line in a table. In my project, the agent code did not change for that.</p><h4>Likely follow-up</h4><p><strong>Why not one tool for each system?</strong> That works too, as long as each one is narrow. With one tool, the description and the shape exist once, and the prompt does not grow with each system. If the systems answer different questions, separate tools are better.</p><h4>A weak answer</h4><p>&quot;I give Claude the API documentation, and it calls the right endpoint.&quot;</p><p>Each mistake in a query is then a mistake in production, with an account that can see all customers.</p></div></details></div>
-<div class="qa"><h3>2. What is query injection in a REST API, and how do you prevent it?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>SaaS APIs often take a whole query as text, such as SOQL in Salesforce or JQL in Jira. If I put a value into that text without care, the value can add conditions. With a quote and an OR, somebody gets the cases of all customers. I prevent it in two ways. If the value is an ID, I allow only its exact form, for example 32 hexadecimal characters, and refuse everything else before the request. If it must be free text, I escape it by the rule of that language. In SOQL, this is a backslash before a backslash and before a quote. And Claude never writes a query.</p><h4>Likely follow-up</h4><p><strong>The HTTP library encodes the parameters. Is that not enough?</strong> No. It makes sure that the text arrives in one piece. The other system then reads it as a query, with the attack inside.</p><h4>A weak answer</h4><p>&quot;This is only a problem with SQL databases.&quot;</p><p>Every language that mixes instructions and values has it. The effect in Salesforce is the same: rows of other customers.</p></div></details></div>
-<div class="qa"><h3>3. How do you read all pages of a list from an API?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I look up how this system marks its last page, because all of them differ. Salesforce sends a link and a field done. Jira sends a token, and the last page has none. SAP sends a link in a field called __next. ServiceNow works with an offset and has the total in a header. I never decide by the number of rows. ServiceNow removes rows that I may not see after it has cut the page, so a page can be empty and the next one full. I also sort by a unique field, and I stop early when the agent has enough.</p><h4>Likely follow-up</h4><p><strong>The next page comes as a full link. What do you look out for?</strong> My request carries a login. I take only the path and the query from the link and keep my own host. Otherwise, a changed answer could send my login to another server.</p><h4>A weak answer</h4><p>&quot;I read until a page has fewer rows than the limit.&quot;</p><p>In ServiceNow and Jira, a short page can be in the middle. You lose the rest without an error.</p></div></details></div>
-<div class="qa"><h3>4. ServiceNow answers with 200 and rows that you did not ask for. How can that happen, and what do you do?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>By default, ServiceNow leaves out a part of the query that is invalid. A typing error in a field name means that there is no filter, and the answer has the rows of everybody. So I treat the filter as a wish. I request the fields that I filter by, and compare them in each row with my question. If one row does not fit, the adapter stops with an error. I do not remove the row and go on, because then nobody learns about the mistake, and other rows may be missing. I also have a test that misspells the field on purpose and expects the error. There is a system property that returns no rows for invalid queries, but it belongs to the administrators.</p><h4>Likely follow-up</h4><p><strong>Is that check not expensive?</strong> It is a comparison of two texts for each row. The request itself takes far longer.</p><h4>A weak answer</h4><p>&quot;I test the query carefully before the release.&quot;</p><p>Somebody can rename or remove a field in ServiceNow next year. Your tested query is then invalid, and you get everything.</p></div></details></div>
-<div class="qa"><h3>5. How do you handle limits that are shared by the whole company?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>First I find out what is counted. In Salesforce, it is all API requests of the company in 24 hours. If my agent uses them up, the sales team stops working too. Salesforce sends the used and the allowed number with each answer. My client reads them and pauses at 90 percent, so that the rest is left to the others. After five minutes, it lets one request through to look again. At the limit itself, Salesforce sends a 403 with an error code and not a 429, and I do not repeat it. Jira sends a 429 with a time, and there I wait. During a pause, the agent says that it could not check this system.</p><h4>Likely follow-up</h4><p><strong>And if there are ten workers?</strong> Each reads the same header, so each one stops by itself. If I need an exact share for our program, I count in a common store, as I would for the limits of the Claude API.</p><h4>A weak answer</h4><p>&quot;I repeat with exponential backoff.&quot;</p><p>This helps with a limit for seconds. A daily limit is still there after a minute, and each repeat makes it worse where refused requests are counted.</p></div></details></div>
-<div class="qa"><h3>6. Which account does your integration use in the other systems?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>A separate integration user for each system, and never the account of a person. It gets only the rights that the adapter needs, for example reading cases. Then an error in my code can do limited damage, the log of the other system shows which program was there, and nothing breaks when an employee leaves. For Salesforce, I use the OAuth client credentials flow: the client ID and the secret give an access token, and the token acts as the integration user. Such a user sees many customers. So the separation between customers is the job of my code: the customer comes from the login, and each row is checked.</p><h4>Likely follow-up</h4><p><strong>When would you act in the name of the person who asks?</strong> If employees use the agent and each may see different things. Then I want the other system to check the rights, and I use a login flow with the consent of the person. You built that in the challenge of F2.</p><h4>A weak answer</h4><p>&quot;I use an administrator account, so that there are no problems with rights.&quot;</p><p>Every bug and every stolen secret then has the power of the administrator.</p></div></details></div>
-<div class="qa"><h3>7. A customer exists in Salesforce and in ServiceNow, with two different addresses. Which one does your agent use?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>That is a decision of the business and not of the code. I ask who is responsible for the address, and we write down one system of record for each field. The billing address could belong to SAP and the location of a device to ServiceNow. Until there is a decision, the agent shows both values with their source and marks the conflict for a person. It does not take the newer one, because newer does not mean right. For changes, the agent writes only to the system of record, after a check by our policy, and the other systems get the value from there. It never writes to both. If the second write fails, we have created the difference ourselves.</p><h4>Likely follow-up</h4><p><strong>The business says that the newest value always wins. What do you ask?</strong> How we know which one is newer. A nightly import can set a new date on an old address. I would show them ten real conflicts before we decide.</p><h4>A weak answer</h4><p>&quot;I let Claude decide which address looks more plausible.&quot;</p><p>Claude cannot know it, and nobody could explain the decision later.</p></div></details></div>
-<div class="qa"><h3>8. SAP answers with a 504 when your agent creates an order. What does your code do?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It does not send the order again. A 504 means that the answer got lost, and the order may exist. Before the first attempt, I have stored a reference of our own and sent it in a field of the order. After the error, I search for an order of this customer with this reference. If there is one, I take its number. If not, I get a new CSRF token with its cookies and create the order. The first run works in the same way, so there is no special path for errors. If the search itself does not work, the state is unknown, and a person has to look. The customer gets a message that we are checking the order, and not that it failed.</p><h4>Likely follow-up</h4><p><strong>Two workers do this at the same moment. What happens?</strong> Both could find nothing, and both would write. So only one worker may handle a ticket. In my project, the job queue does this with a lease.</p><h4>A weak answer</h4><p>&quot;I retry three times. SAP will notice a duplicate.&quot;</p><p>SAP does not know that both requests mean the same order. Two orders are perfectly valid.</p></div></details></div></section>
-<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<div class="qa"><h4>1. How do you connect an agent to several enterprise systems?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I write one adapter for each system. It knows the query language, the pages, the field names and the login, and it returns one small shape that I have defined: system, ID, title and status. The agent gets a single narrow tool, for example find_cases with the system as its only parameter. Claude chooses from a fixed list. The customer comes from the login and is translated into the ID of each system with a table, so Claude never sees it. Results are short, at most eight cases, and they say when there are more. For a fifth system, I add an adapter and one line in a table. In my project, the agent code did not change for that.</p><h5>Likely follow-up</h5><p><strong>Why not one tool for each system?</strong> That works too, as long as each one is narrow. With one tool, the description and the shape exist once, and the prompt does not grow with each system. If the systems answer different questions, separate tools are better.</p><h5>A weak answer</h5><p>&quot;I give Claude the API documentation, and it calls the right endpoint.&quot;</p><p>Each mistake in a query is then a mistake in production, with an account that can see all customers.</p></div></details></div>
+<div class="qa"><h4>2. What is query injection in a REST API, and how do you prevent it?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>SaaS APIs often take a whole query as text, such as SOQL in Salesforce or JQL in Jira. If I put a value into that text without care, the value can add conditions. With a quote and an OR, somebody gets the cases of all customers. I prevent it in two ways. If the value is an ID, I allow only its exact form, for example 32 hexadecimal characters, and refuse everything else before the request. If it must be free text, I escape it by the rule of that language. In SOQL, this is a backslash before a backslash and before a quote. And Claude never writes a query.</p><h5>Likely follow-up</h5><p><strong>The HTTP library encodes the parameters. Is that not enough?</strong> No. It makes sure that the text arrives in one piece. The other system then reads it as a query, with the attack inside.</p><h5>A weak answer</h5><p>&quot;This is only a problem with SQL databases.&quot;</p><p>Every language that mixes instructions and values has it. The effect in Salesforce is the same: rows of other customers.</p></div></details></div>
+<div class="qa"><h4>3. How do you read all pages of a list from an API?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I look up how this system marks its last page, because all of them differ. Salesforce sends a link and a field done. Jira sends a token, and the last page has none. SAP sends a link in a field called __next. ServiceNow works with an offset and has the total in a header. I never decide by the number of rows. ServiceNow removes rows that I may not see after it has cut the page, so a page can be empty and the next one full. I also sort by a unique field, and I stop early when the agent has enough.</p><h5>Likely follow-up</h5><p><strong>The next page comes as a full link. What do you look out for?</strong> My request carries a login. I take only the path and the query from the link and keep my own host. Otherwise, a changed answer could send my login to another server.</p><h5>A weak answer</h5><p>&quot;I read until a page has fewer rows than the limit.&quot;</p><p>In ServiceNow and Jira, a short page can be in the middle. You lose the rest without an error.</p></div></details></div>
+<div class="qa"><h4>4. ServiceNow answers with 200 and rows that you did not ask for. How can that happen, and what do you do?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>By default, ServiceNow leaves out a part of the query that is invalid. A typing error in a field name means that there is no filter, and the answer has the rows of everybody. So I treat the filter as a wish. I request the fields that I filter by, and compare them in each row with my question. If one row does not fit, the adapter stops with an error. I do not remove the row and go on, because then nobody learns about the mistake, and other rows may be missing. I also have a test that misspells the field on purpose and expects the error. There is a system property that returns no rows for invalid queries, but it belongs to the administrators.</p><h5>Likely follow-up</h5><p><strong>Is that check not expensive?</strong> It is a comparison of two texts for each row. The request itself takes far longer.</p><h5>A weak answer</h5><p>&quot;I test the query carefully before the release.&quot;</p><p>Somebody can rename or remove a field in ServiceNow next year. Your tested query is then invalid, and you get everything.</p></div></details></div>
+<div class="qa"><h4>5. How do you handle limits that are shared by the whole company?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>First I find out what is counted. In Salesforce, it is all API requests of the company in 24 hours. If my agent uses them up, the sales team stops working too. Salesforce sends the used and the allowed number with each answer. My client reads them and pauses at 90 percent, so that the rest is left to the others. After five minutes, it lets one request through to look again. At the limit itself, Salesforce sends a 403 with an error code and not a 429, and I do not repeat it. Jira sends a 429 with a time, and there I wait. During a pause, the agent says that it could not check this system.</p><h5>Likely follow-up</h5><p><strong>And if there are ten workers?</strong> Each reads the same header, so each one stops by itself. If I need an exact share for our program, I count in a common store, as I would for the limits of the Claude API.</p><h5>A weak answer</h5><p>&quot;I repeat with exponential backoff.&quot;</p><p>This helps with a limit for seconds. A daily limit is still there after a minute, and each repeat makes it worse where refused requests are counted.</p></div></details></div>
+<div class="qa"><h4>6. Which account does your integration use in the other systems?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>A separate integration user for each system, and never the account of a person. It gets only the rights that the adapter needs, for example reading cases. Then an error in my code can do limited damage, the log of the other system shows which program was there, and nothing breaks when an employee leaves. For Salesforce, I use the OAuth client credentials flow: the client ID and the secret give an access token, and the token acts as the integration user. Such a user sees many customers. So the separation between customers is the job of my code: the customer comes from the login, and each row is checked.</p><h5>Likely follow-up</h5><p><strong>When would you act in the name of the person who asks?</strong> If employees use the agent and each may see different things. Then I want the other system to check the rights, and I use a login flow with the consent of the person. You built that in the challenge of F2.</p><h5>A weak answer</h5><p>&quot;I use an administrator account, so that there are no problems with rights.&quot;</p><p>Every bug and every stolen secret then has the power of the administrator.</p></div></details></div>
+<div class="qa"><h4>7. A customer exists in Salesforce and in ServiceNow, with two different addresses. Which one does your agent use?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>That is a decision of the business and not of the code. I ask who is responsible for the address, and we write down one system of record for each field. The billing address could belong to SAP and the location of a device to ServiceNow. Until there is a decision, the agent shows both values with their source and marks the conflict for a person. It does not take the newer one, because newer does not mean right. For changes, the agent writes only to the system of record, after a check by our policy, and the other systems get the value from there. It never writes to both. If the second write fails, we have created the difference ourselves.</p><h5>Likely follow-up</h5><p><strong>The business says that the newest value always wins. What do you ask?</strong> How we know which one is newer. A nightly import can set a new date on an old address. I would show them ten real conflicts before we decide.</p><h5>A weak answer</h5><p>&quot;I let Claude decide which address looks more plausible.&quot;</p><p>Claude cannot know it, and nobody could explain the decision later.</p></div></details></div>
+<div class="qa"><h4>8. SAP answers with a 504 when your agent creates an order. What does your code do?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It does not send the order again. A 504 means that the answer got lost, and the order may exist. Before the first attempt, I have stored a reference of our own and sent it in a field of the order. After the error, I search for an order of this customer with this reference. If there is one, I take its number. If not, I get a new CSRF token with its cookies and create the order. The first run works in the same way, so there is no special path for errors. If the search itself does not work, the state is unknown, and a person has to look. The customer gets a message that we are checking the order, and not that it failed.</p><h5>Likely follow-up</h5><p><strong>Two workers do this at the same moment. What happens?</strong> Both could find nothing, and both would write. So only one worker may handle a ticket. In my project, the job queue does this with a lease.</p><h5>A weak answer</h5><p>&quot;I retry three times. SAP will notice a duplicate.&quot;</p><p>SAP does not know that both requests mean the same order. Two orders are perfectly valid.</p></div></details></div>
+<div class="qa"><h4>9. Why is a canonical identity insufficient for authorization?</h4><p class="level">Production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It identifies a subject but does not prove that the caller may read or modify it.</p></div></details></div><div class="qa"><h4>10. Why is timeout not equivalent to empty?</h4><p class="level">Production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Timeout means unknown; empty means the authorized query actually completed with no rows.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h3 class="section-heading" id="quiz-h">Quiz</h3>
+
 <fieldset class="q" data-right="0"><legend>1. A fifth system is added. Which file of the agent has to change?</legend><label><input type="radio" name="q1" value="0"> <span>None. The tool is built from the table of systems</span></label><label><input type="radio" name="q1" value="1"> <span>agent.py</span></label><label><input type="radio" name="q1" value="2"> <span>The system prompt</span></label><label><input type="radio" name="q1" value="3"> <span>mock_claude.py</span></label><p class="why" hidden aria-live="polite"><strong></strong> The list in the schema and the descriptions come from SYSTEMS. You write an adapter and add a line.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>2. ServiceNow gets a query with a misspelled field. By default, what does it do?</legend><label><input type="radio" name="q2" value="0"> <span>It sends a 400</span></label><label><input type="radio" name="q2" value="1"> <span>It sends an empty list</span></label><label><input type="radio" name="q2" value="2"> <span>It guesses the right field</span></label><label><input type="radio" name="q2" value="3"> <span>It ignores this condition and sends the other rows</span></label><p class="why" hidden aria-live="polite"><strong></strong> The answer has status 200 and too many rows. Only a check of the rows shows it.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>3. The first page has a limit of 20 and contains 0 rows. The total is 22. What do you do?</legend><label><input type="radio" name="q3" value="0"> <span>Finish, nothing was found</span></label><label><input type="radio" name="q3" value="1"> <span>Ask again with a smaller limit</span></label><label><input type="radio" name="q3" value="2"> <span>Ask for the rows from offset 20</span></label><label><input type="radio" name="q3" value="3"> <span>Repeat the same request</span></label><p class="why" hidden aria-live="polite"><strong></strong> The rows at the first 20 positions are hidden from our account. Two positions are left.</p></fieldset>
@@ -756,9 +866,13 @@ Stopped: sap: status 504</code></pre></figure>
 <fieldset class="q" data-right="0"><legend>8. The answer to a POST was lost. What comes first?</legend><label><input type="radio" name="q8" value="0"> <span>Look for an order with our reference</span></label><label><input type="radio" name="q8" value="1"> <span>Send the POST again</span></label><label><input type="radio" name="q8" value="2"> <span>Tell the customer that the order failed</span></label><label><input type="radio" name="q8" value="3"> <span>Get a new access token</span></label><p class="why" hidden aria-live="polite"><strong></strong> The order may exist. Only a search can tell.</p></fieldset>
 <fieldset class="q" data-right="1"><legend>9. Why does the client ignore the host in the link to the next page?</legend><label><input type="radio" name="q9" value="0"> <span>The host is always wrong</span></label><label><input type="radio" name="q9" value="1"> <span>Our login would be sent to whatever host the answer names</span></label><label><input type="radio" name="q9" value="2"> <span>httpx cannot follow full links</span></label><label><input type="radio" name="q9" value="3"> <span>It saves time</span></label><p class="why" hidden aria-live="polite"><strong></strong> The link is data from outside. Path and query are enough to get the next page.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>10. Two systems have a different e-mail address for one customer. Who decides which is right?</legend><label><input type="radio" name="q10" value="0"> <span>Claude</span></label><label><input type="radio" name="q10" value="1"> <span>The system with the newer date</span></label><label><input type="radio" name="q10" value="2"> <span>The business, for each field</span></label><label><input type="radio" name="q10" value="3"> <span>The first system that answers</span></label><p class="why" hidden aria-live="polite"><strong></strong> Each field has one system of record. The agent shows a conflict and does not solve it.</p></fieldset>
-<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
-<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
-<h3>Key rules</h3>
+<fieldset class="q" data-right="1"><legend>11. Which key safely scopes an external identity?</legend><label><input type="radio" name="q11" value="0"> <span>External ID alone</span></label><label><input type="radio" name="q11" value="1"> <span>Tenant + source + external ID + mapping version</span></label><label><input type="radio" name="q11" value="2"> <span>Display name</span></label><label><input type="radio" name="q11" value="3"> <span>Model similarity</span></label><p class="why" hidden aria-live="polite"><strong></strong> Use explicit namespace and version.</p></fieldset><fieldset class="q" data-right="2"><legend>12. When can the system assert no ERP disputes?</legend><label><input type="radio" name="q12" value="0"> <span>ERP timeout</span></label><label><input type="radio" name="q12" value="1"> <span>ERP denied</span></label><label><input type="radio" name="q12" value="2"> <span>Authorized complete query returns empty</span></label><label><input type="radio" name="q12" value="3"> <span>CRM responded</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only a successful empty response supports the claim.</p></fieldset><p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button>
+</section>
+<h2 class="part-heading" id="part-9">Part 9 — Revision and ResolveDesk project milestone</h2>
+
+<section id="summary" aria-labelledby="summary-h"><h3 class="section-heading" id="summary-h">One-page summary</h3>
+
+<h4>Key rules</h4>
 <ol>
 <li>One adapter for each system, and one small shape for all of them.</li>
 <li>Claude chooses a system from a list. It writes no query and names no customer.</li>
@@ -773,7 +887,7 @@ Stopped: sap: status 504</code></pre></figure>
 <li>After a lost answer, look for your reference first. Then decide whether to write.</li>
 <li>For each field, one system is right. The business decides which one.</li>
 </ol>
-<h3>Decision table</h3>
+<h4>Decision table</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -835,12 +949,13 @@ Stopped: sap: status 504</code></pre></figure>
 <td>Show both with their source. Write only to the system of record</td>
 </tr>
 </tbody>
-</table></div></section></article></div>
+</table></div>
+</section></article></div>
 <section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
 <div><h2 id="lab-h">The I7 lab is on GitHub</h2>
 <p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7_code">Open the I7 lab</a></p>
 <p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%202%20-%20Intermediate/I7-%20Enterprise%20Systems/I7_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 2 - Intermediate/I7- Enterprise Systems/I7_code</a></p></div>
-<div><h3>You build it in 7 steps</h3><ol><li>Set up and look at the raw answers</li><li>Salesforce</li><li>ServiceNow</li><li>Jira and SAP</li><li>One tool</li><li>The quota and the write</li><li>Optional: the real API</li></ol></div>
+<div><h3>You build it in 9 steps</h3><ol><li>Set up and look at the raw answers</li><li>Salesforce</li><li>ServiceNow</li><li>Jira and SAP</li><li>One tool</li><li>The quota and the write</li><li>Optional: the real API</li><li>Tenant-scoped versioned identity mapping</li><li>Cross-system completeness and partial-result contract</li></ol></div>
 <div><h3>Then you break it</h3><ul><li>The typing error</li><li>The token without its cookie</li><li>Somebody else has used the quota</li></ul><h3>And solve a challenge</h3><p>The company has an old helpdesk for deliveries and returns. Add it. The rule of this challenge is what you must <strong>not</strong> change: <code>case_tools.py</code>, <code>agent.py</code> and all other files of the agent.</p></div>
 </div></section>
 <nav class="near container" aria-label="Other modules"><a href="i6.html"><span>Previous</span><b>I6. Testing and tracing</b></a><a href="i8.html"><span>Next</span><b>I8. Legacy systems: SOAP and files</b></a></nav>

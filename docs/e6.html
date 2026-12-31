@@ -21,8 +21,11 @@
 <div class="intro container"><div><h1>E6. Load, failure and defending the design</h1><p class="lead">Calculate what ResolveDesk can carry, break it in five ways with proof, and explain on two pages why it is built like this.</p></div>
 <p class="without">Without it, “tested with 1,000 users” means a fake model that answers at once.</p></div>
 <div class="container"><figure class="map" data-map="level-3" data-step="5"><figcaption>E6 in level 3, expert</figcaption></figure></div>
-<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li><li><a href="#lesson-1">Lesson 1. The average hides the customer who waits</a></li><li><a href="#lesson-2">Lesson 2. How much fits, and what runs out first</a></li><li><a href="#lesson-3">Lesson 3. What a load test proves</a></li><li><a href="#lesson-4">Lesson 4. Break it before your customers do</a></li><li><a href="#lesson-5">Lesson 5. Defend the design</a></li><li><a href="#code">Code walkthrough</a></li><li><a href="#mistakes">Common mistakes</a></li><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li><li><a href="#summary">One-page summary</a></li><li><a href="#checkpoint">Checkpoint 3: answers</a></li><li><a href="#mock-interview">Mock interview, 45 minutes</a></li><li><a href="#confused">Easily confused</a></li><li><a href="#lab">Lab on GitHub</a></li></ol></nav></details>
-<article><section id="overview" aria-labelledby="overview-h"><h2 id="overview-h">Overview</h2>
+<div class="reader container"><details class="toc" open><summary>In this module</summary><nav aria-label="In this module"><ol><li><a class="part" href="#part-1">Part 1 — Understanding the fundamental problem</a><ol><li><a href="#overview">Overview</a></li><li><a href="#problem">The problem</a></li></ol></li><li><a class="part" href="#part-2">Part 2 — Latency, capacity and workload measurement</a><ol><li><a href="#lesson-1">Lesson 1. The average hides the customer who waits</a></li><li><a href="#lesson-2">Lesson 2. How much fits, and what runs out first</a></li><li><a href="#lesson-3">Lesson 3. What a load test proves</a></li></ol></li><li><a class="part" href="#part-3">Part 3 — Failure drills and design defense</a><ol><li><a href="#lesson-4">Lesson 4. Break it before your customers do</a></li><li><a href="#lesson-5">Lesson 5. Defend the design</a></li></ol></li><li><a class="part" href="#part-4">Part 4 — Production engineering: beyond the lab</a><ol><li><a href="#slo-burn-rate">Multi-window SLO error-budget burn alerting</a></li><li><a href="#recovery-drain">Backlog drain budget and controlled recovery ramp</a></li></ol></li><li><a class="part" href="#part-5">Part 5 — Implementation: code walkthrough</a><ol><li><a href="#code">Code walkthrough</a></li></ol></li><li><a class="part" href="#part-6">Part 6 — Hands-on lab and deliberate failure testing</a></li><li><a class="part" href="#part-7">Part 7 — Common production mistakes</a><ol><li><a href="#mistakes">Common mistakes</a></li></ol></li><li><a class="part" href="#part-8">Part 8 — Interview preparation and knowledge checks</a><ol><li><a href="#interview">Interview questions</a></li><li><a href="#quiz">Quiz</a></li></ol></li><li><a class="part" href="#part-9">Part 9 — Revision and ResolveDesk project milestone</a><ol><li><a href="#summary">One-page summary</a></li></ol></li><li><a class="part" href="#part-10">Part 10 — Level 3 checkpoint, capstone and applied AI interview review</a><ol><li><a href="#checkpoint">Checkpoint 3: answers</a></li><li><a href="#mock-interview">Mock interview, 45 minutes</a></li><li><a href="#confused">Easily confused</a></li></ol></li><li><a class="part" href="#lab">Lab on GitHub</a></li></ol></nav></details>
+<article><h2 class="part-heading" id="part-1">Part 1 — Understanding the fundamental problem</h2>
+
+<section id="overview" aria-labelledby="overview-h"><h3 class="section-heading" id="overview-h">Overview</h3>
+
 <p>ResolveDesk has all its parts now. This last module asks three questions about them. How much can it carry? What happens when something breaks? And can you explain to a critical colleague why you built it this way? You measure, you calculate, you break five things on purpose, and you write two pages.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <tbody>
@@ -54,8 +57,10 @@
 <li><strong>Drill:</strong> a failure that you cause yourself, with a promise that you check afterwards.</li>
 <li><strong>Design document:</strong> a short text that explains what you built, why, and what you rejected.</li>
 </ul>
-<p><strong>One warning before you begin.</strong> Every number that you measure here comes from a mock. It says something about your own program and nothing about Claude. Say so whenever you show it to somebody.</p></section>
-<section id="problem" aria-labelledby="problem-h"><h2 id="problem-h">The problem</h2>
+<p><strong>One warning before you begin.</strong> Every number that you measure here comes from a mock. It says something about your own program and nothing about Claude. Say so whenever you show it to somebody.</p>
+</section>
+<section id="problem" aria-labelledby="problem-h"><h3 class="section-heading" id="problem-h">The problem</h3>
+
 <p>This is an invented incident. You will reproduce its parts in the lab.</p>
 <p>A team shows its support agent to the management. A slide says "Average answer time 4 seconds. Tested with 1,000 users." The test ran against a fake Claude that answers at once.</p>
 <p>On the first day of the sale, the real one gets five requests each second. After some minutes, the API answers with 429. The average is still fine, because most tickets are quick. One customer in twenty waits for more than a minute, and nobody sees it on the slide.</p>
@@ -96,13 +101,17 @@
 <td>5</td>
 </tr>
 </tbody>
-</table></div></section>
-<section id="lesson-1" aria-labelledby="lesson-1-h"><h2 id="lesson-1-h">Lesson 1. The average hides the customer who waits</h2>
-<h3>The idea</h3>
+</table></div>
+</section>
+<h2 class="part-heading" id="part-2">Part 2 — Latency, capacity and workload measurement</h2>
+
+<section id="lesson-1" aria-labelledby="lesson-1-h"><h3 class="section-heading" id="lesson-1-h">Lesson 1. The average hides the customer who waits</h3>
+
+<h4>The idea</h4>
 <p>You want one number that says how fast the system is. The average is the wrong one. Nine tickets take 2 seconds and one takes 60. The average is 7.8 seconds, and no ticket took 7.8 seconds. It describes nobody.</p>
 <p>A percentile describes real tickets. Sort all times. p50 is the one in the middle, and p95 is the one that 95 of 100 do not exceed. In the example, p50 is 2 seconds and p95 is 60. Now you know both: the normal case is fine, and somebody has a bad day.</p>
 <p><strong>Think of a bus line.</strong> "On average two minutes late" does not help you to catch a train. "19 of 20 buses are less than six minutes late" does. You plan with this number.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>For each ticket, <code>measure.py</code> reads the trace of I6:</p>
 <ol>
 <li><strong>Time.</strong> It starts when the webhook arrives and ends when the last attempt has ended. Pauses count, because the customer waits during a pause too.</li>
@@ -112,25 +121,27 @@
 </ol>
 <figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 3"><div class="who" style="grid-column: 1 / span 2">Shop</div><div class="life" style="grid-area: 2 / 2 / 9" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">App</div><div class="life" style="grid-area: 2 / 4 / 9" aria-hidden="true"></div><div class="who" style="grid-column: 5 / span 2">Worker</div><div class="life" style="grid-area: 2 / 6 / 9" aria-hidden="true"></div><ol><li class="on" style="grid-row: 2; grid-column: 2 / 4"><span class="for-readers">Shop to App: </span><span>webhook. The clock starts</span></li><li class="on" style="grid-row: 3; grid-column: 4 / 6"><span class="for-readers">App to Worker: </span><span>the job waits in the queue</span></li><li class="own" style="grid-row: 4; grid-column: 5 / 7"><span class="for-readers">Worker: </span><span>attempt 1 fails. It costs money too</span></li><li class="own" style="grid-row: 5; grid-column: 5 / 7"><span class="for-readers">Worker: </span><span>a pause. The customer waits, so it counts</span></li><li class="own" style="grid-row: 6; grid-column: 5 / 7"><span class="for-readers">Worker: </span><span>attempt 2 ends: done or dead. The clock stops</span></li><li class="own" style="grid-row: 7; grid-column: 1 / 7"><span class="for-readers">Shop: </span><span>time, end, money and tokens of this ticket</span></li></ol></div></div></figure>
 <p>A chat has one more number: the <strong>time to first token</strong>, or here "first words". The customer sees this before anything else. You measure it at the client, because only the client knows when something was visible.</p>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <figure class="code"><figcaption><span>Input: ten tickets, in seconds</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>2, 2, 2, 60, 2, 2, 2, 2, 2, 2</code></pre></figure>
 <figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>average 7.8   p50 2   p95 60</code></pre></figure>
 <p>With ten values, p95 is the same as the largest one. That is a hint, and no measurement yet. For p99 you need at least 100 values, or it says only "the worst that I have seen". <code>measure.py</code> then writes <code>too few</code>.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>Cost for each solved ticket.</strong> Divide all the money by the number of solved tickets. A dead ticket has cost tokens too, and somebody has to pay for them. Cost for each request looks nice and hides retries.</p>
 <p><strong>Never average percentiles.</strong> The p95 of today is not the average of 24 hourly p95 values. Keep the single times, or use a histogram, and calculate from them.</p>
 <p><strong>Choose a promise.</strong> For example: "95% of all tickets have an answer within two minutes." Such a promise is called a service level objective, or SLO. Without it, nobody can say whether 40 seconds are good or bad.</p>
 <p><strong>Split the numbers.</strong> Look at each shop and each kind of ticket separately. A small shop with a problem disappears in the numbers of the large one.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>p50 is 3 seconds and p95 is 70 seconds. Where do you look first?</summary><div><p>At single slow tickets, in their traces. The normal way is fast, so the model is not slow in general. Something happens to some of them: a retry, a pause, a slow foreign system or a full queue. The trace shows where the 70 seconds went.</p></div></details>
-<details><summary>A colleague reports a p99 from 30 tickets. What do you say?</summary><div><p>It is the slowest of the 30 tickets. With 30 values, nobody can say what one ticket in a hundred does. Report p50, name the largest value, and collect more.</p></div></details></section>
-<section id="lesson-2" aria-labelledby="lesson-2-h"><h2 id="lesson-2-h">Lesson 2. How much fits, and what runs out first</h2>
-<h3>The idea</h3>
+<details><summary>A colleague reports a p99 from 30 tickets. What do you say?</summary><div><p>It is the slowest of the 30 tickets. With 30 values, nobody can say what one ticket in a hundred does. Report p50, name the largest value, and collect more.</p></div></details>
+</section>
+<section id="lesson-2" aria-labelledby="lesson-2-h"><h3 class="section-heading" id="lesson-2-h">Lesson 2. How much fits, and what runs out first</h3>
+
+<h4>The idea</h4>
 <p>You can calculate a lot before you test anything. Two small formulas are enough.</p>
 <p>The first is <strong>Little's law</strong>: calls in flight = calls for each second × seconds for each call. It holds for the average in a steady state, and it does not matter how the single times are distributed.</p>
 <p>The second is multiplication: calls for each minute × tokens for each call. You compare the result with your limits.</p>
 <p><strong>Think of a restaurant.</strong> Two groups arrive every ten minutes, and each stays for an hour. Then twelve tables are taken on average. If you have ten, there is a queue at the door, however fast the cook is.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>The Claude API has <a href="https://platform.claude.com/docs/en/api/rate-limits">three limits for each class of models</a>, for your whole organization: requests, input tokens and output tokens per minute. These are the ones for Claude Sonnet 5.6, checked on 30 December 2026:</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -169,7 +180,7 @@
 <li><strong>A minute is not a minute.</strong> The limit can be enforced in shorter steps. 60 requests per minute can mean one each second.</li>
 <li><strong>Growing fast is limited too.</strong> If your traffic jumps, you can get a 429 with the code <code>ramp_limit_exceeded</code>, although you are below the limits of the table.</li>
 </ol>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python capacity.py --per-second 5 --seconds 12 --input 4000 --output 500</code></pre></figure>
 <figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>calls in flight, on average: 60
 for each minute       needed   Start   Build   Scale
@@ -204,21 +215,23 @@ Scale: input tokens run out first, at 8.33 times this load</code></pre></figure>
   <p>Limits for Claude Sonnet 5.6, checked on 30 December 2026. Try this: start enough workers, raise the calls to 50, and then find out what the cache can do.</p>
 </div>
 
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>Do not plan with 100%.</strong> Little's law gives an average. Real traffic comes in waves, and near 100% the queue grows quickly. Plan with 60% to 70% of a limit.</p>
 <p><strong>A cache is capacity.</strong> With 80% of the input from the cache, the 1.2 million tokens become 240,000. That is five times as much room for the input, for a few lines of code. Then output tokens run out first.</p>
 <p><strong>Raise the load in steps.</strong> A campaign that starts at noon for all customers is a jump. Let the first shops start earlier.</p>
 <p><strong>Look at the real numbers.</strong> The page Usage in the Console shows your highest uncached input per minute and your cache rate. Each answer has headers such as <code>anthropic-ratelimit-input-tokens-remaining</code>.</p>
 <p><strong>The foreign system has a limit too.</strong> An agent asks the Orders API several times for one ticket. If 60 agents do this at the same time, a system that was built for a website can fall over. Nobody sends you a table of its limits. Ask its team.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>The calls take 24 seconds and no longer 12. The number of tickets is the same. What changes?</summary><div><p>Twice as many calls are in flight, 120 instead of 60. You need twice as many slots. The tokens per minute stay the same, because the same number of calls arrives. A slower model therefore uses up your workers and not your rate limit.</p></div></details>
-<details><summary>Why does &quot;just start more workers&quot; not help at ten times the load?</summary><div><p>12 million uncached input tokens per minute are more than tier Scale allows. More workers would only collect more 429 errors. First comes the cache, then a higher limit, then more workers.</p></div></details></section>
-<section id="lesson-3" aria-labelledby="lesson-3-h"><h2 id="lesson-3-h">Lesson 3. What a load test proves</h2>
-<h3>The idea</h3>
+<details><summary>Why does &quot;just start more workers&quot; not help at ten times the load?</summary><div><p>12 million uncached input tokens per minute are more than tier Scale allows. More workers would only collect more 429 errors. First comes the cache, then a higher limit, then more workers.</p></div></details>
+</section>
+<section id="lesson-3" aria-labelledby="lesson-3-h"><h3 class="section-heading" id="lesson-3-h">Lesson 3. What a load test proves</h3>
+
+<h4>The idea</h4>
 <p>A load test sends many requests and measures what happens. It can only measure what is behind your address. If there is a mock, you learn how your own program behaves: how many places it has, whether it refuses politely, whether something leaks. You learn nothing about the speed of Claude, its limits or its answers.</p>
 <p><strong>Think of a fire drill in an office.</strong> It shows whether the stairs are wide enough. It does not show how fast the fire brigade comes.</p>
 <p>There is a second trap, and it is in the test itself. Many tests start 20 users, and each user waits for the answer before the next question. If the system gets slow, the users ask less often. The test becomes polite at exactly the wrong moment. Real customers don't know about each other, and they keep coming.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p><code>ramp.py</code> avoids both traps:</p>
 <ol>
 <li>Request number <code>n</code> starts at <code>n / rate</code> seconds, whether the earlier ones are ready or not. This is called an <strong>open</strong> test. The one with waiting users is a <strong>closed</strong> one.</li>
@@ -227,7 +240,7 @@ Scale: input tokens run out first, at 8.33 times this load</code></pre></figure>
 <li>It counts how many requests are in flight, and compares this with Little's law. If the two are far apart, the measurement is wrong or the system is not in a steady state.</li>
 </ol>
 <figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="Sequence diagram"><div class="seq" style="--n: 2"><div class="who" style="grid-column: 1 / span 2">ramp.py</div><div class="life" style="grid-area: 2 / 2 / 9" aria-hidden="true"></div><div class="who" style="grid-column: 3 / span 2">ResolveDesk</div><div class="life" style="grid-area: 2 / 4 / 9" aria-hidden="true"></div><ol><li class="own" style="grid-row: 2; grid-column: 1 / 3"><span class="for-readers">ramp.py: </span><span>request n is planned for n / rate seconds. Its clock starts</span></li><li class="on" style="grid-row: 3; grid-column: 2 / 4"><span class="for-readers">ramp.py to ResolveDesk: </span><span>send it, even if earlier ones are not ready</span></li><li class="back answer" style="grid-row: 4; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to ramp.py: </span><span>a stream of words</span></li><li class="back answer" style="grid-row: 5; grid-column: 2 / 4"><span class="for-readers">ResolveDesk to ramp.py: </span><span>the event done</span></li><li class="own" style="grid-row: 6; grid-column: 1 / 3"><span class="for-readers">ramp.py: </span><span>only done counts as good. Stop the clock</span></li><li class="own" style="grid-row: 7; grid-column: 1 / 3"><span class="for-readers">ramp.py: </span><span>compare the requests in flight with Little's law</span></li></ol></div></div></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <p>The mock needs one second for each call, and each reply takes 1.75 seconds. The app lets one shop have 20 requests at the same time. So we expect 20 / 1.75 = 11.4 replies each second.</p>
 <figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>python ramp.py 5 15</code></pre></figure>
 <figure class="code"><figcaption><span>Output</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>5 for each second: 50 done. Error rate 0%
@@ -240,20 +253,24 @@ first words   p50    1.31 s   p95    1.31 s   p99    1.31 s
 whole reply   p50    1.75 s   p95    1.76 s   p99    1.76 s
 in flight     19.4 counted, 20.1 by Little's law</code></pre></figure>
 <p>At 15 for each second, 115 were done in 10 seconds. That is 11.5 each second, as calculated. The others got a <code class="k-bad">503</code> at once. The good ones did not get slower. This is what the gate of I3 is for: it is better to refuse some than to be slow for all.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>Put a limit into the mock.</strong> With <code>MOCK_PER_SECOND=4</code>, the mock refuses more than four calls each second, as the real API does with its own limits. The same test then has errors and a long p95. You will do this in the lab.</p>
 <p><strong>Test the real API with little money.</strong> Ten real tickets tell you the real token counts and the real seconds. Put these two numbers into <code>capacity.py</code>. You don't need 1,000 real tickets to find out that a limit is too small. This was not done for this course.</p>
 <p><strong>Say the sentence completely.</strong> "Our service carries 11 replies each second with 20 places, if one reply takes 1.75 seconds. The limits of the Claude API were calculated and not tested." It is longer than "handles 1,000 users", and it is true.</p>
 <p><strong>Don't test on a Friday afternoon on the production key.</strong> Load tests share the limits with your customers, because the limits belong to the organization.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>In your test, 20 users each wait for their answer. The system slows down to 10 seconds per reply. How many requests do you send?</summary><div><p>Two each second: 20 / 10. Before that, at 1.75 seconds, it was more than 11. The test has reduced the load by itself, and the report looks better than reality.</p></div></details>
-<details><summary>The test shows 0% errors at 5 replies per second. May you promise this to a customer?</summary><div><p>Only for your own service. Check with <code>capacity.py</code> whether the tokens fit into your limits. Then test with a few real requests how long they take. The mock has never said no.</p></div></details></section>
-<section id="lesson-4" aria-labelledby="lesson-4-h"><h2 id="lesson-4-h">Lesson 4. Break it before your customers do</h2>
-<h3>The idea</h3>
+<details><summary>The test shows 0% errors at 5 replies per second. May you promise this to a customer?</summary><div><p>Only for your own service. Check with <code>capacity.py</code> whether the tokens fit into your limits. Then test with a few real requests how long they take. The mock has never said no.</p></div></details>
+</section>
+<h2 class="part-heading" id="part-3">Part 3 — Failure drills and design defense</h2>
+
+<section id="lesson-4" aria-labelledby="lesson-4-h"><h3 class="section-heading" id="lesson-4-h">Lesson 4. Break it before your customers do</h3>
+
+<h4>The idea</h4>
 <p>Each part of ResolveDesk has a protection against a failure. You wrote tests for them. A test checks one function in a quiet room. A drill starts all programs, causes the failure, and looks at the end result: is the ticket done, how often was the money paid?</p>
 <p><strong>Think of a smoke alarm.</strong> You bought it and mounted it. You still press the button once, because a battery can be empty.</p>
 <p>A drill has to prove two things. <strong>The promise was kept.</strong> And <strong>the failure really happened.</strong> The second is easy to forget. If the order system was never slow, "nobody had to wait" is true and worth nothing.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -298,7 +315,7 @@ in flight     19.4 counted, 20.1 by Little's law</code></pre></figure>
 </table></div>
 <p>Two of these promises are <strong>not</strong> kept at the start of this module. You will see it and repair it.</p>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">Write down the promise</div><p></p></li><li class="do"><div class="box">Start all programs</div><p></p></li><li class="do"><div class="box">Cause the failure</div><p></p></li><li class="ask"><div class="box">Did the failure really happen?</div><ul><li><b>no</b><span class="box">The drill proves nothing. Repair the drill</span><i>go to “Start all programs”</i></li></ul><p>yes</p></li><li class="ask"><div class="box">Was the promise kept?</div><ul><li><b>no</b><span class="box">Repair the protection</span><i>go to “Start all programs”</i></li></ul><p>yes</p></li><li class="do"><div class="box">Run the drill again with each change</div></li></ol></figure>
-<h3>Worked example: the pauses that were too short</h3>
+<h4>Worked example: the pauses that were too short</h4>
 <p>The worker tries a ticket five times. The pauses are 1, 2, 4 and 8 minutes, each multiplied by a random number, so that not all jobs return at the same moment. Until now this number was between 0.5 and 1.</p>
 <figure class="code"><figcaption><span>Input</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>shortest:  0.5 x (1 + 2 + 4 + 8) minutes
 longest:   1.0 x (1 + 2 + 4 + 8) minutes</code></pre></figure>
@@ -306,21 +323,23 @@ longest:   1.0 x (1 + 2 + 4 + 8) minutes</code></pre></figure>
 <p>A job with bad luck uses up its five attempts while Claude is still down, and it is marked as dead. We simulated 400,000 tickets. Of those that arrive in the first moment of the outage, about 20% die. If they arrive evenly over the ten minutes, it is about 1%.</p>
 <p>The drill with 20 tickets often shows none of this. All 20 are done, and everything looks fine. That is why the drill also <strong>calculates</strong> the shortest possible pauses, 450 seconds, and compares them with the 600 that we promise. With a random number between 0.8 and 1, the shortest sum is 720 seconds.</p>
 <p>A dead ticket is not deleted. <code>python jobs.py retry all</code> brings it back. But a person has to know this at the right moment, and the promise was "all finish later".</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>Time in fast motion.</strong> Ten real minutes are too long for a lab. In the drill <code>outage</code>, all times of the queue and the breaker are divided by 30. This is practical and not exact, because the work itself does not get faster. Before a real launch, run it once at normal speed.</p>
 <p><strong>A slow neighbour is worse than a dead one.</strong> A dead system refuses at once. A slow one keeps your slots busy. Four tickets with a slow lookup fill the whole worker, and tickets that need no order wait behind them. With a <strong>circuit breaker</strong>, five failures in a row are enough. After that, nobody waits any more, and one request every 30 seconds tests whether the system is back.</p>
 <p><strong>Kill it hard.</strong> <code>kill -9</code> gives a program no chance to clean up, like a power cut. A normal stop is a different test.</p>
 <p><strong>Look at the source, not at the answer.</strong> In the drill <code>crash</code>, we count the refunds in the database of the Orders API. The answer to the customer would say "INR 100 has been refunded" in both cases, after one refund and after two.</p>
 <p><strong>Repeat the drills.</strong> Code changes, and protections get lost. The file <code>ci.yml</code> runs all five for each change.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>The drill &quot;slow&quot; says: webhooks fast, other tickets fast, nothing failed. Are you happy?</summary><div><p>No. "Nothing failed" means that the order system was not slow at all. The first claim of each drill is "the fault happened". Without it, a drill with a typing error in its settings is always green.</p></div></details>
-<details><summary>Why does an answer that says &quot;refunded&quot; not prove that the customer got the money once?</summary><div><p>The answer comes from our side, and our side is what we want to test. After a crash, the second attempt does not know what the first one did. Only the system that pays knows how often it has paid.</p></div></details></section>
-<section id="lesson-5" aria-labelledby="lesson-5-h"><h2 id="lesson-5-h">Lesson 5. Defend the design</h2>
-<h3>The idea</h3>
+<details><summary>Why does an answer that says &quot;refunded&quot; not prove that the customer got the money once?</summary><div><p>The answer comes from our side, and our side is what we want to test. After a crash, the second attempt does not know what the first one did. Only the system that pays knows how often it has paid.</p></div></details>
+</section>
+<section id="lesson-5" aria-labelledby="lesson-5-h"><h3 class="section-heading" id="lesson-5-h">Lesson 5. Defend the design</h3>
+
+<h4>The idea</h4>
 <p>A design document is not a description of the code. The code describes itself. The document contains what cannot be seen in the code: which problem you solved, what you could not change, which other ways there were, and why you left them.</p>
 <p>The options that you rejected are the most useful part. "We use a queue" says little. "We use a queue, because an agent needs 12 seconds and the shop gives up earlier. We did not answer inside the webhook, because the shop would send the ticket again while we still work" shows that you thought about it. It also helps the person who wants to change it in two years.</p>
 <p><strong>Think of a mountain guide.</strong> Everybody can see the path that the group took. The guide can also say why the group did not take the shorter one: loose stones after rain. If it is dry tomorrow, the decision may be different.</p>
-<h3>Step by step</h3>
+<h4>Step by step</h4>
 <p>Two pages, eight sections:</p>
 <ol>
 <li><strong>Problem.</strong> Who has it, and what does a mistake cost?</li>
@@ -333,14 +352,14 @@ longest:   1.0 x (1 + 2 + 4 + 8) minutes</code></pre></figure>
 <li><strong>Ten times the load.</strong> What breaks first, and what do you do first?</li>
 </ol>
 <figure class="diagram"><ol class="flow"><li class="do"><div class="box">Problem and constraints</div><p></p></li><li class="do"><div class="box">Architecture: one diagram</div><p></p></li><li class="ask"><div class="box">Does it need a legend?</div><ul><li><b>yes</b><span class="box">It is too large. Draw less</span><i>go to “Architecture: one diagram”</i></li></ul><p>no</p></li><li class="do"><div class="box">Decisions: why, what it costs, what you did not choose</div><p></p></li><li class="do"><div class="box">Numbers: measured, calculated or assumed</div><p></p></li><li class="do"><div class="box">Failures: five drills with proof</div><p></p></li><li class="do"><div class="box">Not tested: what was a mock</div><p></p></li><li class="do"><div class="box">Ten times the load: what breaks first</div></li></ol></figure>
-<h3>Worked example</h3>
+<h4>Worked example</h4>
 <figure class="code"><figcaption><span>Input: a decision without a reason</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>We use SQLite as a queue, because it is simple.</code></pre></figure>
 <figure class="code"><figcaption><span>Output: the same decision, defended</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>SQLite as the queue. Job, refund and audit line change in one transaction, and there is no server to run.
 It carries one machine.
 Not chosen: Kafka or RabbitMQ, because the refund and the message would then be in two systems that can disagree.
 The next step is Postgres with the same tables.</code></pre></figure>
 <p>The second one names the advantage, the limit, the alternative and the moment when the decision changes. A reviewer can disagree with it. That is good, because then you talk about the right thing.</p>
-<h3>In production</h3>
+<h4>In production</h4>
 <p><strong>"What breaks first at ten times the load?"</strong> Answer with numbers, in this order:</p>
 <ol>
 <li><strong>Our own slots.</strong> 600 calls in flight, and one worker has four. This is a setting, but SQLite carries only one machine.</li>
@@ -351,12 +370,66 @@ The next step is Postgres with the same tables.</code></pre></figure>
 <p>The first measure is therefore the cache and a limit for parallel calls. More machines come later.</p>
 <p><strong>Write "we don't know".</strong> A document in which everything is certain is not believed. The section "Not tested" makes the rest credible.</p>
 <p><strong>Date and version.</strong> Limits and prices change. Write when you looked.</p>
-<h3>Check yourself</h3>
+<h4>Check yourself</h4>
 <details><summary>A reviewer says: &quot;Everybody uses Kafka for this.&quot; How do you answer?</summary><div><p>With your constraint and your number. "We have about seven tickets each minute for one worker, and a refund must change together with its job. SQLite gives us this in one transaction. Above one machine I would take Postgres with the same tables. I would take Kafka if several teams needed the same events, and that is not the case today." You name the condition under which the reviewer would be right.</p></div></details>
-<details><summary>What is wrong with the sentence &quot;ResolveDesk is scalable and reliable&quot;?</summary><div><p>It has no number, and nobody can check it. Better: "It survives 10 minutes without Claude. In the drill, 20 of 20 tickets were done six minutes after the end."</p></div></details></section>
-<section id="code" aria-labelledby="code-h"><h2 id="code-h">Code walkthrough</h2>
+<details><summary>What is wrong with the sentence &quot;ResolveDesk is scalable and reliable&quot;?</summary><div><p>It has no number, and nobody can check it. Better: "It survives 10 minutes without Claude. In the drill, 20 of 20 tickets were done six minutes after the end."</p></div></details>
+</section>
+<h2 class="part-heading" id="part-4">Part 4 — Production engineering: beyond the lab</h2>
+
+<section id="slo-burn-rate" aria-labelledby="slo-burn-rate-h"><h3 class="section-heading" id="slo-burn-rate-h">Multi-window SLO error-budget burn alerting</h3>
+<p>An SLO is a reliability objective over eligible events. With a 99.9% success target, the allowed bad-event fraction is 0.001. An observed bad fraction of 0.0144 consumes that budget at 14.4 times the sustainable rate. Raw failure count alone is misleading because demand fluctuates.</p>
+<p>A long window identifies meaningful budget consumption; a short window confirms that the incident is still active. Alert only when both exceed the selected threshold. Use an explicit minimum event count and treat missing telemetry as insufficient evidence rather than healthy. Production alerts typically combine several window pairs and distinguish paging from tickets based on business criticality.</p>
+<p>The demo uses synthetic counts and a configurable multiplier. It does not implement a telemetry pipeline and these thresholds are illustrative. Define eligible events including user-visible timeouts, handle sparse traffic and use independently monitored telemetry health. Reference: <a href="https://sre.google/workbook/alerting-on-slos/">Google SRE Workbook: Alerting on SLOs</a>.</p><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Define eligible SLI and allowed bad fraction</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Compute burn in long and short windows</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Require adequate sample and both windows above threshold</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Page or report normal / insufficient evidence</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>def burn(bad,total,target):
+    if not 0 &lt; target &lt; 1 or not 0 &lt;= bad &lt;= total or total &lt;= 0:
+        raise ValueError(&quot;invalid SLI&quot;)
+    return (bad/total)/(1-target)
+
+def alert(short,long,target=0.999,threshold=14.4,minimum=100):
+    for bad,total in (short,long):
+        if not 0 &lt;= bad &lt;= total:
+            raise ValueError(&quot;invalid counts&quot;)
+    if min(short[1],long[1]) &lt; minimum:
+        return &quot;insufficient&quot;
+    return &quot;page&quot; if all(burn(b,t,target) &gt;= threshold for b,t in (short,long)) else &quot;normal&quot;
+
+if __name__ == &quot;__main__&quot;:
+    print(round(burn(20,1000,0.999),1))
+    print(alert((20,1000),(100,5000)))
+    print(alert((0,1000),(100,5000)))
+    print(alert((1,10),(100,5000)))</code></pre></figure><h4>Expected output</h4><pre><code>20.0
+page
+normal
+insufficient</code></pre><h4>Check your understanding</h4><p>Why require two windows instead of relying on one long interval?</p><details><summary>Show answer</summary><p>A long window measures sustained consumption; a short one confirms the bad rate is still active.</p></details></section>
+<section id="recovery-drain" aria-labelledby="recovery-drain-h"><h3 class="section-heading" id="recovery-drain-h">Backlog drain budget and controlled recovery ramp</h3>
+<p>When a dependency comes back, old queued jobs and new arrivals compete for the same capacity. Flooding all retries at once can cause another outage. Reserve capacity for new traffic and allocate only measured spare capacity to backlog. Compute drain time as backlog divided by net drain rate. If verified spare capacity is zero, recovery is not feasible without shedding, scaling or an explicit wait.</p>
+<p>Example: a dependency safely completes 120 jobs/minute, new arrivals consume 90, and 300 old jobs wait. Allocate at most 30 jobs/minute to recovery: minimum drain time is ten minutes. If the allowed recovery window is five minutes, the plan cannot meet it. A recovering dependency may tolerate less than its pre-outage capacity, so ramp based on measured latency and error behavior rather than theoretical maximum.</p>
+<p>The demo computes a conservative integer-minute plan. It assumes fixed rates and no additional failures; real queues need deadline-aware scheduling, tenant fairness, idempotency, retry jitter and service-level health feedback. Unknown financial effects still require reconciliation rather than blind replay.</p><h4>Decision flow</h4><div class="new-flow"><div class="flow-node">Measure safe completion capacity</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Reserve live traffic and safety margin</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Allocate net capacity to eligible backlog</div><span class="flow-arrow" aria-hidden="true">→</span><div class="flow-node">Estimate drain; hold or escalate if deadline impossible</div></div><h4>Runnable example</h4><figure class="code"><figcaption><span>Python · runnable offline</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code>from math import ceil
+
+def drain_plan(backlog, capacity, live, margin, deadline_minutes):
+    values = (backlog,capacity,live,margin,deadline_minutes)
+    if any(type(n) is not int or n &lt; 0 for n in values):
+        raise ValueError(&quot;nonnegative integer inputs required&quot;)
+    spare = max(0,capacity-live-margin)
+    if backlog == 0:
+        return {&quot;rate&quot;:0,&quot;minutes&quot;:0,&quot;decision&quot;:&quot;complete&quot;}
+    if spare == 0:
+        return {&quot;rate&quot;:0,&quot;minutes&quot;:None,&quot;decision&quot;:&quot;hold&quot;}
+    minutes = ceil(backlog/spare)
+    return {&quot;rate&quot;:spare,&quot;minutes&quot;:minutes,
+            &quot;decision&quot;:&quot;drain&quot; if minutes &lt;= deadline_minutes else &quot;escalate&quot;}
+
+if __name__ == &quot;__main__&quot;:
+    print(drain_plan(300,120,90,0,10))
+    print(drain_plan(300,120,90,10,10))
+    print(drain_plan(300,90,90,0,10))</code></pre></figure><h4>Expected output</h4><pre><code>{&#x27;rate&#x27;: 30, &#x27;minutes&#x27;: 10, &#x27;decision&#x27;: &#x27;drain&#x27;}
+{&#x27;rate&#x27;: 20, &#x27;minutes&#x27;: 15, &#x27;decision&#x27;: &#x27;escalate&#x27;}
+{&#x27;rate&#x27;: 0, &#x27;minutes&#x27;: None, &#x27;decision&#x27;: &#x27;hold&#x27;}</code></pre><h4>Check your understanding</h4><p>Why use net drain capacity instead of maximum provider throughput?</p><details><summary>Show answer</summary><p>Live arrivals and reserved headroom consume part of capacity; only the remaining sustainable rate can drain old work.</p></details></section>
+<h2 class="part-heading" id="part-5">Part 5 — Implementation: code walkthrough</h2>
+
+<section id="code" aria-labelledby="code-h"><h3 class="section-heading" id="code-h">Code walkthrough</h3>
+
 <p><code>measure.py</code>, <code>capacity.py</code> and <code>ramp.py</code> give numbers. <code>stack.py</code> starts everything, for <code>run_all.py</code> and for <code>drills.py</code>. Two small changes in the old files keep two promises that were broken.</p>
-<h3>Numbers from traces</h3>
+<h4>Numbers from traces</h4>
 <figure class="code"><figcaption><span>solution/measure.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">percentile</span><span class="p">(</span><span class="n">values</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">],</span> <span class="n">share</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The value that `share` of all values do not exceed. 0.95 gives p95."""</span>
     <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">values</span><span class="p">)[</span><span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span> <span class="o">*</span> <span class="n">share</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
@@ -404,7 +477,7 @@ The next step is Postgres with the same tables.</code></pre></figure>
             <span class="sa">f</span><span class="s2">"cost          $</span><span class="si">{</span><span class="n">dollars</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> in total, "</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"$</span><span class="si">{</span><span class="n">dollars</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">done</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> for each solved ticket"</span> <span class="k">if</span> <span class="n">done</span> <span class="k">else</span> <span class="s2">"nothing solved"</span><span class="p">),</span>
             <span class="sa">f</span><span class="s2">"for capacity  </span><span class="si">{</span><span class="n">calls</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">count</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> calls for each ticket. One call: </span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">claude_seconds</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">ended</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">calls</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> s, "</span>
             <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">uncached</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">ended</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">calls</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> uncached input tokens, </span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">output</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">t</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">ended</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">calls</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> output tokens"</span><span class="p">]</span></code></pre></figure>
-<h3>Arithmetic instead of hope</h3>
+<h4>Arithmetic instead of hope</h4>
 <figure class="code"><figcaption><span>solution/capacity.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Load</span><span class="p">:</span>
     <span class="n">per_second</span><span class="p">:</span> <span class="nb">float</span>  <span class="c1"># calls to Claude that start each second</span>
@@ -435,7 +508,7 @@ The next step is Postgres with the same tables.</code></pre></figure>
     <span class="n">name</span><span class="p">,</span> <span class="n">share</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">used</span><span class="p">(</span><span class="n">load</span><span class="p">,</span> <span class="n">tier</span><span class="p">,</span> <span class="n">slots</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
     <span class="k">return</span> <span class="n">name</span><span class="p">,</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">share</span></code></pre></figure>
 <p><code>first</code> takes the largest share. 1 divided by this share says how many times today's load fits.</p>
-<h3>Load that does not wait</h3>
+<h4>Load that does not wait</h4>
 <figure class="code"><figcaption><span>solution/ramp.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">fire</span><span class="p">(</span><span class="n">rate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">one</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Awaitable</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Result</span><span class="p">],</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Request number n starts at n / rate. Gives the results, and how many were in flight on average in the second half.</span>
 <span class="sd">    one() gives the clock at the first words, and how it ended."""</span>
@@ -464,7 +537,7 @@ The next step is Postgres with the same tables.</code></pre></figure>
     <span class="n">counter</span><span class="o">.</span><span class="n">cancel</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">results</span><span class="p">,</span> <span class="nb">sum</span><span class="p">(</span><span class="n">counted</span><span class="p">)</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">counted</span><span class="p">),</span> <span class="mi">1</span><span class="p">)</span></code></pre></figure>
 <p><strong>What breaks if you change it:</strong> put <code>await one()</code> into a loop without the planned times, and you have the polite test of lesson 3. If you measure from the real start and not from <code>planned</code>, a test program that is too slow makes the system look fast. A test blocks the program for half a second and checks this.</p>
-<h3>One place that starts everything</h3>
+<h4>One place that starts everything</h4>
 <figure class="code"><figcaption><span>solution/stack.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">FAKE_KEY</span> <span class="o">=</span> <span class="s2">"not-a-real-key"</span>
 <span class="n">FIXED</span> <span class="o">=</span> <span class="p">{</span>  <span class="c1"># nobody can change these from outside, so a real key or a real address never gets in by accident</span>
     <span class="s2">"ANTHROPIC_BASE_URL"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"http://127.0.0.1:</span><span class="si">{</span><span class="n">MOCK_PORT</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"ANTHROPIC_API_KEY"</span><span class="p">:</span> <span class="n">FAKE_KEY</span><span class="p">,</span>
@@ -550,7 +623,7 @@ The next step is Postgres with the same tables.</code></pre></figure>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">_</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span></code></pre></figure>
-<h3>Two repairs</h3>
+<h4>Two repairs</h4>
 <figure class="code"><figcaption><span>solution/worker.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">def</span><span class="w"> </span><span class="nf">pause</span><span class="p">(</span><span class="n">attempt</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">luck</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""Seconds before the next attempt. luck is a random number from 0 to 1, so that not all jobs return together."""</span>
     <span class="k">return</span> <span class="n">RETRY_SECONDS</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">attempt</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">0.8</span> <span class="o">+</span> <span class="mf">0.2</span> <span class="o">*</span> <span class="n">luck</span><span class="p">)</span>
@@ -598,7 +671,7 @@ The next step is Postgres with the same tables.</code></pre></figure>
         <span class="bp">self</span><span class="o">.</span><span class="n">breaker</span><span class="o">.</span><span class="n">record</span><span class="p">(</span><span class="n">ok</span><span class="p">)</span></code></pre></figure>
 <p>The breaker is the class <code>Breaker</code> from the gateway, without a change. All shops share one, because they share the Orders API. A <code class="k-warn">404</code> or a <code class="k-warn">429</code> closes it: the system has answered, and it works.</p>
 <p><strong>What breaks if you change it:</strong> look at <code>raise problem or ...</code>. A refund timed out in its first attempt, and now the breaker is open. If you raise "nothing was sent", the caller believes that no money has moved. That can be wrong. The first problem has to survive.</p>
-<h3>What a drill has to prove</h3>
+<h4>What a drill has to prove</h4>
 <figure class="code"><figcaption><span>solution/drills.py</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="c1"># Each drill has to prove two things: that the fault really happened, and that the promise was kept.</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">outage</span><span class="p">(</span><span class="n">seen</span><span class="p">:</span> <span class="n">Seen</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
     <span class="k">return</span> <span class="p">{</span><span class="s2">"the fault happened: Claude refused calls"</span><span class="p">:</span> <span class="n">seen</span><span class="o">.</span><span class="n">refused</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span>
@@ -705,7 +778,7 @@ The next step is Postgres with the same tables.</code></pre></figure>
     <span class="n">old</span> <span class="o">=</span> <span class="p">{</span><span class="n">event</span> <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">got</span> <span class="k">if</span> <span class="n">event</span> <span class="o">&lt;</span> <span class="s2">"evt_ticket_610"</span><span class="p">}</span>
     <span class="k">return</span> <span class="n">Seen</span><span class="p">(</span><span class="n">bad_before</span><span class="o">=</span><span class="nb">sum</span><span class="p">(</span><span class="n">got</span><span class="p">[</span><span class="n">e</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"v2"</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">old</span><span class="p">),</span> <span class="n">decision</span><span class="o">=</span><span class="n">said</span><span class="p">,</span> <span class="n">seconds</span><span class="o">=</span><span class="nb">round</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
                 <span class="n">bad_after</span><span class="o">=</span><span class="nb">sum</span><span class="p">(</span><span class="n">got</span><span class="p">[</span><span class="n">e</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"v2"</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">got</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">-</span> <span class="n">old</span><span class="p">),</span> <span class="n">tickets_after</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span> <span class="o">-</span> <span class="n">old</span><span class="p">))</span></code></pre></figure>
-<h3>Small changes in the old files</h3>
+<h4>Small changes in the old files</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -727,48 +800,60 @@ The next step is Postgres with the same tables.</code></pre></figure>
 <td><code>BREAKER_SECONDS</code> sets how long a breaker stays open. The drill needs this for its fast motion</td>
 </tr>
 </tbody>
-</table></div></section>
-<section id="mistakes" aria-labelledby="mistakes-h"><h2 id="mistakes-h">Common mistakes</h2>
-<h3>Report the average</h3>
+</table></div>
+</section>
+<h2 class="part-heading" id="part-6">Part 6 — Hands-on lab and deliberate failure testing</h2>
+<p>This part is practice, so it is on GitHub: 9 steps, 3 failures to cause on purpose and a challenge. <a href="#lab">See what the E6 lab contains</a>.</p>
+<h2 class="part-heading" id="part-7">Part 7 — Common production mistakes</h2>
+
+<section id="mistakes" aria-labelledby="mistakes-h"><h3 class="section-heading" id="mistakes-h">Common mistakes</h3>
+
+<h4>Report the average</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">print</span><span class="p">(</span><span class="s2">"latency"</span><span class="p">,</span> <span class="nb">sum</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">seconds</span><span class="p">))</span></code></pre></figure>
 <p>Nine quick tickets hide one that took a minute.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="nb">print</span><span class="p">(</span><span class="s2">"p50"</span><span class="p">,</span> <span class="n">percentile</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="s2">"p95"</span><span class="p">,</span> <span class="n">percentile</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="mf">0.95</span><span class="p">))</span></code></pre></figure>
-<h3>"It handles 1,000 users"</h3>
+<h4>"It handles 1,000 users"</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Load test with a fake Claude, 1,000 users, 0% errors. Ready for the sale.</code></pre></figure>
 <p>The fake has no limits. You have measured your own web server.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Our service carries 11 replies each second. Five calls each second need 1.2 million input tokens per minute,
 60% of our limit. This is calculated, and not yet tested with real requests.</code></pre></figure>
-<h3>Test users who wait politely</h3>
+<h4>Test users who wait politely</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">while</span> <span class="kc">True</span><span class="p">:</span>
     <span class="k">await</span> <span class="n">ask</span><span class="p">()</span>  <span class="c1"># the next question comes after the answer</span></code></pre></figure>
 <p>If the system gets slow, the load goes down, and the test looks good.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="k">await</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="n">n</span> <span class="o">/</span> <span class="n">rate</span> <span class="o">-</span> <span class="n">clock</span><span class="p">())</span>  <span class="c1"># number n comes at its time, whatever happened before</span>
 <span class="k">await</span> <span class="n">ask</span><span class="p">()</span></code></pre></figure>
-<h3>Count on luck in retries</h3>
+<h4>Count on luck in retries</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">pause</span> <span class="o">=</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">attempt</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>  <span class="c1"># "about 15 minutes in total"</span></code></pre></figure>
 <p>In the worst case it is 7.5 minutes, and the outage takes 10.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code><span class="n">pause</span> <span class="o">=</span> <span class="mi">60</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">attempt</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mf">0.8</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
 <span class="k">assert</span> <span class="n">shortest_sum</span> <span class="o">&gt;=</span> <span class="mi">600</span>  <span class="c1"># as a test: the promise, not the hope</span></code></pre></figure>
-<h3>A deadline without a breaker</h3>
+<h4>A deadline without a breaker</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Each lookup stops after 15 seconds, so a slow system cannot hurt us.</code></pre></figure>
 <p>12 lookups in 4 slots are 45 seconds, and everybody else waits behind them.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>Each lookup stops after 15 seconds. After five failures in a row, nobody asks for the next 30 seconds.</code></pre></figure>
-<h3>A design document without alternatives</h3>
+<h4>A design document without alternatives</h4>
 <figure class="code"><figcaption><span>Wrong</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>We use a queue, a gateway and idempotency keys. The system is scalable.</code></pre></figure>
 <p>A reader learns what the code shows anyway.</p>
 <figure class="code"><figcaption><span>Right</span><button type="button" class="copy">Copy</button></figcaption><pre tabindex="0"><code>A queue, because the shop gives up before an agent is ready. It costs one more program.
-Not chosen: an answer inside the webhook. The shop would send the ticket again while we still work.</code></pre></figure></section>
-<section id="interview" aria-labelledby="interview-h"><h2 id="interview-h">Interview questions</h2>
+Not chosen: an answer inside the webhook. The shop would send the ticket again while we still work.</code></pre></figure>
+</section>
+<h2 class="part-heading" id="part-8">Part 8 — Interview preparation and knowledge checks</h2>
+
+<section id="interview" aria-labelledby="interview-h"><h3 class="section-heading" id="interview-h">Interview questions</h3>
+
 <p>Say your answer aloud first. Aim for about 60 seconds.</p>
-<div class="qa"><h3>1. Why do you report p95 and not the average latency?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>The average mixes everybody together. If nine tickets take 2 seconds and one takes a minute, the average is about 8 seconds, and nobody had 8 seconds. The p50 tells me what a normal ticket looks like, and the p95 tells me how bad it gets for one customer in twenty. I promise something about the p95, for example an answer within two minutes for 95% of the tickets. For a chat I also measure the time to the first words, because that is what the customer sees. I say how many values I have, since a p99 from 30 tickets is only the slowest one.</p><h4>Likely follow-up</h4><p><strong>Can you average the p95 of 24 hours to get the p95 of the day?</strong> No. A quiet hour would count as much as a busy one. I calculate it again from the single values, or from a histogram that I can add up.</p><h4>A weak answer</h4><p>&quot;The average is fine, we have never had complaints.&quot;</p><p>The average hides exactly the customers who wait, and many of them leave without a complaint.</p></div></details></div>
-<div class="qa"><h3>2. How many calls are open at the same time with five requests each second and 12 seconds each?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>60 on average. That is Little&#x27;s law: the number in flight is the arrival rate multiplied by the time that each one stays. It holds in a steady state, and it doesn&#x27;t matter how the single times are distributed. I use it in both directions. If a worker has four slots and each call takes 12 seconds, it carries a third of a call each second, so I need 15 workers for five. And I plan with room above this, because real traffic comes in waves and a queue grows quickly when everything is full.</p><h4>Likely follow-up</h4><p><strong>What happens if the model gets twice as slow?</strong> 120 are in flight. I need twice as many slots, although not one more customer has come. The tokens for each minute stay the same.</p><h4>A weak answer</h4><p>&quot;Five, because there are five requests per second.&quot;</p><p>It ignores that each request stays for 12 seconds. The next ones arrive in the meantime.</p></div></details></div>
-<div class="qa"><h3>3. What does a load test with a mocked model tell you?</h3><p class="level">Basic</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>It tells me how my own service behaves: how many requests it handles at the same time, whether it refuses politely when it is full, and whether connections or memory leak. It tells me nothing about the model, so nothing about real latency, rate limits or quality. For those, I calculate the tokens for each minute, compare them with the documented limits, and send a few real requests to measure tokens and seconds. In my report I write both parts separately. I also send the requests at fixed times and don&#x27;t wait for the answers, because real customers don&#x27;t wait for each other either.</p><h4>Likely follow-up</h4><p><strong>What is wrong with 20 test users who each wait for their answer?</strong> When the system gets slow, they ask less often. The load drops at the moment when I want to see what happens, and the numbers look too good.</p><h4>A weak answer</h4><p>&quot;It handled 1,000 users without errors, so we are ready.&quot;</p><p>The mock has no limits. The first real 429 comes with the first real customers.</p></div></details></div>
-<div class="qa"><h3>4. Your retries add up to about 15 minutes. Will you survive a 10-minute outage?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Not necessarily. I have to look at the shortest possible sum. My pauses were 1, 2, 4 and 8 minutes, each multiplied by a random number between a half and one. With bad luck this is only seven and a half minutes, and then a job uses up its attempts while the API is still down. In a simulation, about 20% of the tickets from the first moment were lost. I changed the range to 0.8 to 1, so that the shortest sum is 12 minutes. Now there is a test for the shortest sum, and a drill that switches the API off. The jobs that still fail are marked as dead and can be started again by hand.</p><h4>Likely follow-up</h4><p><strong>Why do you keep the random part at all?</strong> Without it, all jobs come back in the same second and overload the API just when it recovers. A small random part is enough to spread them.</p><h4>A weak answer</h4><p>&quot;Yes, we have exponential backoff.&quot;</p><p>That is the name of a technique and no number. Nobody has compared it with the ten minutes.</p></div></details></div>
-<div class="qa"><h3>5. A neighbouring system gets very slow. What happens to yours?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>Without protection, all my workers wait for it, and tickets that don&#x27;t need this system wait too. A deadline for each call is the first protection. It is not enough: in my drill, twelve lookups with 15 seconds each in four slots blocked everybody else for 45 seconds. So I added a circuit breaker. After five failures in a row, nobody asks this system for 30 seconds, and then one request tests it. The other tickets waited 11 seconds in the same drill. The customers who need this system get an honest answer that a person will look at it. I also limit how many calls I send in parallel.</p><h4>Likely follow-up</h4><p><strong>Which answers count as a failure for the breaker?</strong> Timeouts, broken connections and 5xx. A 404 or a 429 is an answer, so the system works. For a 429 I wait as long as it asks me to.</p><h4>A weak answer</h4><p>&quot;We have a timeout, so nothing can happen.&quot;</p><p>Many calls that each wait until the timeout still fill all places.</p></div></details></div>
-<div class="qa"><h3>6. How do you prove that a refund happens only once, even if a worker crashes?</h3><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I kill the worker at the worst moment, after the payment and before it has written down that it paid. My drill waits until the refund is in the database of the Orders API and then sends a hard kill. A second worker gets the job when the lease ends, and it sends the same refund with the same idempotency key. The API recognizes the key and gives the first answer again. Then I count the refunds at the system that pays, because our own answer says &quot;refunded&quot; in both cases. I also check that the fault really happened. When I change the key for each attempt, the drill shows two refunds.</p><h4>Likely follow-up</h4><p><strong>What goes into the key?</strong> The shop, the ticket, the action and the order. Not the attempt and not the time, because they change. The API compares the amount and refuses the same key with another one.</p><h4>A weak answer</h4><p>&quot;We use a transaction, so it cannot happen twice.&quot;</p><p>The payment is in another system. My transaction cannot include it.</p></div></details></div>
-<div class="qa"><h3>7. Your system has to grow to ten times the load. What breaks first?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I start with numbers. Today it is five calls each second, 12 seconds and 4,000 input tokens each. Ten times that is 600 calls in flight and 12 million uncached input tokens per minute. My own worker slots are full first, but they are a setting. The first hard limit is the input tokens: the highest standard tier for Sonnet 5.6 allows 10 million. So I cache the system prompt and the tools. With 80% from the cache, 2.4 million count, and then the output is the next limit. After that comes the order system, which was built for a website and not for parallel calls of an agent. I limit those calls and talk to its team. Then I move the queue from SQLite to Postgres and add workers. I also move work without a hurry into batches, since they have their own limits.</p><h4>Likely follow-up</h4><p><strong>Why not start with more machines?</strong> They would only reach the token limit faster, and they would put more pressure on the order system. More workers are right when slots are the limit and the tokens fit.</p><h4>A weak answer</h4><p>&quot;We use Kubernetes, it scales automatically.&quot;</p><p>The limits are at the API and at a foreign system. More containers don&#x27;t change them.</p></div></details></div>
-<div class="qa"><h3>8. A senior engineer reads your design and says: "SQLite as a queue is a toy. Why not Kafka?" How do you answer?</h3><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h4>60-second answer</h4><p>I first agree on the constraint. The refund, its audit line and the state of the job have to change together, or not at all. In one SQLite database, this is one transaction. With Kafka, the message and the database are two systems, and I would need an outbox table and a second program to keep them the same. Then I give the numbers: one worker carries about seven tickets a minute at 12 seconds for each call, and SQLite is far from its limit there. Then I say where my choice ends. As soon as I need workers on several machines, I take Postgres with the same tables. I would take Kafka if several teams needed the same events or wanted to read them again. If that is already planned, I would like to know, because it changes the decision.</p><h4>Likely follow-up</h4><p><strong>What was the price of your decision?</strong> One machine carries everything, and if its disk is lost, the queue is lost too. I need backups, and I cannot add workers on other machines.</p><h4>A weak answer</h4><p>&quot;SQLite is simpler, and Kafka is overkill.&quot;</p><p>It is an opinion without a constraint, a number or the point at which it would be wrong.</p></div></details></div></section>
-<section id="quiz" aria-labelledby="quiz-h"><h2 id="quiz-h">Quiz</h2>
+<div class="qa"><h4>1. Why do you report p95 and not the average latency?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>The average mixes everybody together. If nine tickets take 2 seconds and one takes a minute, the average is about 8 seconds, and nobody had 8 seconds. The p50 tells me what a normal ticket looks like, and the p95 tells me how bad it gets for one customer in twenty. I promise something about the p95, for example an answer within two minutes for 95% of the tickets. For a chat I also measure the time to the first words, because that is what the customer sees. I say how many values I have, since a p99 from 30 tickets is only the slowest one.</p><h5>Likely follow-up</h5><p><strong>Can you average the p95 of 24 hours to get the p95 of the day?</strong> No. A quiet hour would count as much as a busy one. I calculate it again from the single values, or from a histogram that I can add up.</p><h5>A weak answer</h5><p>&quot;The average is fine, we have never had complaints.&quot;</p><p>The average hides exactly the customers who wait, and many of them leave without a complaint.</p></div></details></div>
+<div class="qa"><h4>2. How many calls are open at the same time with five requests each second and 12 seconds each?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>60 on average. That is Little&#x27;s law: the number in flight is the arrival rate multiplied by the time that each one stays. It holds in a steady state, and it doesn&#x27;t matter how the single times are distributed. I use it in both directions. If a worker has four slots and each call takes 12 seconds, it carries a third of a call each second, so I need 15 workers for five. And I plan with room above this, because real traffic comes in waves and a queue grows quickly when everything is full.</p><h5>Likely follow-up</h5><p><strong>What happens if the model gets twice as slow?</strong> 120 are in flight. I need twice as many slots, although not one more customer has come. The tokens for each minute stay the same.</p><h5>A weak answer</h5><p>&quot;Five, because there are five requests per second.&quot;</p><p>It ignores that each request stays for 12 seconds. The next ones arrive in the meantime.</p></div></details></div>
+<div class="qa"><h4>3. What does a load test with a mocked model tell you?</h4><p class="level">Basic</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>It tells me how my own service behaves: how many requests it handles at the same time, whether it refuses politely when it is full, and whether connections or memory leak. It tells me nothing about the model, so nothing about real latency, rate limits or quality. For those, I calculate the tokens for each minute, compare them with the documented limits, and send a few real requests to measure tokens and seconds. In my report I write both parts separately. I also send the requests at fixed times and don&#x27;t wait for the answers, because real customers don&#x27;t wait for each other either.</p><h5>Likely follow-up</h5><p><strong>What is wrong with 20 test users who each wait for their answer?</strong> When the system gets slow, they ask less often. The load drops at the moment when I want to see what happens, and the numbers look too good.</p><h5>A weak answer</h5><p>&quot;It handled 1,000 users without errors, so we are ready.&quot;</p><p>The mock has no limits. The first real 429 comes with the first real customers.</p></div></details></div>
+<div class="qa"><h4>4. Your retries add up to about 15 minutes. Will you survive a 10-minute outage?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Not necessarily. I have to look at the shortest possible sum. My pauses were 1, 2, 4 and 8 minutes, each multiplied by a random number between a half and one. With bad luck this is only seven and a half minutes, and then a job uses up its attempts while the API is still down. In a simulation, about 20% of the tickets from the first moment were lost. I changed the range to 0.8 to 1, so that the shortest sum is 12 minutes. Now there is a test for the shortest sum, and a drill that switches the API off. The jobs that still fail are marked as dead and can be started again by hand.</p><h5>Likely follow-up</h5><p><strong>Why do you keep the random part at all?</strong> Without it, all jobs come back in the same second and overload the API just when it recovers. A small random part is enough to spread them.</p><h5>A weak answer</h5><p>&quot;Yes, we have exponential backoff.&quot;</p><p>That is the name of a technique and no number. Nobody has compared it with the ten minutes.</p></div></details></div>
+<div class="qa"><h4>5. A neighbouring system gets very slow. What happens to yours?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Without protection, all my workers wait for it, and tickets that don&#x27;t need this system wait too. A deadline for each call is the first protection. It is not enough: in my drill, twelve lookups with 15 seconds each in four slots blocked everybody else for 45 seconds. So I added a circuit breaker. After five failures in a row, nobody asks this system for 30 seconds, and then one request tests it. The other tickets waited 11 seconds in the same drill. The customers who need this system get an honest answer that a person will look at it. I also limit how many calls I send in parallel.</p><h5>Likely follow-up</h5><p><strong>Which answers count as a failure for the breaker?</strong> Timeouts, broken connections and 5xx. A 404 or a 429 is an answer, so the system works. For a 429 I wait as long as it asks me to.</p><h5>A weak answer</h5><p>&quot;We have a timeout, so nothing can happen.&quot;</p><p>Many calls that each wait until the timeout still fill all places.</p></div></details></div>
+<div class="qa"><h4>6. How do you prove that a refund happens only once, even if a worker crashes?</h4><p class="level">Intermediate</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I kill the worker at the worst moment, after the payment and before it has written down that it paid. My drill waits until the refund is in the database of the Orders API and then sends a hard kill. A second worker gets the job when the lease ends, and it sends the same refund with the same idempotency key. The API recognizes the key and gives the first answer again. Then I count the refunds at the system that pays, because our own answer says &quot;refunded&quot; in both cases. I also check that the fault really happened. When I change the key for each attempt, the drill shows two refunds.</p><h5>Likely follow-up</h5><p><strong>What goes into the key?</strong> The shop, the ticket, the action and the order. Not the attempt and not the time, because they change. The API compares the amount and refuses the same key with another one.</p><h5>A weak answer</h5><p>&quot;We use a transaction, so it cannot happen twice.&quot;</p><p>The payment is in another system. My transaction cannot include it.</p></div></details></div>
+<div class="qa"><h4>7. Your system has to grow to ten times the load. What breaks first?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I start with numbers. Today it is five calls each second, 12 seconds and 4,000 input tokens each. Ten times that is 600 calls in flight and 12 million uncached input tokens per minute. My own worker slots are full first, but they are a setting. The first hard limit is the input tokens: the highest standard tier for Sonnet 5.6 allows 10 million. So I cache the system prompt and the tools. With 80% from the cache, 2.4 million count, and then the output is the next limit. After that comes the order system, which was built for a website and not for parallel calls of an agent. I limit those calls and talk to its team. Then I move the queue from SQLite to Postgres and add workers. I also move work without a hurry into batches, since they have their own limits.</p><h5>Likely follow-up</h5><p><strong>Why not start with more machines?</strong> They would only reach the token limit faster, and they would put more pressure on the order system. More workers are right when slots are the limit and the tokens fit.</p><h5>A weak answer</h5><p>&quot;We use Kubernetes, it scales automatically.&quot;</p><p>The limits are at the API and at a foreign system. More containers don&#x27;t change them.</p></div></details></div>
+<div class="qa"><h4>8. A senior engineer reads your design and says: "SQLite as a queue is a toy. Why not Kafka?" How do you answer?</h4><p class="level">Scenario</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>I first agree on the constraint. The refund, its audit line and the state of the job have to change together, or not at all. In one SQLite database, this is one transaction. With Kafka, the message and the database are two systems, and I would need an outbox table and a second program to keep them the same. Then I give the numbers: one worker carries about seven tickets a minute at 12 seconds for each call, and SQLite is far from its limit there. Then I say where my choice ends. As soon as I need workers on several machines, I take Postgres with the same tables. I would take Kafka if several teams needed the same events or wanted to read them again. If that is already planned, I would like to know, because it changes the decision.</p><h5>Likely follow-up</h5><p><strong>What was the price of your decision?</strong> One machine carries everything, and if its disk is lost, the queue is lost too. I need backups, and I cannot add workers on other machines.</p><h5>A weak answer</h5><p>&quot;SQLite is simpler, and Kafka is overkill.&quot;</p><p>It is an opinion without a constraint, a number or the point at which it would be wrong.</p></div></details></div>
+<div class="qa"><h4>9. Why require two windows instead of relying on one long interval?</h4><p class="level">Expert production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>A long window measures sustained consumption; a short one confirms the bad rate is still active.</p></div></details></div><div class="qa"><h4>10. Why use net drain capacity instead of maximum provider throughput?</h4><p class="level">Expert production</p><details><summary>Show the answer</summary><div><h5>60-second answer</h5><p>Live arrivals and reserved headroom consume part of capacity; only the remaining sustainable rate can drain old work.</p></div></details></div></section>
+<section id="quiz" aria-labelledby="quiz-h"><h3 class="section-heading" id="quiz-h">Quiz</h3>
+
 <fieldset class="q" data-right="2"><legend>1. Ten tickets: nine take 2 seconds, one takes 60. What is the p50?</legend><label><input type="radio" name="q1" value="0"> <span>7.8 seconds</span></label><label><input type="radio" name="q1" value="1"> <span>31 seconds</span></label><label><input type="radio" name="q1" value="2"> <span>2 seconds</span></label><label><input type="radio" name="q1" value="3"> <span>60 seconds</span></label><p class="why" hidden aria-live="polite"><strong></strong> Sorted, the fifth of ten values is 2. 7.8 is the average, and no ticket took that long.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>2. 8 calls start each second, and each takes 5 seconds. How many are in flight on average?</legend><label><input type="radio" name="q2" value="0"> <span>40</span></label><label><input type="radio" name="q2" value="1"> <span>8</span></label><label><input type="radio" name="q2" value="2"> <span>13</span></label><label><input type="radio" name="q2" value="3"> <span>1.6</span></label><p class="why" hidden aria-live="polite"><strong></strong> Little's law: 8 × 5 = 40.</p></fieldset>
 <fieldset class="q" data-right="3"><legend>3. Which tokens do NOT count for the input limit of Claude Sonnet 5.6?</legend><label><input type="radio" name="q3" value="0"> <span>Tokens of the system prompt</span></label><label><input type="radio" name="q3" value="1"> <span>Tokens that are written into the cache</span></label><label><input type="radio" name="q3" value="2"> <span>Tokens of tool descriptions</span></label><label><input type="radio" name="q3" value="3"> <span>Tokens that are read from the cache</span></label><p class="why" hidden aria-live="polite"><strong></strong> Only uncached input and cache writes count. Reading from the cache is free for this limit, so a cache is additional capacity.</p></fieldset>
@@ -779,9 +864,13 @@ Not chosen: an answer inside the webhook. The shop would send the ticket again w
 <fieldset class="q" data-right="2"><legend>8. A drill reports: webhooks fast, no ticket had to wait, 0 lookups failed. What is missing?</legend><label><input type="radio" name="q8" value="0"> <span>A longer running time</span></label><label><input type="radio" name="q8" value="1"> <span>More tickets</span></label><label><input type="radio" name="q8" value="2"> <span>Proof that the Orders API was really slow</span></label><label><input type="radio" name="q8" value="3"> <span>A second worker</span></label><p class="why" hidden aria-live="polite"><strong></strong> 0 failed lookups means that the fault did not happen. The kept promises say nothing in that case.</p></fieldset>
 <fieldset class="q" data-right="0"><legend>9. After a crash, how do you find out how often the money was paid?</legend><label><input type="radio" name="q9" value="0"> <span>You count the refunds in the system that pays</span></label><label><input type="radio" name="q9" value="1"> <span>You read the answer to the customer</span></label><label><input type="radio" name="q9" value="2"> <span>You look at the status of the job</span></label><label><input type="radio" name="q9" value="3"> <span>You ask Claude</span></label><p class="why" hidden aria-live="polite"><strong></strong> The answer and the status come from our side, and both look the same after one refund and after two.</p></fieldset>
 <fieldset class="q" data-right="2"><legend>10. Which sentence belongs into a design document?</legend><label><input type="radio" name="q10" value="0"> <span>"The system is highly scalable."</span></label><label><input type="radio" name="q10" value="1"> <span>"We use the newest tools."</span></label><label><input type="radio" name="q10" value="2"> <span>"Not chosen: Kafka, because refund and message would be in two systems."</span></label><label><input type="radio" name="q10" value="3"> <span>"See the code for the reasons."</span></label><p class="why" hidden aria-live="polite"><strong></strong> It names an alternative and a reason that somebody can check and disagree with.</p></fieldset>
-<p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button></section>
-<section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">One-page summary</h2>
-<h3>Key rules</h3>
+<fieldset class="q" data-right="1"><legend>11. What does a 20x burn rate indicate?</legend><label><input type="radio" name="q11" value="0"> <span>20 ms latency</span></label><label><input type="radio" name="q11" value="1"> <span>Twenty times the sustainable bad-event fraction</span></label><label><input type="radio" name="q11" value="2"> <span>20 requests per second</span></label><label><input type="radio" name="q11" value="3"> <span>A 20% CPU limit</span></label><p class="why" hidden aria-live="polite"><strong></strong> Burn compares observed error fraction with the SLO allowance.</p></fieldset><fieldset class="q" data-right="2"><legend>12. What should happen if capacity equals live arrivals?</legend><label><input type="radio" name="q12" value="0"> <span>Replay every old job</span></label><label><input type="radio" name="q12" value="1"> <span>Report zero-minute drain</span></label><label><input type="radio" name="q12" value="2"> <span>Hold or escalate because no spare rate exists</span></label><label><input type="radio" name="q12" value="3"> <span>Increase retry frequency</span></label><p class="why" hidden aria-live="polite"><strong></strong> Without net spare capacity the backlog cannot drain.</p></fieldset><p class="score" role="status"></p><button type="button" class="btn" id="quiz-reset">Clear my answers</button>
+</section>
+<h2 class="part-heading" id="part-9">Part 9 — Revision and ResolveDesk project milestone</h2>
+
+<section id="summary" aria-labelledby="summary-h"><h3 class="section-heading" id="summary-h">One-page summary</h3>
+
+<h4>Key rules</h4>
 <ol>
 <li>Report p50 and p95, never only the average. p99 needs at least 100 values.</li>
 <li>Measure from the moment when the customer started to wait.</li>
@@ -800,7 +889,7 @@ Not chosen: an answer inside the webhook. The shop would send the ticket again w
 <li>For each decision, write what you did not choose, and why.</li>
 <li>Say which numbers are measured, calculated and assumed, and what was a mock.</li>
 </ol>
-<h3>Decision table</h3>
+<h4>Decision table</h4>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -854,8 +943,12 @@ Not chosen: an answer inside the webhook. The shop would send the ticket again w
 <td>Numbers first, then the cache, then parallel limits, then machines</td>
 </tr>
 </tbody>
-</table></div></section>
-<section id="checkpoint" aria-labelledby="checkpoint-h"><h2 id="checkpoint-h">Checkpoint 3: answers</h2>
+</table></div>
+</section>
+<h2 class="part-heading" id="part-10">Part 10 — Level 3 checkpoint, capstone and applied AI interview review</h2>
+
+<section id="checkpoint" aria-labelledby="checkpoint-h"><h3 class="section-heading" id="checkpoint-h">Checkpoint 3: answers</h3>
+
 <p>Level 3 ends here. Answer each question aloud first. Then compare.</p>
 <details><summary>What can silently change when you switch to a fallback model?</summary><div><p>"Silently" means that no error appears.</p>
 <ul>
@@ -882,8 +975,10 @@ Not chosen: an answer inside the webhook. The shop would send the ticket again w
 <li><strong>A small part of the real traffic</strong>, for example 10%, with corrections from people, and the same measurement for both versions.</li>
 <li><strong>A way back that was tested.</strong> Version numbers in every trace, a guard that decides, and a drill that shows how long it takes.</li>
 </ol>
-<p>"I tried ten tickets and it looked good" is a reason to start step 1.</p></div></details></section>
-<section id="mock-interview" aria-labelledby="mock-interview-h"><h2 id="mock-interview-h">Mock interview, 45 minutes</h2>
+<p>"I tried ten tickets and it looked good" is a reason to start step 1.</p></div></details>
+</section>
+<section id="mock-interview" aria-labelledby="mock-interview-h"><h3 class="section-heading" id="mock-interview-h">Mock interview, 45 minutes</h3>
+
 <p>Ask a friend to read the questions, or record yourself. No notes. The interviewer may ask "why?" after every answer.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -991,7 +1086,7 @@ Not chosen: an answer inside the webhook. The shop would send the ticket again w
 </table></div>
 <p>Two answers cost you the interview more often than a missing detail: a claim that does not survive one "how do you know?", and a refund that "cannot happen twice" without a key.</p>
 <details><summary>What a 3-point answer to the load question sounds like</summary><div><p>"Five calls each second at 12 seconds are 60 calls in flight. One of our workers has four slots, so I need 15 workers, or more slots for each. The input is 5 × 60 × 4,000, that is 1.2 million uncached tokens per minute, 60% of the Start tier for Sonnet 5.6, as documented in December 2026. At ten times the load I would need 12 million, and even Scale has 10. So I cache the system prompt and the tools first. With 80% cached, 2.4 million count, and output tokens are the next limit. Then I limit the parallel calls to the order system, because it was built for a website. The price is a lower speed for single tickets. I calculated this and tested our own service with a mock. I have not tested it against the real API."</p></div></details>
-<h3>Four stories to prepare</h3>
+<h4>Four stories to prepare</h4>
 <p>Each takes two minutes: the problem, the constraint, two options, your choice, what broke, the number.</p>
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -1019,8 +1114,10 @@ Not chosen: an answer inside the webhook. The shop would send the ticket again w
 </tr>
 </tbody>
 </table></div>
-<p>Say it like this: "This is a production-style project that I built. There was no real customer." For the systems: "I built the SAP adapter against a mock." If you have connected Salesforce to a free developer org, say that too. Never claim experience with a production SAP system that you do not have.</p></section>
-<section id="confused" aria-labelledby="confused-h"><h2 id="confused-h">Easily confused</h2>
+<p>Say it like this: "This is a production-style project that I built. There was no real customer." For the systems: "I built the SAP adapter against a mock." If you have connected Salesforce to a free developer org, say that too. Never claim experience with a production SAP system that you do not have.</p>
+</section>
+<section id="confused" aria-labelledby="confused-h"><h3 class="section-heading" id="confused-h">Easily confused</h3>
+
 <div class="scroll" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -1091,12 +1188,13 @@ Not chosen: an answer inside the webhook. The shop would send the ticket again w
 </tr>
 </tbody>
 </table></div>
-<p><strong>The course is complete.</strong> Next come your own numbers: ten real requests with a small budget, one real sandbox, and one critical reader for <code>DESIGN.md</code>.</p></section></article></div>
+<p><strong>The course is complete.</strong> Next come your own numbers: ten real requests with a small budget, one real sandbox, and one critical reader for <code>DESIGN.md</code>.</p>
+</section></article></div>
 <section class="lab-field" id="lab" aria-labelledby="lab-h"><div class="container">
 <div><h2 id="lab-h">The E6 lab is on GitHub</h2>
 <p><a class="btn btn--primary" href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%203%20-%20Expert/E6-%20Load%2C%20Failure%20and%20Defending%20the%20Design/E6_code">Open the E6 lab</a></p>
 <p class="url"><a href="https://github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level%203%20-%20Expert/E6-%20Load%2C%20Failure%20and%20Defending%20the%20Design/E6_code">github.com/Sourav692/Production-Ready-Claude--LLM-and-REST-API-Integration-for-Enterprise/tree/main/labs/Level 3 - Expert/E6- Load%2C Failure and Defending the Design/E6_code</a></p></div>
-<div><h3>You build it in 7 steps</h3><ol><li>Set up and start everything</li><li>Measure</li><li>Calculate</li><li>Load</li><li>Ten minutes without Claude</li><li>A slow neighbour</li><li>The other three, and the document</li></ol></div>
+<div><h3>You build it in 9 steps</h3><ol><li>Set up and start everything</li><li>Measure</li><li>Calculate</li><li>Load</li><li>Ten minutes without Claude</li><li>A slow neighbour</li><li>The other three, and the document</li><li>Multi-window SLO error-budget burn alerting</li><li>Backlog drain budget and controlled recovery ramp</li></ol></div>
 <div><h3>Then you break it</h3><ul><li>A new key for each attempt</li><li>The drill that tested nothing</li><li>A load test with a limit in the wrong place</li></ul><h3>And solve a challenge</h3><p>Claude is back after ten minutes. 600 tickets are waiting, and new ones keep coming. When is everything normal again? Write three functions in <code>recovery.py</code>.</p></div>
 </div></section>
 <nav class="near container" aria-label="Other modules"><a href="e5.html"><span>Previous</span><b>E5. Batch, MCP and the Agent SDK</b></a><span></span></nav>
